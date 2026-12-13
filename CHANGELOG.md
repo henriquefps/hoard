@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.10.0 (unreleased)
+## 2.10.0 (2026-12-13)
 
 Server photos go to the trash through the photo server, never through a shared folder ([ADR 0023](docs/adr/0023-trash.md), "Amendment (2.10.0)"). Made for hoard-server 0.15.0 (feature `trash-actions`). With older servers Hoard keeps 2.9's trash.
 
@@ -16,7 +16,7 @@ Server photos go to the trash through the photo server, never through a shared f
 - **Empty trash asks group by group**, as the web gallery does. Each line has its count, size and a checkbox: "Moved from the web gallery", "Trashed by Hoard on your devices", "Originals of compressed videos", and "On this phone, your drives and shares". If the trash changed in the meantime, the dialog shows the new figures before deleting anything.
 - **Who empties what by date.** The photo server empties what it moved after its own number of days. Settings › Trash says so: "Server photos are emptied by the photo server after 30 days". Hoard's setting still covers this phone, your drives and shares outside the server. For server folders, Hoard no longer deletes anything over the share. It asks the server to delete the photos Hoard itself trashed over a share before 2.10.0, once they are older than Hoard's setting.
 
-## 2.9.1 (unreleased)
+## 2.9.1 (2026-12-13)
 
 The phone backup after the photo server's admin deletes it, and a photo server whose disk is full ([ADR 0024](docs/adr/0024-phone-backup.md) and [ADR 0025](docs/adr/0025-video-compression.md), "Amendment (2.9.1)"). Made for hoard-server 0.14.0; works with older servers too.
 
@@ -25,7 +25,7 @@ The phone backup after the photo server's admin deletes it, and a photo server w
 - **A full photo server is a wait, not a failure.** When the server's backup disk has no room (hoard-server 0.14.0 says so), the backup stops, marks nothing as failed and tries again later (after an hour, then longer each time, at most every 6 hours). The folder says "Waiting: the photo server's drive is full (2 GB free)"; **Back up now** tries at once, and the backup goes on by itself once there is room.
 - **Compression waiting for room.** A video the server cannot put back on the NAS for lack of space now reads "Waiting for free space on the NAS: empty the trash" in Settings › Compress videos (with what is free, and the Trash one tap away), as on the web gallery, instead of being listed among the failures.
 
-## 2.9.0 (unreleased)
+## 2.9.0 (2026-12-13)
 
 Settings reorganized, after the owner's wireframes ([`docs/design/settings-2026-11/`](docs/design/settings-2026-11/)).
 
@@ -34,7 +34,7 @@ Settings reorganized, after the owner's wireframes ([`docs/design/settings-2026-
 - **Sync now** is a button of its own at the top of Settings › Photo server; the Gallery's "pair again" banner opens that screen directly.
 - Long texts in Settings are no longer cut after two lines: the plain HTTP warning, every sync error, the kept originals' size and the Reveal copies' explanation now show in full.
 
-## 2.8.1 (unreleased)
+## 2.8.1 (2026-12-13)
 
 Fixes after the first phone compressions ([ADR 0025](docs/adr/0025-video-compression.md), "Amendment (2.8.1)").
 
@@ -43,7 +43,7 @@ Fixes after the first phone compressions ([ADR 0025](docs/adr/0025-video-compres
 - **Safer replaces.** Hoard checks each video again after you allow the replace, so a video you changed while the dialog was open is left as it is. A replace interrupted half-way is finished from the copy Hoard already downloaded, also when the phone is no longer paired with the photo server. While a video is being replaced, Settings › Compress videos warns not to uninstall Hoard or clear its storage.
 - Smaller fixes: the phone's free space is read correctly before the first download, and the Gallery and backup take the replaced video's details from the finished file.
 
-## 2.8.0 (unreleased)
+## 2.8.0 (2026-12-13)
 
 Compress the videos on this phone: the photo server makes the compressed copy, and Hoard puts it in place of your video, with the same name, folder and date ([ADR 0025](docs/adr/0025-video-compression.md), phase A2). Android 11 and later with All files access; needs hoard-server 0.13.0 or later with its GPU image and a backup folder.
 
