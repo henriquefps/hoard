@@ -2,39 +2,49 @@ package dev.hfps.hoard.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import dev.hfps.hoard.app.ui.common.HoardDialog
+import dev.hfps.hoard.designsystem.components.DestructiveButton
+import dev.hfps.hoard.designsystem.components.HfpsBottomSheet
+import dev.hfps.hoard.designsystem.components.PrimaryButton
+import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 
-/**
- * A bottom sheet as HfpsBottomSheet draws it (handle, `background` surface, 16dp sides, [title] and [subtitle]), in the
- * root window: the real sheet opens its own window, which the root capture misses.
+/*
+ * Sheets and confirmations as the app opens them (a bottom sheet on phones, a centred dialog from 840dp), over an
+ * empty screen. They open windows of their own: capture them with `captureScreenRoboImage`.
  */
+
+/** A sheet ([HfpsBottomSheet]) with its [title] and [subtitle]. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SheetFrame(title: String? = null, subtitle: String? = null, content: @Composable () -> Unit) {
-    val c = HfpsTheme.colors
-    Box(Modifier.fillMaxSize().background(c.foreground.copy(alpha = 0.32f)), contentAlignment = Alignment.BottomCenter) {
-        Column(
-            Modifier.widthIn(max = 640.dp).fillMaxWidth().background(c.background, HfpsTheme.shapes.sheet).padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-        ) {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp, 4.dp).background(lerp(c.card, c.mutedForeground, 0.45f), RoundedCornerShape(2.dp)))
-            }
-            if (title != null) Text(title, Modifier.padding(start = 2.dp, top = 4.dp), style = HfpsTheme.typography.title.copy(fontSize = 17.sp), color = c.foreground)
-            if (subtitle != null) Text(subtitle, Modifier.padding(start = 2.dp, top = 2.dp), style = HfpsTheme.typography.small, color = c.mutedForeground)
-            content()
-        }
-    }
+fun SheetFrame(title: String? = null, subtitle: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background))
+    HfpsBottomSheet(onDismissRequest = {}, title = title, subtitle = subtitle, content = content)
+}
+
+/** A confirmation ([HoardDialog]): [title], the body, [dismiss] and the [confirm] button, red when [destructive]. */
+@Composable
+fun ConfirmFrame(
+    title: String,
+    confirm: String?,
+    destructive: Boolean = false,
+    dismiss: String? = null,
+    subtitle: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background))
+    HoardDialog(
+        title = title,
+        subtitle = subtitle,
+        onDismiss = {},
+        confirm = { confirm?.let { if (destructive) DestructiveButton(it, {}) else PrimaryButton(it, {}) } },
+        dismiss = { SecondaryButton(dismiss ?: stringResource(R.string.t_common_cancel), {}) },
+        content = content,
+    )
 }

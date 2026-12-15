@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.hoard.app.Samples2b
 import dev.hfps.hoard.app.ShellScreenshotTest
@@ -95,7 +96,7 @@ class GalleryScreenTest {
         Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
         settle()
-        compose.onRoot().captureRoboImage(Shots.path(name))
+        captureScreenRoboImage(Shots.path(name))
     }
 
     private fun grid(ui: GalleryUi): @Composable () -> Unit = { TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(ui, FakeThumbs) } }

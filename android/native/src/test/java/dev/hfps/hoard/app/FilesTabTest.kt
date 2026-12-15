@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -58,9 +59,11 @@ import org.robolectric.annotation.GraphicsMode
 class FilesTabTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun shoot(name: String, qualifiers: String, dark: Boolean, content: @Composable () -> Unit) {
+    private fun shoot(name: String, qualifiers: String, dark: Boolean, waitFor: String? = null, content: @Composable () -> Unit) {
         Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
+        // Rows read from the database arrive after the first frame.
+        if (waitFor != null) compose.waitUntil(5_000) { compose.onAllNodesWithText(waitFor).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
@@ -209,12 +212,12 @@ class FilesTabTest {
 
     @Test fun transfersPhoneLight() {
         seedTransfers()
-        shoot("transfers_phone_light", PHONE, dark = false) { Samples2b.Toasts { TransfersScreen({}, {}) } }
+        shoot("transfers_phone_light", PHONE, dark = false, waitFor = "clip.mp4") { Samples2b.Toasts { TransfersScreen({}, {}) } }
     }
 
     @Test fun transfersPhoneDark() {
         seedTransfers()
-        shoot("transfers_phone_dark", PHONE, dark = true) { Samples2b.Toasts { TransfersScreen({}, {}) } }
+        shoot("transfers_phone_dark", PHONE, dark = true, waitFor = "clip.mp4") { Samples2b.Toasts { TransfersScreen({}, {}) } }
     }
 
     private fun formState() = MachineFormState(

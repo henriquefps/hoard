@@ -1,6 +1,6 @@
 package dev.hfps.hoard.app.trash
 
-import dev.hfps.hoard.app.SheetFrame
+import dev.hfps.hoard.app.ConfirmFrame
 import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.PHONE
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.TABLET
@@ -59,11 +60,9 @@ class ServerTrashScreenshotTest {
         Shots.setQualifiers("+$qualifiers")
         if (pt) Shots.setQualifiers("+pt-rBR")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage(Shots.path(name))
+        captureScreenRoboImage(Shots.path(name))
     }
 
-    @Composable
-    private fun Card(content: @Composable () -> Unit) = SheetFrame { Column { content() } }
 
     private fun ui(reachable: Boolean = true) = TrashUi(
         days = TrashGroups.of(TrashSamples.rows.filter { it.locationId != TrashSamples.nas.locationId }, emptySet(), TrashSamples::label, ZoneOffset.UTC),
@@ -90,11 +89,11 @@ class ServerTrashScreenshotTest {
         skipped = mapOf("h1" to "held", "b1" to "busy", "p1" to "on_phone", "p2" to "on_phone", "t1" to "trashed"), nasBlocked = null,
     )
 
-    @Test fun serverConfirmPhoneLight() = shoot("trash_server_confirm_phone_light") { Card { ServerConfirmBody(ServerPart(emptyList(), preview), 30) } }
-    @Test fun serverConfirmPhoneDark() = shoot("trash_server_confirm_phone_dark", dark = true) { Card { ServerConfirmBody(ServerPart(emptyList(), preview), 30) } }
-    @Test fun serverConfirmPhonePt() = shoot("trash_server_confirm_phone_pt", pt = true) { Card { ServerConfirmBody(ServerPart(emptyList(), preview), 30) } }
+    @Test fun serverConfirmPhoneLight() = shoot("trash_server_confirm_phone_light") { ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) { ServerConfirmBody(ServerPart(emptyList(), preview), 30) } }
+    @Test fun serverConfirmPhoneDark() = shoot("trash_server_confirm_phone_dark", dark = true) { ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) { ServerConfirmBody(ServerPart(emptyList(), preview), 30) } }
+    @Test fun serverConfirmPhonePt() = shoot("trash_server_confirm_phone_pt", pt = true) { ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) { ServerConfirmBody(ServerPart(emptyList(), preview), 30) } }
     @Test fun serverConfirmBlockedPhoneLight() = shoot("trash_server_confirm_blocked_phone_light") {
-        Card { ServerConfirmBody(ServerPart(emptyList(), preview.copy(nasBlocked = "write_mount_read_only", serverItems = 0, onlyCopy = emptySet())), 30) }
+        ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) { ServerConfirmBody(ServerPart(emptyList(), preview.copy(nasBlocked = "write_mount_read_only", serverItems = 0, onlyCopy = emptySet())), 30) }
     }
 
     private val result = MoveResult(
@@ -103,17 +102,17 @@ class ServerTrashScreenshotTest {
         failed = mapOf("f1" to "not_writable", "f2" to "not_writable", "f3" to "changed", "f4" to "unreachable"),
     )
 
-    @Test fun serverResultPhoneLight() = shoot("trash_server_result_phone_light") { Card { ServerResultBody(result) } }
-    @Test fun serverResultPhonePt() = shoot("trash_server_result_phone_pt", pt = true) { Card { ServerResultBody(result) } }
+    @Test fun serverResultPhoneLight() = shoot("trash_server_result_phone_light") { ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_server_done_title), null, dismiss = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.t_common_close)) { ServerResultBody(result) } }
+    @Test fun serverResultPhonePt() = shoot("trash_server_result_phone_pt", pt = true) { ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_server_done_title), null, dismiss = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.t_common_close)) { ServerResultBody(result) } }
 
     private val lines = emptyLines(ServerTrashSamples.listing.groups, 2, 9_200_000)
 
     @Test fun emptyGroupsPhoneLight() = shoot("trash_empty_groups_phone_light") {
-        Card { EmptyGroupsBody(lines, lines.map { it.key }.toSet() - TrashGroupIds.COMPRESSED, {}, changed = false, held = 1, webOnly = TrashFigures(1, 3_400_000)) }
+        ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_confirm_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_action), destructive = true, subtitle = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_groups_body)) { EmptyGroupsBody(lines, lines.map { it.key }.toSet() - TrashGroupIds.COMPRESSED, {}, changed = false, held = 1, webOnly = TrashFigures(1, 3_400_000)) }
     }
-    @Test fun emptyGroupsPhoneDark() = shoot("trash_empty_groups_phone_dark", dark = true) { Card { EmptyGroupsBody(lines, lines.map { it.key }.toSet(), {}, changed = false, held = 1) } }
-    @Test fun emptyGroupsPhonePt() = shoot("trash_empty_groups_phone_pt", pt = true) { Card { EmptyGroupsBody(lines, lines.map { it.key }.toSet(), {}, changed = false, held = 1, webOnly = TrashFigures(1, 3_400_000)) } }
-    @Test fun emptyGroupsChangedPhoneLight() = shoot("trash_empty_groups_changed_phone_light") { Card { EmptyGroupsBody(lines, lines.map { it.key }.toSet(), {}, changed = true, held = 0) } }
+    @Test fun emptyGroupsPhoneDark() = shoot("trash_empty_groups_phone_dark", dark = true) { ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_confirm_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_action), destructive = true, subtitle = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_groups_body)) { EmptyGroupsBody(lines, lines.map { it.key }.toSet(), {}, changed = false, held = 1) } }
+    @Test fun emptyGroupsPhonePt() = shoot("trash_empty_groups_phone_pt", pt = true) { ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_confirm_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_action), destructive = true, subtitle = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_groups_body)) { EmptyGroupsBody(lines, lines.map { it.key }.toSet(), {}, changed = false, held = 1, webOnly = TrashFigures(1, 3_400_000)) } }
+    @Test fun emptyGroupsChangedPhoneLight() = shoot("trash_empty_groups_changed_phone_light") { ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_confirm_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_action), destructive = true, subtitle = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_groups_body)) { EmptyGroupsBody(lines, lines.map { it.key }.toSet(), {}, changed = true, held = 0) } }
 
     @Test fun settingsServerPhoneLight() = shoot("trash_settings_server_phone_light") {
         Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background)) { Column { TrashSettingsContent(30, onDays = {}, onOpenTrash = {}, serverDays = 30) } }

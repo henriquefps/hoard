@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.PHONE
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.TABLET
@@ -69,11 +70,12 @@ class PhoneCompressScreenshotTest {
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
         Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage(Shots.path(name))
+        captureScreenRoboImage(Shots.path(name))
     }
 
     @Composable
-    private fun Sheet(content: @Composable () -> Unit) = SheetFrame { Column { content() } }
+    private fun Sheet(title: String? = null, subtitle: String? = null, content: @Composable () -> Unit) =
+        SheetFrame(title ?: androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.compress_title), subtitle) { content() }
 
     private val profiles = listOf(Compress.PROFILE_SAME, Compress.PROFILE_SMALLER)
     private val estimate = EstimateSummary(

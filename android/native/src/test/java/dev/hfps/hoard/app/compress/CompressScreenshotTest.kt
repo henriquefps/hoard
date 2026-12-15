@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.compress
 
+import dev.hfps.hoard.app.ConfirmFrame
 import dev.hfps.hoard.app.SheetFrame
 import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.PHONE
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.TABLET
@@ -68,12 +70,13 @@ class CompressScreenshotTest {
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
         Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage(Shots.path(name))
+        captureScreenRoboImage(Shots.path(name))
     }
 
     /** The sheet's body as a card at the bottom (a bottom sheet opens its own window, which the root capture misses). */
     @Composable
-    private fun Sheet(content: @Composable () -> Unit) = SheetFrame { Column { content() } }
+    private fun Sheet(title: String? = null, subtitle: String? = null, content: @Composable () -> Unit) =
+        SheetFrame(title ?: androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.compress_title), subtitle) { content() }
 
     private val profiles = listOf(Compress.PROFILE_SAME, Compress.PROFILE_SMALLER)
     private val estimate = EstimateSummary(
@@ -101,7 +104,7 @@ class CompressScreenshotTest {
 
     @Test fun sheetAutoPhoneDark() = shoot("compress_sheet_auto_phone_dark", dark = true) {
         val auto = CompressSheetState(Compress.TARGET_NAS, listOf(Compress.PROFILE_SAME), auto = true).withEstimate(estimate).copy(alsoExisting = true)
-        Sheet { CompressSheetContent(auto, listOf(Compress.TARGET_NAS), 0, 30, null, autoFolder = "videos/Drone/2024") }
+        Sheet(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.compress_auto_title), "videos/Drone/2024") { CompressSheetContent(auto, listOf(Compress.TARGET_NAS), 0, 30, null, autoFolder = "videos/Drone/2024") }
     }
 
     // --- Settings › Compress videos ---
@@ -190,15 +193,9 @@ class CompressScreenshotTest {
 
     @Test fun trashEmptyConfirmHeldPhoneLight() = shoot("compress_trash_empty_confirm_phone_light") {
         val ui = trashUi()
-        Sheet {
-            Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-                androidx.compose.material3.Text(
-                    androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_delete_confirm_body, ui.reachableFiles, ui.reachableFiles.toString(), dev.hfps.hoard.app.ui.common.bytes(ui.reachableBytes)),
-                    style = HfpsTheme.typography.body,
-                    color = HfpsTheme.colors.mutedForeground,
-                )
-                dev.hfps.hoard.app.ui.trash.EmptyUnreachableNote(ui)
-            }
+        ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_confirm_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_action), destructive = true) {
+            dev.hfps.hoard.designsystem.components.HfpsIntro(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_delete_confirm_body, ui.reachableFiles, ui.reachableFiles.toString(), dev.hfps.hoard.app.ui.common.bytes(ui.reachableBytes)))
+            dev.hfps.hoard.app.ui.trash.EmptyUnreachableNote(ui)
         }
     }
 

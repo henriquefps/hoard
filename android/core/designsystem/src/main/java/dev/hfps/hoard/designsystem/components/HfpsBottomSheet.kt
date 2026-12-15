@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
+import androidx.compose.ui.platform.LocalConfiguration
 
 /**
  * hfps bottom sheet for choosers, action menus and confirmations on phones (Orca Agents' sheet): a 36x4 handle,
@@ -79,11 +80,14 @@ fun HfpsBottomSheet(
         }
     }
     val density = LocalDensity.current
-    val wide = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } >= DialogMinWidth
+    // The window's width; before the window is measured (and under Robolectric) it is 0: the configuration's then.
+    val container = LocalWindowInfo.current.containerSize.width
+    val width = if (container > 0) with(density) { container.toDp() } else LocalConfiguration.current.screenWidthDp.dp
+    val wide = width >= DialogMinWidth
     if (wide) {
         Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
-                shape = HfpsTheme.shapes.sheet,
+                shape = HfpsTheme.shapes.card,
                 color = HfpsTheme.colors.background,
                 contentColor = HfpsTheme.colors.cardForeground,
                 modifier = modifier
