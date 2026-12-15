@@ -27,7 +27,7 @@ second process or a Node runtime.
 ### Where it lives
 
 - Sources in `server/web/` (Vite, React 19, TypeScript, Tailwind 4, shadcn/ui radix-vega; the hfps identity of the
-  Hoard app: the same `index.css` tokens, Inter, Phosphor icons, one card on a tinted background, eyebrow labels;
+  Hoard app: the same `index.css` tokens, Inter, Phosphor icons, cards of rows on a tinted background with no frame around the page, eyebrow labels;
   English and Brazilian Portuguese). Dependencies pinned to exact versions (the ones Hoard's `bun.lock` resolves), with
   `server/web/bun.lock`.
 - `bun run build` writes to `server/internal/webui/dist/`, which the Go package `webui` embeds (`//go:embed all:dist`).
@@ -276,8 +276,10 @@ Folders, Compression, Trash and **Settings** (`/settings`: theme, palette, langu
 page, Sign out) are grouped pages, as the hfps kit's settings guide and the setup page: a title and an intro line,
 then groups (an eyebrow, one card of rows, a footnote), the destructive action alone in the last group. Dialogs are
 sheets with the same rows (bottom sheets on phones), and every destructive action confirms in one, with Cancel and a
-red button. The components are `server/web/src/components/grouped`; the grid, viewer and filter bar keep their own
-layout.
+red button. The components are `server/web/src/components/grouped`. Under the fixed header the content region fills
+the rest of the screen with no frame, on the same background as the header; each block (a group, the gallery's filter
+or selection bar) is its own card, and the photo grid and the viewer are full-bleed. The setup page uses the same shell;
+below 1280px its tabs move to a row of their own under the header.
 
 ### Storage
 

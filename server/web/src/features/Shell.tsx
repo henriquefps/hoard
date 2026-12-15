@@ -28,10 +28,6 @@ import { SettingsPage } from "./settings/SettingsPage"
 import { TrashPage } from "./trash/TrashPage"
 import { Viewer } from "./viewer/Viewer"
 
-/**
- * hfps shell: a fixed 56px header on the tinted background, one card filling the rest of the screen, content scrolling
- * inside the card (the document never scrolls). The viewer opens over the gallery, which stays mounted (scroll kept).
- */
 const HTTPS_HINT_KEY = "hoard-web.httpsHintDismissed"
 
 /**
@@ -52,7 +48,7 @@ function HttpsHint() {
     <div
       role="note"
       data-testid="https-hint"
-      className="mx-2 mb-2 flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5 text-[0.8125rem] text-muted-foreground md:mx-3"
+      className="mx-3 mb-2 flex items-center gap-2 rounded-xl border bg-card px-3 py-1.5 text-[0.8125rem] text-muted-foreground md:mx-4"
     >
       <LockSimpleOpenIcon className="size-4 shrink-0 text-warning" />
       <p className="min-w-0 flex-1">{t("https.hint")}</p>
@@ -75,6 +71,11 @@ function HttpsHint() {
   )
 }
 
+/**
+ * hfps shell (hfps-kit react GUIDE, "App shell"): a fixed 56px header on the tinted background; under it the content
+ * region fills the rest of the screen with no frame, on the same background, and each page scrolls inside it (the
+ * document never scrolls). The pages' blocks are the cards. The viewer opens over the gallery, which stays mounted.
+ */
 export function Shell({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
   const { t } = useTranslation()
   const loc = useLocation()
@@ -202,7 +203,7 @@ export function Shell({ session, onSignedOut }: { session: Session; onSignedOut:
         </div>
       </header>
       <HttpsHint />
-      <main className="mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-xs md:mx-3 md:mb-3">
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background pb-[env(safe-area-inset-bottom)]" data-testid="app-content">
         {onFolders ? (
           <FoldersPage />
         ) : onCompression ? (

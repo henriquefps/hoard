@@ -56,7 +56,8 @@ html {
   font-family: var(--font-sans); color: var(--foreground); overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
 }
-/* Static shell (hfps-app-ui assets/static-shell.css): fixed header, one card, the content scrolls inside it. */
+/* Static shell (hfps-kit react assets/static-shell.css): fixed header, the content region fills the rest of the screen
+   with no frame and scrolls inside; the page's groups are the cards. */
 body {
   margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
   background: var(--background); padding-top: env(safe-area-inset-top); font-size: 0.9375rem; line-height: 1.5;
@@ -67,17 +68,16 @@ body {
   padding: 0 max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left)); background: var(--background);
 }
 .app-header-actions { margin-left: auto; display: flex; align-items: center; gap: 0.25rem; }
-.app-card {
+.app-content {
   flex: 1 1 0; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--background);
-  border: 1px solid var(--border); border-radius: calc(var(--radius) * 1.4); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  margin: 0 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
 }
 .app-page { max-width: 42rem; margin: 0 auto; padding: 1rem 1rem 2rem; display: grid; grid-template-columns: minmax(0, 1fr); }
 
 .logo { width: 1.5rem; height: 1.5rem; border-radius: 0.4rem; flex: none; display: block; }
 .title { font-size: 1rem; font-weight: 600; margin: 0; white-space: nowrap; }
 .tabs { display: flex; gap: 0.25rem; }
-.tabs.mobile { display: none; padding: 0 0.5rem 0.5rem; overflow-x: auto; }
+.tabs.mobile { display: none; padding: 0 0.5rem 0.5rem; overflow-x: auto; scrollbar-width: none; }
 .tabs[hidden] { display: none !important; }
 .tab {
   display: inline-flex; align-items: center; gap: 0.375rem; height: 2.25rem; padding: 0 0.75rem; border-radius: calc(var(--radius) * 0.8);
@@ -85,10 +85,13 @@ body {
 }
 .tab:hover { background: var(--muted); color: var(--foreground); }
 .tab[aria-current="page"] { background: var(--card); color: var(--foreground); box-shadow: 0 0 0 1px var(--border); }
-@media (max-width: 767px) {
+/* Below 1280px the six tabs do not fit next to the title and actions: they get their own row under the header, wrapped
+   from 768px, scrolling sideways on phones. */
+@media (max-width: 1279px) {
   .app-header .tabs { display: none; }
   .tabs.mobile:not([hidden]) { display: flex; }
 }
+@media (min-width: 768px) { .tabs.mobile { flex-wrap: wrap; padding: 0 1rem 0.5rem; } }
 
 /* Grouped pages (hfps kit settings/GUIDE.md, as Orca Agents' phone app): a scrolling column on the background, an intro
    line, then groups: an eyebrow, one card of rows (12px radius) with hairlines inset to the row's text, a footnote. */
@@ -155,7 +158,7 @@ button.opt:active, a.opt:active { background: var(--muted); }
 .button:disabled { opacity: 0.5; cursor: default; }
 .icon-button { width: 2.25rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-color: transparent; background: transparent; }
 .select { padding: 0 0.5rem; }
-.select.compact { border-color: transparent; background: transparent; color: var(--muted-foreground); }
+.select.compact { color: var(--muted-foreground); }
 .input { width: 100%; padding: 0 0.75rem; background: var(--background); }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .opt:focus-visible { outline-offset: -2px; }
