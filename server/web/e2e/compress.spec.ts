@@ -93,7 +93,7 @@ test("the server offers compression: the nav and the Compression view", async ({
   await go(page, "/")
   await page.getByRole("link", { name: "Compression" }).click()
   await expect(page.getByTestId("compression")).toBeVisible()
-  await expect(page.getByText("GPU: Fake GPU (web e2e)")).toBeVisible()
+  await expect(page.getByTestId("compress-gpu")).toContainText("Fake GPU (web e2e)")
   await expect(page.getByTestId("compress-running")).toContainText("Nothing is being compressed.")
 })
 
@@ -163,7 +163,7 @@ test("the Compression view: progress, history, items with VMAF, the log and the 
   await expect(job).toContainText("1 already compressed by an older tool")
   await expect(page.getByTestId("compress-stalled")).toContainText("1 compression waits")
   await job.getByTestId("job-open").click()
-  const items = job.getByTestId("job-item")
+  const items = page.getByTestId("job-sheet").getByTestId("job-item")
   await expect(items).toHaveCount(4)
   const done = items.filter({ hasText: "DJI_0001.MP4" })
   await expect(done).toContainText("Compressed")
@@ -178,22 +178,15 @@ test("the Compression view: progress, history, items with VMAF, the log and the 
     await expect(page.getByTestId("job-item")).toHaveCount(4)
   })
 
-  // The log (the setup page's, now in the gallery too).
-  await page
-    .getByTestId("job-item")
-    .filter({ hasText: "DJI_0001.MP4" })
-    .getByTestId("item-log")
-    .click()
+  // The log (the setup page's, now in the gallery too), in the item's sheet.
+  await page.getByTestId("job-item").filter({ hasText: "DJI_0001.MP4" }).getByRole("button").click()
+  await page.getByTestId("item-sheet").getByTestId("item-log").click()
   await expect(page.getByTestId("log-dialog")).toContainText("estimate:")
   await shot(page, "log-desktop-light")
   await page.keyboard.press("Escape")
 
   // The metadata sidecar: a download named after the video.
-  const href = await page
-    .getByTestId("job-item")
-    .filter({ hasText: "DJI_0001.MP4" })
-    .getByTestId("item-meta")
-    .getAttribute("href")
+  const href = await page.getByTestId("item-sheet").getByTestId("item-meta").getAttribute("href")
   const res = await page.request.get(state.base + href!)
   expect(res.status()).toBe(200)
   expect(res.headers()["content-disposition"]).toContain("DJI_0001.metadata.json.gz")

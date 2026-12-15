@@ -270,6 +270,15 @@ The NAS folders as a tree (from `GET /web/folders`), each directory with its ite
 choosing one opens the gallery filtered to it. Items uploaded by devices are one more entry. Device backups get their
 place here when the server has them.
 
+### Grouped pages, settings and sheets
+
+Folders, Compression, Trash and **Settings** (`/settings`: theme, palette, language, the server's version, the setup
+page, Sign out) are grouped pages, as the hfps kit's settings guide and the setup page: a title and an intro line,
+then groups (an eyebrow, one card of rows, a footnote), the destructive action alone in the last group. Dialogs are
+sheets with the same rows (bottom sheets on phones), and every destructive action confirms in one, with Cancel and a
+red button. The components are `server/web/src/components/grouped`; the grid, viewer and filter bar keep their own
+layout.
+
 ### Storage
 
 Migration `0007_web_sessions.sql` (schema 7; forward only): `web_sessions (id_hash, device_id, created_at,

@@ -454,8 +454,9 @@ test("folders: the NAS tree with counts opens the gallery filtered", async ({ pa
 test("signing out ends the session", async ({ page }) => {
   await signIn(page)
   await page.goto("/")
-  await page.getByRole("button", { name: "Settings" }).click()
-  await page.getByRole("menuitem", { name: "Sign out" }).click()
+  await page.getByRole("link", { name: "Settings" }).click()
+  await page.getByTestId("sign-out").click()
+  await page.getByTestId("confirm-action").click()
   await expect(page.getByLabel("Admin password")).toBeVisible()
   expect((await page.request.get("/web/library")).status()).toBe(401)
 })

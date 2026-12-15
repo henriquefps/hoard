@@ -6,28 +6,14 @@ import {
   ImagesIcon,
   LockSimpleOpenIcon,
   MagnifyingGlassIcon,
-  SignOutIcon,
-  TranslateIcon,
   TrashIcon,
   XIcon,
 } from "@phosphor-icons/react"
 import { useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { AppLogo } from "@/components/AppLogo"
-import { ThemeMenu } from "@/components/ThemeMenu"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { isLanguage, LANGUAGES, setLanguage } from "@/i18n"
 import { api, insecureDownloads, type Session } from "@/lib/api"
 import { filtersToSearch } from "@/lib/filters"
 import { useFilters } from "@/lib/useFilters"
@@ -38,6 +24,7 @@ import { cn } from "@/lib/utils"
 import { GalleryPage } from "./gallery/GalleryPage"
 import { FoldersPage } from "./folders/FoldersPage"
 import { CompressionPage } from "./compress/CompressionPage"
+import { SettingsPage } from "./settings/SettingsPage"
 import { TrashPage } from "./trash/TrashPage"
 import { Viewer } from "./viewer/Viewer"
 
@@ -89,7 +76,7 @@ function HttpsHint() {
 }
 
 export function Shell({ session, onSignedOut }: { session: Session; onSignedOut: () => void }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const loc = useLocation()
   const { pending } = useLibraryState()
   const [filters, setFilters] = useFilters()
@@ -98,7 +85,8 @@ export function Shell({ session, onSignedOut }: { session: Session; onSignedOut:
   const onFolders = loc.path.startsWith("/folders")
   const onCompression = loc.path.startsWith("/compression")
   const onTrash = loc.path === "/trash"
-  const onGallery = !onFolders && !onCompression && !onTrash
+  const onSettings = loc.path === "/settings"
+  const onGallery = !onFolders && !onCompression && !onTrash && !onSettings
   const { info } = useCompress()
 
   useEffect(() => startPolling(), [])
@@ -197,49 +185,35 @@ export function Shell({ session, onSignedOut }: { session: Session; onSignedOut:
               <TooltipContent>{t("sync.pending", { count: pending })}</TooltipContent>
             </Tooltip>
           )}
-          <ThemeMenu />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={t("account.menu")}>
-                <GearSixIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel className="font-normal text-muted-foreground">
-                {t("account.version", { version: session.version })}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>
-                <span className="inline-flex items-center gap-2">
-                  <TranslateIcon className="size-4" />
-                  {t("account.language")}
-                </span>
-              </DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={i18n.language} onValueChange={(v) => isLanguage(v) && setLanguage(v)}>
-                {LANGUAGES.map((l) => (
-                  <DropdownMenuRadioItem key={l} value={l}>
-                    {t(`languages.${l}`)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <a href="/admin/">
-                  <GearSixIcon />
-                  {t("account.setup")}
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void signOut()}>
-                <SignOutIcon />
-                {t("account.signOut")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button variant="ghost" size="icon" asChild className={cn(onSettings && "bg-sidebar-accent")}>
+            <a
+              href="/settings"
+              aria-label={t("account.menu")}
+              aria-current={onSettings ? "page" : undefined}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                e.preventDefault()
+                navigate("/settings")
+              }}
+            >
+              <GearSixIcon />
+            </a>
+          </Button>
         </div>
       </header>
       <HttpsHint />
       <main className="mx-2 mb-[max(0.5rem,env(safe-area-inset-bottom))] flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-card shadow-xs md:mx-3 md:mb-3">
-        {onFolders ? <FoldersPage /> : onCompression ? <CompressionPage /> : onTrash ? <TrashPage /> : <GalleryPage previews={session.previews} />}
+        {onFolders ? (
+          <FoldersPage />
+        ) : onCompression ? (
+          <CompressionPage />
+        ) : onTrash ? (
+          <TrashPage />
+        ) : onSettings ? (
+          <SettingsPage session={session} onSignOut={signOut} />
+        ) : (
+          <GalleryPage previews={session.previews} />
+        )}
       </main>
       {itemId && <Viewer itemId={itemId} />}
     </div>
