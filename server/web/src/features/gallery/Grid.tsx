@@ -195,7 +195,7 @@ export function Grid({ cells, cellSize, selected, focus, onFocus, onOpen, onSele
         {stickyDay && scrollTop > 0 && (
           <div
             aria-hidden
-            className="pointer-events-none sticky top-0 z-10 -mb-11 flex h-11 items-center bg-card/95 px-4 text-[0.9375rem] font-semibold"
+            className="pointer-events-none sticky top-0 z-10 -mb-11 flex h-11 items-center bg-background/95 px-4 text-[0.9375rem] font-semibold"
           >
             {formatDay(stickyDay, i18n.language)}
           </div>

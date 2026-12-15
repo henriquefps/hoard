@@ -4,7 +4,8 @@
   },
   "common": {
     "loading": "Carregando",
-    "retry": "Tentar de novo"
+    "retry": "Tentar de novo",
+    "cancel": "Cancelar"
   },
   "nav": {
     "label": "Seções",
@@ -24,7 +25,6 @@
   },
   "account": {
     "menu": "Configurações",
-    "version": "hoard-server {{version}}",
     "language": "Idioma",
     "setup": "Página de configuração",
     "signOut": "Sair"
@@ -234,7 +234,6 @@
     }
   },
   "folders": {
-    "eyebrow": "Biblioteca",
     "uploads": "Enviadas pelos dispositivos",
     "unknown": "Pasta desconhecida",
     "expand": "Abrir {{name}}",
@@ -251,10 +250,16 @@
       "disabled": "Desligada",
       "removed": "Removida"
     },
-    "backups": "Backups de celulares"
+    "backups": "Backups de celulares",
+    "intro": "As pastas do NAS que o servidor indexa, com quantos itens cada uma tem. Uma pasta abre a galeria filtrada nela; o ⋯ comprime os vídeos dela.",
+    "nas": "Pastas do NAS",
+    "uploadsGroup": "Dispositivos",
+    "backupsHint": "O que os celulares guardam no servidor; o ⋯ comprime os vídeos deles no servidor.",
+    "compressHint": "Estima primeiro, depois começa um trabalho; os originais vão para a lixeira.",
+    "autoOn": "Ligado: os vídeos novos daqui são comprimidos.",
+    "autoOff": "Desligado: os vídeos novos daqui ficam como estão."
   },
   "trash": {
-    "eyebrow": "Servidor",
     "title": "Lixeira",
     "loadFailed": "Não foi possível carregar a lixeira.",
     "emptyTitle": "A lixeira está vazia",
@@ -265,8 +270,6 @@
     "empty": "Esvaziar a lixeira",
     "totals_one": "{{formatted}} foto · {{size}}",
     "totals_other": "{{formatted}} fotos · {{size}}",
-    "autoEmpty_one": "o que o servidor pôs na lixeira é esvaziado depois de {{count}} dia",
-    "autoEmpty_other": "o que o servidor pôs na lixeira é esvaziado depois de {{count}} dias",
     "groupCount_one": "{{formatted}} foto · {{size}}",
     "groupCount_other": "{{formatted}} fotos · {{size}}",
     "heldCount_one": "{{count}} retida por uma compressão",
@@ -357,7 +360,10 @@
       "failedTitle_one": "{{formatted}} não foi movido ({{moved}} movidos):",
       "failedTitle_other": "{{formatted}} não foram movidos ({{moved}} movidos):",
       "retry_one": "Tentar de novo o que falhou",
-      "retry_other": "Tentar de novo os {{count}} que falharam"
+      "retry_other": "Tentar de novo os {{count}} que falharam",
+      "what": "O que vai",
+      "warnings": "Antes de mover",
+      "failedGroup": "Não movidos"
     },
     "emptyChoose": "Escolha o que esvaziar. Cada grupo é apagado para sempre; um grupo desmarcado fica na lixeira.",
     "emptyNone": "Nada marcado.",
@@ -371,11 +377,22 @@
       "hoard": "o que o celular ou o tablet pôs na lixeira, também antes desta versão",
       "compressed": "os vídeos comprimidos ficam; os originais vão embora para sempre"
     },
-    "refresh": "Atualizar"
+    "refresh": "Atualizar",
+    "intro": "Cada foto movida para a lixeira, por dia e lugar. Restaurar põe a foto de volta onde estava; Excluir definitivamente e Esvaziar a lixeira liberam o espaço de vez.",
+    "total": "Na lixeira",
+    "autoEmptyNote_one": "O que o servidor pôs na lixeira é esvaziado depois de {{count}} dia. O que o Hoard pôs na lixeira nos seus dispositivos fica até você esvaziar.",
+    "autoEmptyNote_other": "O que o servidor pôs na lixeira é esvaziado depois de {{count}} dias. O que o Hoard pôs na lixeira nos seus dispositivos fica até você esvaziar.",
+    "refreshHint": "Lê a lixeira de novo, com o que uma leitura do NAS encontrou desde então.",
+    "emptyGroup": "Esvaziar",
+    "emptyGroupHint": "Exclui de vez o que está na lixeira, grupo por grupo, depois que você confirmar. Fotos retidas por uma compressão ficam.",
+    "groupMenu": "Mais opções de {{place}}",
+    "restoreHint": "Põe cada foto deste lugar de volta onde estava.",
+    "deleteGroup": "Excluir",
+    "deleteGroupHint": "Exclui estas fotos de vez, com as edições do Reveal. Não dá para restaurá-las.",
+    "emptyWhat": "O que é esvaziado"
   },
   "compress": {
     "title": "Comprimir vídeos",
-    "eyebrow": "Servidor",
     "heading": "Comprimir {{name}}",
     "action": "Comprimir vídeos",
     "actionFolder": "Comprimir vídeos desta pasta",
@@ -402,7 +419,6 @@
       "av1Desc": "AV1 cq 34: 14–22 % menor que HEVC; só toca onde o AV1 é decodificado em hardware."
     },
     "quality": {
-      "advanced": "Avançado",
       "label": "Qualidade",
       "floor": "Piso (padrão)",
       "floorDesc": "cq 28, codificado de novo com q menor só quando o VMAF fica abaixo de 93.",
@@ -410,7 +426,8 @@
       "fixedDesc": "Uma codificação no q do perfil, sem recodificar.",
       "target": "VMAF alvo",
       "targetDesc": "Procura o q que atinge o VMAF abaixo (2–3 codificações por vídeo).",
-      "vmaf": "VMAF"
+      "vmaf": "VMAF",
+      "hint": "Piso é o padrão aprovado; os outros são para testar."
     },
     "estimate": {
       "title": "Estimativa",
@@ -472,10 +489,12 @@
       "held": "Retido por uma compressão em andamento",
       "heldSection": "Retidos por uma compressão em andamento",
       "heldNote": "Uma compressão ainda está movendo estes arquivos; nada os esvazia até ela terminar.",
-      "busy": "Uma compressão está mexendo nele."
+      "busy": "Uma compressão está mexendo nele.",
+      "restoreHint": "Põe o original de volta onde estava; o vídeo comprimido vai para a lixeira.",
+      "restoreAgainHint": "Comprime de novo o original restaurado.",
+      "emptyNowGroup": "Original na lixeira"
     },
     "auto": {
-      "title": "Comprimir automaticamente",
       "heading": "Comprimir {{name}} automaticamente",
       "switch": "Comprimir automaticamente",
       "desc": "Os vídeos novos desta pasta serão comprimidos depois do backup (ou quando o servidor os encontrar). Os originais vão para a lixeira.",
@@ -489,7 +508,10 @@
       "exists": "Esta pasta já é comprimida automaticamente.",
       "list": "Pastas comprimidas automaticamente",
       "none": "Nenhuma pasta ainda.",
-      "badge": "Automática"
+      "badge": "Automática",
+      "listHint": "Desligue a chave de uma pasta para parar de comprimir os vídeos novos dela. O que já foi comprimido continua comprimido.",
+      "existingHint": "Começa agora um trabalho com o que a pasta já tem, além dos vídeos novos.",
+      "turnOffHint": "Os vídeos novos desta pasta deixam de ser comprimidos. O que já foi comprimido continua comprimido."
     },
     "jobs": {
       "title": "Em andamento",
@@ -501,7 +523,6 @@
       "progressLabel": "Progresso de {{name}}",
       "pause": "Pausar",
       "resume": "Retomar",
-      "cancel": "Cancelar",
       "cancelTitle": "Cancelar esta tarefa?",
       "cancelBody": "Os vídeos ainda não comprimidos ficam como estão. Os já comprimidos continuam comprimidos: restaure-os pela lixeira.",
       "cancelled": "Tarefa cancelada",
@@ -602,7 +623,14 @@
         "numbers": "precisa de {{needed}}, {{free}} livres",
         "free": "{{free}} livres",
         "openTrash": "Abrir a lixeira"
-      }
+      },
+      "details": "O que aconteceu",
+      "size": "Tamanho",
+      "quality": "Qualidade",
+      "time": "Tempo",
+      "logHint": "O que o codificador e a verificação de qualidade escreveram para este vídeo.",
+      "metaHint": "Os dados por quadro da câmera que o vídeo comprimido perdeu, em um arquivo.",
+      "why": "Motivo"
     },
     "unavailable": {
       "no_gpu": "Este servidor não comprime vídeos: nenhum codificador NVIDIA funcionando.",
@@ -615,9 +643,6 @@
       "other": "Este servidor não pode comprimir estes vídeos agora."
     },
     "status": {
-      "gpu": "GPU: {{gpu}}",
-      "av1On": "AV1 oferecido",
-      "av1Off": "AV1 não oferecido (página de configuração)",
       "stalled_one": "{{count}} compressão aguardando: veja a aba Compressão da página de configuração.",
       "stalled_other": "{{count}} compressões aguardando: veja a aba Compressão da página de configuração."
     },
@@ -638,7 +663,6 @@
       "hoursMinutes": "cerca de {{h}} h {{m}} min"
     },
     "start": "Começar",
-    "close": "Fechar",
     "started_one": "{{count}} vídeo na fila",
     "started_other": "{{count}} vídeos na fila",
     "nothingQueued": "Nada entrou na fila: todos os vídeos foram ignorados ou estão ocupados.",
@@ -667,6 +691,42 @@
       "again": "Estimar de novo",
       "start": "Comprimir a biblioteca inteira…",
       "label": "a biblioteca inteira"
+    },
+    "page": {
+      "intro": "O que a GPU do servidor comprime: trabalhos em andamento, pastas comprimidas automaticamente, o que foi economizado e o que espera na lixeira.",
+      "server": "Servidor",
+      "gpu": "GPU",
+      "av1": "AV1",
+      "offered": "Oferecido",
+      "notOffered": "Não oferecido",
+      "off": "Desligado",
+      "av1Hint": "O AV1 é oferecido ou não na aba Compressão da página de configuração.",
+      "totals": "Totais"
+    },
+    "job": {
+      "state": "Estado",
+      "pauseHint": "Para depois do vídeo atual; Continuar segue dali.",
+      "resumeHint": "Segue com os vídeos ainda não comprimidos.",
+      "items": "Vídeos",
+      "stop": "Parar este trabalho",
+      "cancel": "Cancelar trabalho"
     }
+  },
+  "settings": {
+    "intro": "Como a galeria aparece neste navegador, em que idioma, e o servidor por trás dela.",
+    "browserOnly": "Vale na hora, só neste navegador.",
+    "theme": {
+      "system": "Segue o modo claro ou escuro do computador, e muda com ele.",
+      "light": "Fica claro, faça o computador o que fizer.",
+      "dark": "Fica escuro, faça o computador o que fizer."
+    },
+    "paletteHint": "A cor dos botões, links e seleções, só neste navegador. O visualizador continua escuro.",
+    "languageHint": "As palavras e datas da galeria, só neste navegador.",
+    "server": "Servidor",
+    "version": "Versão",
+    "setupHint": "Armazenamento, dispositivos, pastas do NAS, backups e compressão.",
+    "session": "Sessão",
+    "signOutTitle": "Sair?",
+    "signOutHint": "Sai da galeria neste navegador; a senha de administrador entra de novo. Fotos, configurações e o servidor não mudam."
   }
 }

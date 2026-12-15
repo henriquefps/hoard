@@ -418,7 +418,7 @@ under `/web/compress/` (`estimate`, `jobs`, `jobs/{jobId}` GET and PATCH, `items
 output's metadata sidecar, gzip JSON, as an attachment) and `GET /web/trash` (the trashed items, with each compressed
 original's compression and the held entries, including live items whose file has a held trash link). The library
 index's rows gain `cz` (`trashed` | `purged`: a compression's output and where its original is). `PATCH` is a write
-like `POST` (`X-Hoard-Web: 1`). The app serves `/compression` and `/trash` too. Still nothing under `/v1`; `/web/trash`
+like `POST` (`X-Hoard-Web: 1`). The app serves `/compression`, `/trash` and `/settings` too. Still nothing under `/v1`; `/web/trash`
 is the one gallery route that lists trashed items (every other one still leaves them out).
 
 ## Edited previews (hoard-server 0.9.0)

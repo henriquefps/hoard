@@ -362,3 +362,29 @@
   --viewer: oklch(0.13 0.004 250);
   --viewer-foreground: oklch(0.97 0.002 250);
 }
+
+/* Grouped rows (components/grouped): one card of rows, 12px radius, hairlines between rows inset to the start of the
+   row's text (past the icon when the row has one). */
+.grouped-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+}
+.grouped-list > * {
+  position: relative;
+}
+.grouped-list > * + *::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 15px;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+.grouped-list > * + [data-icon-row]::before {
+  left: 47px;
+}

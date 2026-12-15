@@ -50,7 +50,7 @@ export interface Exposure {
 function Section({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-1.5 border-b border-border px-4 py-3 last:border-b-0">
-      <h3 className="eyebrow">{label}</h3>
+      <h3 className="text-sm text-muted-foreground">{label}</h3>
       {children}
     </section>
   )

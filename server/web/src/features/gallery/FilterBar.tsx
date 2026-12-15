@@ -89,7 +89,7 @@ export function FilterBar({ all, shown, filters: f, folders, onChange, cellSize,
   const lang = i18n.language
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+    <div className="mx-3 mb-2 flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 md:mx-4">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <FilterButton
