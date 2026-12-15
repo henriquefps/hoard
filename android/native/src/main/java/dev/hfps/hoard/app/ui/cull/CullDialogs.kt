@@ -84,63 +84,57 @@ import dev.hfps.hoard.smb.ErrorCode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import dev.hfps.hoard.app.ui.settings.ChoiceGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
+import dev.hfps.hoard.designsystem.components.HfpsSheetActions
+import androidx.compose.foundation.selection.selectableGroup
+import dev.hfps.hoard.designsystem.components.HfpsIntro
+import dev.hfps.hoard.designsystem.components.HfpsListRow
+import dev.hfps.hoard.designsystem.components.RowMark
 
 // --- Assist settings ----------------------------------------------------------------------------------------------
 
-/** Blur and eyes sensitivity, the burst gap and the sidecars (the culling page's sheet and Settings › Culling). */
+/** Blur and eyes sensitivity, the burst gap and the sidecars as groups (the culling page's sheet and Settings › Culling). */
 @Composable
 fun AssistSettingsFields(container: AppContainer) {
     val settings by container.appSettings.cull.collectAsState(initial = CullSettings())
     val scope = rememberCoroutineScope()
     val s = container.appSettings
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        SensitivityField(stringResource(R.string.t_cull_assist_blur_setting), stringResource(R.string.t_cull_assist_blur_hint), settings.blur, "assist-blur") { scope.launch { s.setCullBlur(it) } }
-        SensitivityField(stringResource(R.string.t_cull_assist_eyes_setting), stringResource(R.string.t_cull_assist_eyes_hint), settings.eyes, "assist-eyes") { scope.launch { s.setCullEyes(it) } }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.t_cull_assist_burst_gap), style = HfpsTheme.typography.uiMedium, color = HfpsTheme.colors.cardForeground)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BURST_GAPS_MS.forEach { ms ->
-                    HfpsChip(
-                        label = stringResource(R.string.t_cull_assist_seconds, formatNumber(ms / 1000.0, locale())),
-                        selected = settings.burstGapMs == ms,
-                        onClick = { scope.launch { s.setCullBurstGap(ms) } },
-                    )
-                }
-            }
-            Text(stringResource(R.string.t_cull_assist_burst_gap_hint), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-        }
-        // 2.2.0: sidecars are written only by "Export XMP" (ADR 0011 amendment); this names the ones it creates.
-        SwitchField(stringResource(R.string.t_cull_xmp_hidden), stringResource(R.string.cull_xmp_export_hidden_hint), settings.xmpHidden, "cull-xmp-hidden") { scope.launch { s.setCullXmpHidden(it) } }
-    }
-}
-
-@Composable
-private fun SensitivityField(label: String, hint: String, value: Sensitivity, tag: String, onChange: (Sensitivity) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag(tag)) {
-        Text(label, style = HfpsTheme.typography.uiMedium, color = HfpsTheme.colors.cardForeground)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Sensitivity.entries.forEach { s -> HfpsChip(stringResource(sensitivityText(s)), value == s, { onChange(s) }) }
-        }
-        Text(hint, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-    }
-}
-
-@Composable
-fun SwitchField(label: String, hint: String?, checked: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled) { onChange(!checked) }.testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(label, style = HfpsTheme.typography.uiMedium, color = if (enabled) HfpsTheme.colors.cardForeground else HfpsTheme.colors.mutedForeground)
-            if (hint != null) Text(hint, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            enabled = enabled,
-            colors = SwitchDefaults.colors(checkedTrackColor = HfpsTheme.colors.primary, checkedThumbColor = HfpsTheme.colors.primaryForeground),
+    ChoiceGroup(
+        title = stringResource(R.string.t_cull_assist_blur_setting),
+        options = Sensitivity.entries,
+        selected = settings.blur,
+        label = { stringResource(sensitivityText(it)) },
+        onSelect = { scope.launch { s.setCullBlur(it) } },
+        footnote = stringResource(R.string.t_cull_assist_blur_hint),
+        modifier = Modifier.testTag("assist-blur"),
+    )
+    ChoiceGroup(
+        title = stringResource(R.string.t_cull_assist_eyes_setting),
+        options = Sensitivity.entries,
+        selected = settings.eyes,
+        label = { stringResource(sensitivityText(it)) },
+        onSelect = { scope.launch { s.setCullEyes(it) } },
+        footnote = stringResource(R.string.t_cull_assist_eyes_hint),
+        modifier = Modifier.testTag("assist-eyes"),
+    )
+    ChoiceGroup(
+        title = stringResource(R.string.t_cull_assist_burst_gap),
+        options = BURST_GAPS_MS,
+        selected = settings.burstGapMs,
+        label = { ms -> stringResource(R.string.t_cull_assist_seconds, formatNumber(ms / 1000.0, locale())) },
+        onSelect = { scope.launch { s.setCullBurstGap(it) } },
+        footnote = stringResource(R.string.t_cull_assist_burst_gap_hint),
+    )
+    // 2.2.0: sidecars are written only by "Export XMP" (ADR 0011 amendment); this names the ones it creates.
+    HfpsGroup(title = stringResource(R.string.cull_xmp_group)) {
+        HfpsSwitchRow(
+            title = stringResource(R.string.t_cull_xmp_hidden),
+            subtitle = stringResource(R.string.cull_xmp_export_hidden_hint),
+            checked = settings.xmpHidden,
+            onCheckedChange = { scope.launch { s.setCullXmpHidden(it) } },
+            modifier = Modifier.testTag("cull-xmp-hidden"),
         )
     }
 }
@@ -148,13 +142,13 @@ fun SwitchField(label: String, hint: String?, checked: Boolean, tag: String, ena
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun AssistSettingsSheet(container: AppContainer, onDismiss: () -> Unit) {
-    HfpsBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.t_cull_assist_settings_title), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
-            Text(stringResource(R.string.t_cull_assist_settings_hint), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
-            AssistSettingsFields(container)
-            PrimaryButton(stringResource(R.string.t_common_done), onDismiss, Modifier.fillMaxWidth())
-        }
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.t_cull_assist_settings_title),
+        subtitle = stringResource(R.string.t_cull_assist_settings_hint),
+    ) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { AssistSettingsFields(container) }
+        HfpsSheetActions { PrimaryButton(stringResource(R.string.t_common_done), onDismiss) }
     }
 }
 
@@ -289,74 +283,59 @@ fun CopyPicksDialog(container: AppContainer, vm: CullViewModel, view: CullView, 
         },
         dismiss = { SecondaryButton(stringResource(R.string.t_common_cancel), onDismiss, enabled = !busy) },
     ) {
-        Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                pluralStringResource(R.plurals.t_cull_copy_summary, plan.items.size, formatNumber(plan.shots, loc), formatNumber(plan.items.size, loc), bytes(plan.bytes)),
-                style = HfpsTheme.typography.body,
-                color = HfpsTheme.colors.mutedForeground,
+        HfpsIntro(pluralStringResource(R.plurals.t_cull_copy_summary, plan.items.size, formatNumber(plan.shots, loc), formatNumber(plan.items.size, loc), bytes(plan.bytes)))
+        HfpsGroup(title = stringResource(R.string.t_cull_copy_destination)) {
+            HfpsListRow(
+                title = destination?.label ?: stringResource(R.string.t_cull_copy_choose_destination),
+                subtitle = destination?.let { "/$targetPath" },
+                icon = PhosphorRegular.FolderSimple,
+                mark = RowMark.Screen,
+                onClick = { picking = true },
+                modifier = Modifier.testTag("copy-destination"),
             )
-            Eyebrow(stringResource(R.string.t_cull_copy_destination))
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { picking = true }.padding(vertical = 8.dp).testTag("copy-destination"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(PhosphorRegular.FolderSimple, null, Modifier.size(22.dp), tint = HfpsTheme.colors.mutedForeground)
-                Column(Modifier.weight(1f)) {
-                    Text(destination?.label ?: stringResource(R.string.t_cull_copy_choose_destination), style = HfpsTheme.typography.uiMedium, color = HfpsTheme.colors.cardForeground)
-                    if (destination != null) Text("/$targetPath", style = HfpsTheme.typography.monoSmall, color = HfpsTheme.colors.mutedForeground)
-                }
-                Text(stringResource(R.string.t_cull_copy_change), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.primary)
-            }
-            Eyebrow(stringResource(R.string.t_cull_copy_files))
-            Column {
-                CopyFiles.entries.forEach { f ->
-                    HfpsChoiceRow(
-                        stringResource(
-                            when (f) {
-                                CopyFiles.Both -> R.string.t_cull_copy_files_both
-                                CopyFiles.Raw -> R.string.t_cull_copy_files_raw
-                                CopyFiles.Jpeg -> R.string.t_cull_copy_files_jpeg
-                            },
-                        ),
-                        options.files == f,
-                        { options = options.copy(files = f) },
-                    )
-                }
-                if (plan.fallbacks > 0) {
-                    Text(
-                        pluralStringResource(if (options.files == CopyFiles.Raw) R.plurals.t_cull_copy_fallback_raw else R.plurals.t_cull_copy_fallback_jpeg, plan.fallbacks, plan.fallbacks.toString()),
-                        style = HfpsTheme.typography.ui,
-                        color = HfpsTheme.colors.mutedForeground,
-                    )
-                }
-            }
-            Eyebrow(stringResource(R.string.t_cull_copy_folder))
-            Column {
-                CopyFolder.entries.forEach { f ->
-                    HfpsChoiceRow(
+        }
+        HfpsGroup(
+            title = stringResource(R.string.t_cull_copy_files),
+            footnote = if (plan.fallbacks > 0) pluralStringResource(if (options.files == CopyFiles.Raw) R.plurals.t_cull_copy_fallback_raw else R.plurals.t_cull_copy_fallback_jpeg, plan.fallbacks, plan.fallbacks.toString()) else null,
+            cardModifier = Modifier.selectableGroup(),
+        ) {
+            CopyFiles.entries.forEach { f ->
+                HfpsChoiceRow(
+                    stringResource(
                         when (f) {
-                            CopyFolder.Keep -> stringResource(R.string.t_cull_copy_folder_keep, sourceName ?: "/")
-                            CopyFolder.New -> stringResource(R.string.t_cull_copy_folder_new)
-                            CopyFolder.None -> stringResource(R.string.t_cull_copy_folder_none)
+                            CopyFiles.Both -> R.string.t_cull_copy_files_both
+                            CopyFiles.Raw -> R.string.t_cull_copy_files_raw
+                            CopyFiles.Jpeg -> R.string.t_cull_copy_files_jpeg
                         },
-                        effective.folder == f,
-                        { if (!isTree) options = options.copy(folder = f) },
-                    )
-                }
-                if (options.folder == CopyFolder.New && !isTree) {
-                    OutlinedTextField(
-                        value = options.subfolder.orEmpty(),
-                        onValueChange = { options = options.copy(subfolder = it) },
-                        label = { Text(stringResource(R.string.t_cull_copy_subfolder_name)) },
-                        singleLine = true,
-                        isError = subfolderInvalid && options.subfolder.orEmpty().isNotEmpty(),
-                        colors = fieldColors(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                    ),
+                    options.files == f,
+                    { options = options.copy(files = f) },
+                )
             }
-            Spacer(Modifier.height(2.dp))
+        }
+        HfpsGroup(title = stringResource(R.string.t_cull_copy_folder), cardModifier = Modifier.selectableGroup()) {
+            CopyFolder.entries.forEach { f ->
+                HfpsChoiceRow(
+                    when (f) {
+                        CopyFolder.Keep -> stringResource(R.string.t_cull_copy_folder_keep, sourceName ?: "/")
+                        CopyFolder.New -> stringResource(R.string.t_cull_copy_folder_new)
+                        CopyFolder.None -> stringResource(R.string.t_cull_copy_folder_none)
+                    },
+                    effective.folder == f,
+                    { if (!isTree) options = options.copy(folder = f) },
+                )
+            }
+        }
+        if (options.folder == CopyFolder.New && !isTree) {
+            OutlinedTextField(
+                value = options.subfolder.orEmpty(),
+                onValueChange = { options = options.copy(subfolder = it) },
+                label = { Text(stringResource(R.string.t_cull_copy_subfolder_name)) },
+                singleLine = true,
+                isError = subfolderInvalid && options.subfolder.orEmpty().isNotEmpty(),
+                colors = fieldColors(),
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
         }
     }
 }

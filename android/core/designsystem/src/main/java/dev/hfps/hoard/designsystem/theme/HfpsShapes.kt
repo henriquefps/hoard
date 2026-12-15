@@ -8,10 +8,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-/** hfps radii (base 0.75rem): cards (rounded-xl) 16dp, controls (rounded-md) 10dp, chips fully round. */
+/** hfps radii (base 0.75rem): cards (rounded-xl) 16dp, groups of rows 12dp, controls (rounded-md) 10dp, chips fully round. */
 @Immutable
 data class HfpsShapes(
     val card: Shape = RoundedCornerShape(16.dp),
+    /** A group of rows (settings, sheets): 12dp. */
+    val group: Shape = RoundedCornerShape(12.dp),
     val control: Shape = RoundedCornerShape(10.dp),
     val chip: Shape = CircleShape,
     val sheet: Shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),

@@ -1,5 +1,7 @@
 package dev.hfps.hoard.app.compress
 
+import dev.hfps.hoard.app.SheetFrame
+import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,18 +66,14 @@ class CompressScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     /** The sheet's body as a card at the bottom (a bottom sheet opens its own window, which the root capture misses). */
     @Composable
-    private fun Sheet(content: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().background(HfpsTheme.colors.card, HfpsTheme.shapes.card).padding(top = 24.dp)) { content() }
-        }
-    }
+    private fun Sheet(content: @Composable () -> Unit) = SheetFrame { Column { content() } }
 
     private val profiles = listOf(Compress.PROFILE_SAME, Compress.PROFILE_SMALLER)
     private val estimate = EstimateSummary(

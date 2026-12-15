@@ -34,7 +34,6 @@ import dev.hfps.hoard.app.gallery.SourceFilter
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsBottomSheet
-import dev.hfps.hoard.designsystem.components.HfpsCheckRow
 import dev.hfps.hoard.designsystem.components.HfpsChip
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
@@ -44,6 +43,11 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
+import dev.hfps.hoard.designsystem.components.HfpsSheetActions
+import dev.hfps.hoard.designsystem.components.SecondaryButton
+import dev.hfps.hoard.designsystem.components.RowPadding
 
 /** The Gallery's filters (ADR 0021): kind, where, stars, pick / reject, edited, camera, dates. Applied as they change. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -56,13 +60,17 @@ fun GalleryFilterSheet(vm: GalleryViewModel, onDismiss: () -> Unit) {
     var dates by remember { mutableStateOf(false) }
     fun set(f: GalleryFilter) = vm.setFilter(f)
 
-    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("gallery-filter-sheet")) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-            Text(stringResource(R.string.gallery_filters), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("gallery-filter-sheet"),
+        title = stringResource(R.string.gallery_filters),
+        subtitle = stringResource(R.string.gallery_filters_intro),
+    ) {
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             @Composable
             fun Section(title: Int, content: @Composable () -> Unit) {
-                Eyebrow(stringResource(title), Modifier.padding(top = 16.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+                Eyebrow(stringResource(title), Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp, bottom = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
             }
             Section(R.string.gallery_filter_kind) {
                 listOf(
@@ -102,7 +110,9 @@ fun GalleryFilterSheet(vm: GalleryViewModel, onDismiss: () -> Unit) {
                     FlagChoice.Unmarked to R.string.gallery_flag_unmarked,
                 ).forEach { (k, label) -> HfpsChip(stringResource(label), filter.flag == k, { set(filter.copy(flag = k)) }, Modifier.testTag("filter-flag-${k.name}")) }
             }
-            HfpsCheckRow(stringResource(R.string.gallery_filter_edited), filter.editedOnly, { set(filter.copy(editedOnly = !filter.editedOnly)) }, Modifier.padding(top = 8.dp))
+            HfpsGroup {
+                HfpsSwitchRow(stringResource(R.string.gallery_filter_edited), filter.editedOnly, { set(filter.copy(editedOnly = it)) })
+            }
             if (cameras.isNotEmpty()) {
                 Section(R.string.gallery_filter_camera) {
                     HfpsChip(stringResource(R.string.gallery_camera_any), filter.camera == null, { set(filter.copy(camera = null)) })
@@ -121,10 +131,10 @@ fun GalleryFilterSheet(vm: GalleryViewModel, onDismiss: () -> Unit) {
                 val label = if (filter.from != null || filter.to != null) listOfNotNull(filter.from?.format(format), filter.to?.format(format)).joinToString(" – ") else stringResource(R.string.gallery_date_pick)
                 HfpsChip(label, filter.from != null || filter.to != null, { dates = true }, icon = PhosphorRegular.CalendarBlank)
             }
-            Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                GhostButton(stringResource(R.string.gallery_filters_clear), { set(GalleryFilter(query = filter.query)) })
-                PrimaryButton(stringResource(R.string.gallery_filters_done), onDismiss)
-            }
+        }
+        HfpsSheetActions {
+            SecondaryButton(stringResource(R.string.gallery_filters_clear), { set(GalleryFilter(query = filter.query)) })
+            PrimaryButton(stringResource(R.string.gallery_filters_done), onDismiss)
         }
     }
     if (dates) {
@@ -156,12 +166,11 @@ fun GoToMonthSheet(layout: dev.hfps.hoard.app.gallery.GalleryLayout, onGo: (Int)
     val counts = remember(layout) {
         layout.entries.groupingBy { it.day.year * 100 + it.day.monthValue }.eachCount()
     }
-    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("gallery-goto")) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-            Text(stringResource(R.string.gallery_goto), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
+    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("gallery-goto"), title = stringResource(R.string.gallery_goto)) {
+        Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             layout.marks.groupBy { it.year }.forEach { (year, marks) ->
-                Eyebrow(year.toString(), Modifier.padding(top = 16.dp, bottom = 4.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Eyebrow(year.toString(), Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp, bottom = 6.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     marks.forEach { m ->
                         val name = java.time.format.DateTimeFormatter.ofPattern("LLL", locale).format(LocalDate.of(m.year, m.month, 1))
                         HfpsChip("$name · ${counts[m.year * 100 + m.month] ?: 0}", false, {

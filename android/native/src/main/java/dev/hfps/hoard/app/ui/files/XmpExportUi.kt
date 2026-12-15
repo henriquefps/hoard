@@ -29,11 +29,13 @@ import dev.hfps.hoard.app.ui.common.ConfirmDialog
 import dev.hfps.hoard.app.ui.common.HoardDialog
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.errorTitle
+import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.smb.ErrorCode
 import dev.hfps.hoard.xmp.XmpExport
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.designsystem.components.PrimaryButton
 
 /** One "Export XMP" request: the shots of [paths] (null: every photo of [folderPath]) in [place]. */
 data class XmpExportRequest(val place: TransferPlace, val folderPath: String, val paths: List<String>?)
@@ -105,9 +107,7 @@ fun rememberXmpExport(): XmpExportController {
                 title = stringResource(R.string.xmp_export_running),
                 onDismiss = {},
                 confirm = {
-                    androidx.compose.material3.TextButton({ running?.cancel() }) {
-                        Text(stringResource(R.string.t_common_cancel), color = HfpsTheme.colors.primary)
-                    }
+                    SecondaryButton(stringResource(R.string.t_common_cancel), { running?.cancel() })
                 },
             ) {
                 Spacer(Modifier.height(4.dp))

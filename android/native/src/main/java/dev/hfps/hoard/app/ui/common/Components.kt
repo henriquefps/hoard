@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -29,7 +28,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,7 +49,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -62,6 +59,14 @@ import dev.hfps.hoard.app.R
 import dev.hfps.hoard.app.files.FileKind
 import dev.hfps.hoard.app.route.RouteState
 import dev.hfps.hoard.app.route.RouteStatus
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import dev.hfps.hoard.designsystem.components.DestructiveButton
+import dev.hfps.hoard.designsystem.components.HfpsBottomSheet
+import dev.hfps.hoard.designsystem.components.HfpsIntro
+import dev.hfps.hoard.designsystem.components.HfpsSheetActions
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
@@ -250,7 +255,10 @@ fun fieldColors() = OutlinedTextFieldDefaults.colors(
     errorSupportingTextColor = HfpsTheme.colors.destructive,
 )
 
-/** A confirmation (delete, Reveal batches): [destructive] colours the action. */
+/**
+ * A confirmation (delete, Reveal batches) as a sheet: [title], the [body] that says what happens, Cancel and the
+ * confirm, red when [destructive].
+ */
 @Composable
 fun ConfirmDialog(
     title: String,
@@ -263,56 +271,63 @@ fun ConfirmDialog(
 ) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val confirm = {
+        busy = true
+        scope.launch {
+            try {
+                onConfirm()
+            } finally {
+                busy = false
+                onDismiss()
+            }
+        }
+        Unit
+    }
     HoardDialog(
         title = title,
         onDismiss = { if (!busy) onDismiss() },
         confirm = {
-            TextButton(
-                onClick = {
-                    busy = true
-                    scope.launch {
-                        try {
-                            onConfirm()
-                        } finally {
-                            busy = false
-                            onDismiss()
-                        }
-                    }
-                },
-                enabled = !busy,
-            ) {
-                Text(
-                    confirmLabel,
-                    color = if (destructive) HfpsTheme.colors.destructive else HfpsTheme.colors.primary,
-                    style = HfpsTheme.typography.ui.copy(fontWeight = FontWeight.SemiBold),
-                )
+            if (destructive) {
+                DestructiveButton(confirmLabel, confirm, enabled = !busy)
+            } else {
+                PrimaryButton(confirmLabel, confirm, enabled = !busy)
             }
         },
-        dismiss = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(R.string.t_common_cancel), color = HfpsTheme.colors.foreground) } },
+        dismiss = { SecondaryButton(stringResource(R.string.t_common_cancel), onDismiss, enabled = !busy) },
     ) {
-        if (body != null) Text(body, style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
+        if (body != null) HfpsIntro(body)
         extra()
     }
 }
 
-/** The hfps dialog frame: the card colour and shape, a title and a body. */
+/**
+ * The hfps sheet of a question or a small form ([HfpsBottomSheet]; a dialog on tablets): the [title], the [content]
+ * (scrolling when long) and the buttons at the end, [dismiss] (Cancel) before [confirm].
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HoardDialog(
     title: String,
     onDismiss: () -> Unit,
     confirm: @Composable () -> Unit,
     dismiss: (@Composable () -> Unit)? = null,
+    subtitle: String? = null,
     content: @Composable () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = confirm,
-        dismissButton = dismiss,
-        title = { Text(title, style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground) },
-        text = { Column { content() } },
-        containerColor = HfpsTheme.colors.card,
-        shape = HfpsTheme.shapes.card,
-    )
+    HfpsBottomSheet(onDismissRequest = onDismiss, title = title, subtitle = subtitle) {
+        // A sheet is a window of its own: expose its test tags too (debug E2E).
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(top = 8.dp)
+                .semantics { testTagsAsResourceId = true },
+        ) { content() }
+        HfpsSheetActions {
+            dismiss?.invoke()
+            confirm()
+        }
+    }
 }
 
 /** One menu item with an icon (Hoard 1's dropdown rows). */
@@ -401,4 +416,10 @@ fun FileTile(kind: FileKind, thumbnailKey: String?, load: (suspend () -> File?)?
             )
         }
     }
+}
+
+/** Hairline between two rows of a file list in the card (the Files tab, folders, pickers), inset to the row text. */
+@Composable
+fun ListDivider(modifier: Modifier = Modifier) {
+    androidx.compose.material3.HorizontalDivider(modifier = modifier, thickness = 1.dp, color = HfpsTheme.colors.hairline)
 }

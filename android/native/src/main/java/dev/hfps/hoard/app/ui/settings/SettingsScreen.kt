@@ -1,38 +1,21 @@
 package dev.hfps.hoard.app.ui.settings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.hfps.hoard.app.R
-import dev.hfps.hoard.app.ui.common.formatIsoDay
-import dev.hfps.hoard.app.ui.common.locale
-import dev.hfps.hoard.data.LegacyImportEntity
-import dev.hfps.hoard.designsystem.components.Eyebrow
+import dev.hfps.hoard.designsystem.components.HfpsChoiceRow
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroupedScaffold
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
-import dev.hfps.hoard.designsystem.components.HfpsSelect
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
-import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
+import dev.hfps.hoard.designsystem.components.RowMark
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsPalette
-import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.designsystem.theme.ThemeMode
 
 /**
@@ -55,63 +38,75 @@ enum class SettingsPage(val id: String, val title: Int, val summary: Int?, val i
     }
 }
 
-/** Settings: the list of its parts, each opening its own screen ([onOpen]). */
+/** The groups of the Settings list: each a few of its parts under an eyebrow. */
+private val SETTINGS_GROUPS = listOf(
+    R.string.settings_group_library to listOf(SettingsPage.Server, SettingsPage.BackupFolders, SettingsPage.Storage),
+    R.string.settings_group_app to listOf(SettingsPage.Appearance, SettingsPage.Browsing, SettingsPage.Trash, SettingsPage.Culling),
+    null to listOf(SettingsPage.About),
+)
+
+/** Settings: the list of its parts in groups, each opening its own screen ([onOpen]). */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onOpen: (SettingsPage) -> Unit, modifier: Modifier = Modifier) {
-    SettingsPageScaffold(stringResource(R.string.settings_title), onBack, modifier) {
-        SettingsPage.entries.forEachIndexed { i, page ->
-            if (i > 0) HfpsRowDivider(Modifier.padding(start = 54.dp))
-            HfpsListRow(
-                title = stringResource(page.title),
-                subtitle = page.summary?.let { stringResource(it) },
-                icon = page.icon(),
-                onClick = { onOpen(page) },
-                modifier = Modifier.testTag("settings-page-${page.id}"),
-                trailing = { Icon(PhosphorRegular.CaretRight, null, Modifier.size(18.dp), tint = HfpsTheme.colors.mutedForeground) },
+    SettingsPageScaffold(stringResource(R.string.settings_title), onBack, modifier, intro = stringResource(R.string.settings_intro)) {
+        SETTINGS_GROUPS.forEach { (title, pages) ->
+            HfpsGroup(title = title?.let { stringResource(it) }) {
+                pages.forEach { page ->
+                    HfpsListRow(
+                        title = stringResource(page.title),
+                        subtitle = page.summary?.let { stringResource(it) },
+                        icon = page.icon(),
+                        mark = RowMark.Screen,
+                        onClick = { onOpen(page) },
+                        modifier = Modifier.testTag("settings-page-${page.id}"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** One Settings screen: the top bar with back, the page's [intro] and its groups in a scrolling column. */
+@Composable
+fun SettingsPageScaffold(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    intro: String? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    HfpsGroupedScaffold(topBar = { HfpsTopBar(title = title, onBack = onBack) }, modifier = modifier, intro = intro, content = content)
+}
+
+/**
+ * A single choice as its own group: the eyebrow [title], one [HfpsChoiceRow] per option (the check on [selected])
+ * and an optional [footnote].
+ */
+@Composable
+fun <T> ChoiceGroup(
+    title: String?,
+    options: List<T>,
+    selected: T,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    footnote: String? = null,
+    detail: @Composable (T) -> String? = { null },
+    enabled: Boolean = true,
+) {
+    HfpsGroup(modifier = modifier, title = title, footnote = footnote, cardModifier = Modifier.selectableGroup()) {
+        options.forEach { option ->
+            HfpsChoiceRow(
+                label = label(option),
+                detail = detail(option),
+                selected = option == selected,
+                onSelect = { if (enabled) onSelect(option) },
             )
         }
     }
 }
 
-/** One Settings screen: the collapsing top bar with back, and a scrolling column at most 840 dp wide. */
-@Composable
-fun SettingsPageScaffold(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    HfpsScaffold(
-        modifier = modifier,
-        header = rememberCollapsingHeaderState(),
-        topBar = { HfpsTopBar(title = title, onBack = onBack) },
-    ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                Modifier
-                    .widthIn(max = 840.dp)
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 8.dp, bottom = 24.dp),
-                content = content,
-            )
-        }
-    }
-}
-
-/** A section's eyebrow inside a Settings screen. */
-@Composable
-fun SettingsSection(title: Int, modifier: Modifier = Modifier) {
-    Eyebrow(stringResource(title), modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-}
-
-/** A muted help line under a setting. */
-@Composable
-fun SettingsHint(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = HfpsTheme.typography.ui,
-        color = HfpsTheme.colors.mutedForeground,
-        modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
-}
-
-/** Settings › Appearance and language: theme, palette and the in-app language, each a drop-down list. */
+/** Settings › Appearance and language: theme, palette and the in-app language, each a group of choices. */
 @Composable
 fun AppearanceSettingsScreen(
     state: SettingsUiState,
@@ -123,29 +118,29 @@ fun AppearanceSettingsScreen(
     onLanguage: ((String?) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    SettingsPageScaffold(stringResource(R.string.settings_appearance_title), onBack, modifier) {
-        SettingsSection(R.string.settings_theme)
-        HfpsSelect(
+    SettingsPageScaffold(stringResource(R.string.settings_appearance_title), onBack, modifier, intro = stringResource(R.string.settings_appearance_intro)) {
+        ChoiceGroup(
+            title = stringResource(R.string.settings_theme),
             options = listOf(ThemeMode.System, ThemeMode.Light, ThemeMode.Dark),
             selected = state.themeMode,
-            optionLabel = { stringResource(themeName(it)) },
+            label = { stringResource(themeName(it)) },
             onSelect = onThemeMode,
-            modifier = Modifier.padding(horizontal = 16.dp).testTag("settings-theme"),
+            modifier = Modifier.testTag("settings-theme"),
         )
-        SettingsSection(R.string.settings_palette)
-        HfpsSelect(
+        ChoiceGroup(
+            title = stringResource(R.string.settings_palette),
             options = HfpsPalette.entries,
             selected = state.palette,
-            optionLabel = { stringResource(paletteName(it)) },
+            label = { stringResource(paletteName(it)) },
             onSelect = onPalette,
-            modifier = Modifier.padding(horizontal = 16.dp).testTag("settings-palette"),
+            modifier = Modifier.testTag("settings-palette"),
         )
         if (onLanguage != null) {
-            SettingsSection(R.string.t_settings_language)
-            HfpsSelect(
+            ChoiceGroup(
+                title = stringResource(R.string.t_settings_language),
                 options = listOf(null, "en", "pt-BR"),
                 selected = language,
-                optionLabel = {
+                label = {
                     stringResource(
                         when (it) {
                             null -> R.string.language_system
@@ -155,69 +150,48 @@ fun AppearanceSettingsScreen(
                     )
                 },
                 onSelect = onLanguage,
-                modifier = Modifier.padding(horizontal = 16.dp).testTag("settings-language"),
+                modifier = Modifier.testTag("settings-language"),
             )
         }
     }
 }
 
-/** Settings › About: the version, the Hoard 1 import, the licence and its links, the open source licences. */
+/** Settings › About: the version, the licence and its links, the open source licences. */
 @Composable
 fun AboutSettingsScreen(state: SettingsUiState, onBack: () -> Unit, onOpenLicences: () -> Unit, modifier: Modifier = Modifier) {
-    SettingsPageScaffold(stringResource(R.string.settings_about), onBack, modifier) {
-        SettingsSection(R.string.settings_about)
-        HfpsListRow(
-            title = stringResource(R.string.settings_version),
-            subtitle = state.version,
-            icon = PhosphorRegular.Info,
-        )
-        HfpsRowDivider(Modifier.padding(start = 54.dp))
-        HfpsListRow(
-            title = stringResource(R.string.settings_import),
-            subtitle = importSubtitle(state.legacyImport),
-            icon = PhosphorRegular.Database,
-        )
-        HfpsRowDivider(Modifier.padding(start = 54.dp))
-        Text(
-            stringResource(R.string.t_settings_about_body),
-            style = HfpsTheme.typography.ui,
-            color = HfpsTheme.colors.mutedForeground,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-        HfpsListRow(
-            title = stringResource(R.string.t_settings_source_code),
-            subtitle = REPOSITORY.removePrefix("https://"),
-            icon = PhosphorRegular.ArrowSquareOut,
-            onClick = { runCatching { uriHandler.openUri(REPOSITORY) } },
-        )
-        HfpsRowDivider(Modifier.padding(start = 54.dp))
-        HfpsListRow(
-            title = stringResource(R.string.t_settings_license),
-            icon = PhosphorRegular.ArrowSquareOut,
-            onClick = { runCatching { uriHandler.openUri("$REPOSITORY/blob/main/LICENSE") } },
-        )
-        HfpsRowDivider(Modifier.padding(start = 54.dp))
-        HfpsListRow(
-            title = stringResource(R.string.settings_licences),
-            subtitle = stringResource(R.string.settings_licences_subtitle),
-            icon = PhosphorRegular.Scroll,
-            onClick = onOpenLicences,
-            modifier = Modifier.testTag("settings-licences"),
-            trailing = { Icon(PhosphorRegular.CaretRight, null, Modifier.size(18.dp), tint = HfpsTheme.colors.mutedForeground) },
-        )
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+    SettingsPageScaffold(stringResource(R.string.settings_about), onBack, modifier, intro = stringResource(R.string.settings_about_intro)) {
+        HfpsGroup {
+            HfpsListRow(title = stringResource(R.string.settings_version), value = state.version)
+        }
+        HfpsGroup(title = stringResource(R.string.settings_licence_group), footnote = stringResource(R.string.t_settings_about_body)) {
+            HfpsListRow(
+                title = stringResource(R.string.t_settings_source_code),
+                subtitle = REPOSITORY.removePrefix("https://"),
+                icon = PhosphorRegular.FileCode,
+                mark = RowMark.External,
+                onClick = { runCatching { uriHandler.openUri(REPOSITORY) } },
+            )
+            HfpsListRow(
+                title = stringResource(R.string.t_settings_license),
+                icon = PhosphorRegular.ShieldCheck,
+                mark = RowMark.External,
+                onClick = { runCatching { uriHandler.openUri("$REPOSITORY/blob/main/LICENSE") } },
+            )
+            HfpsListRow(
+                title = stringResource(R.string.settings_licences),
+                subtitle = stringResource(R.string.settings_licences_subtitle),
+                icon = PhosphorRegular.Scroll,
+                mark = RowMark.Screen,
+                onClick = onOpenLicences,
+                modifier = Modifier.testTag("settings-licences"),
+            )
+        }
     }
 }
 
 /** Hoard's repository (Hoard 1's Settings › About links). */
 const val REPOSITORY = "https://github.com/henriquefps/hoard"
-
-@Composable
-private fun importSubtitle(record: LegacyImportEntity?): String = when (record?.status) {
-    null -> stringResource(R.string.settings_import_pending)
-    "none" -> stringResource(R.string.settings_import_none)
-    else -> stringResource(R.string.settings_import_done, formatIsoDay(record.importedAt, locale()))
-}
 
 fun themeName(mode: ThemeMode): Int = when (mode) {
     ThemeMode.System -> R.string.theme_system

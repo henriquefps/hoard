@@ -75,10 +75,6 @@
     <string name="palette_graphite">Graphite</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
-    <string name="settings_import">Hoard 1 data</string>
-    <string name="settings_import_done">Imported on %1$s</string>
-    <string name="settings_import_none">Nothing to import (new install)</string>
-    <string name="settings_import_pending">Not imported</string>
     <string name="settings_licences">Open-source licences</string>
     <string name="settings_licences_subtitle">Hoard is free software (AGPL-3.0)</string>
     <string name="licences_title">Licences</string>
@@ -401,7 +397,6 @@
     <string name="trash_settings_media_allowed">Allowed: Android does not ask before each trash, restore or delete.</string>
     <string name="trash_settings_media_not_allowed">Not allowed: Android asks you to confirm each time Hoard moves phone photos to its trash.</string>
     <string name="trash_settings_media_unsupported">Needs Android 12 or later.</string>
-    <string name="trash_settings_media_change">Change</string>
     <string name="trash_expires">Android deletes them on %1$s</string>
     <string name="trash_reason_folder">Android\'s trash takes files, not folders</string>
     <plurals name="trash_permanent_folders">
@@ -1061,4 +1056,33 @@
         <item quantity="other">%1$s backed-up items (%2$s) can only be deleted from the web gallery.</item>
     </plurals>
     <string name="trash_reason_server_trash_only">it is a photo on the photo server: restore it or delete it from the Trash screen (it goes through the photo server)</string>
+
+    <!-- Grouped settings, lists and sheets -->
+    <string name="settings_intro">How Hoard works with your photo server, this phone and your files.</string>
+    <string name="settings_group_library">Photos and storage</string>
+    <string name="settings_group_app">Preferences</string>
+    <string name="settings_appearance_intro">How Hoard looks and which language it uses.</string>
+    <string name="settings_about_intro">This copy of Hoard and the licences of what it ships.</string>
+    <string name="settings_licence_group">Licence</string>
+    <string name="cull_xmp_group">XMP sidecars</string>
+    <string name="settings_backup_intro">What this phone backs up to the photo server, which of its folders the Gallery shows, and Hoard\'s access to its storage.</string>
+    <string name="settings_storage_intro">What Hoard keeps on this phone to show photos faster and to hand them to Reveal.</string>
+    <string name="settings_trash_intro">What you delete in Hoard waits in the trash before it is gone for good.</string>
+    <string name="settings_browsing_intro">How folders are listed and what a copy does when a file already exists.</string>
+    <string name="server_pairing">Pairing</string>
+    <string name="server_unpair_hint">Hoard forgets this server and what it cached from it. The server keeps everything.</string>
+    <string name="server_cache_used">In use</string>
+    <string name="server_originals_limit">Space for kept originals</string>
+    <string name="trash_settings_media_group">Phone trash</string>
+    <string name="licences_intro">The software Hoard is built with, and the licence of each.</string>
+    <string name="compress_settings_intro">The photo server shrinks videos on its GPU; here are its jobs, the folders it compresses by itself and what it did.</string>
+    <string name="compress_summary">Summary</string>
+    <string name="transfers_clear_group">History</string>
+    <string name="transfers_clear_title">Clear finished transfers?</string>
+    <string name="transfers_clear_body">Removes finished, failed and cancelled transfers from this list. Files stay where they are.</string>
+    <string name="trash_empty_group">Empty</string>
+    <string name="trash_empty_hint">Deletes everything in the trash for good, on every place Hoard reaches now.</string>
+    <string name="gallery_filters_intro">Show only the photos that match; each choice applies at once.</string>
+    <string name="gallery_devices_intro">Pick a phone, a drive or a folder to see its backup in the Gallery. Nothing is downloaded.</string>
+    <string name="backup_intro">What this phone backs up to the photo server, and when.</string>
 </resources>

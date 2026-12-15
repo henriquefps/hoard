@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.compress
 
+import dev.hfps.hoard.app.Shots
 import android.content.res.Resources
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,7 +21,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class CompressReasonTextsTest {
     private fun res(tag: String): Resources {
-        RuntimeEnvironment.setQualifiers(if (tag == "pt") "+pt-rBR" else "+en")
+        Shots.setQualifiers(if (tag == "pt") "+pt-rBR" else "+en")
         return ApplicationProvider.getApplicationContext<android.content.Context>().resources
     }
 

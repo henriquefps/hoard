@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.gallery
 
+import dev.hfps.hoard.app.Shots
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -91,10 +92,10 @@ class GalleryScreenTest {
     }
 
     private fun shoot(name: String, qualifiers: String, dark: Boolean, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
         settle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     private fun grid(ui: GalleryUi): @Composable () -> Unit = { TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(ui, FakeThumbs) } }
@@ -160,7 +161,7 @@ class GalleryScreenTest {
 
     @Test
     fun badgesShowWhereAndWhatEachShotIs() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.TABLET}")
+        Shots.setQualifiers("+${ShellScreenshotTest.TABLET}")
         var opened: String? = null
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(), FakeThumbs, onOpen = { opened = it }) } }
         settle()

@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.trash
 
+import dev.hfps.hoard.app.Shots
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -19,7 +20,7 @@ class ServerReasonTextTest {
     fun webOnlyAndNotHoardHaveWords() {
         assertThat(text("web_only")).isEqualTo("only the web gallery can delete it permanently")
         assertThat(text("not_hoard")).isEqualTo("this photo server lets only Hoard do this")
-        RuntimeEnvironment.setQualifiers("pt-rBR")
+        Shots.setQualifiers("pt-rBR")
         assertThat(text("web_only")).isEqualTo("só a galeria web pode apagá-la de vez")
         assertThat(text("not_hoard")).isEqualTo("este servidor de fotos só deixa o Hoard fazer isso")
     }

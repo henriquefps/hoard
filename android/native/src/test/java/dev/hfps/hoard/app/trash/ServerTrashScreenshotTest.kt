@@ -1,5 +1,7 @@
 package dev.hfps.hoard.app.trash
 
+import dev.hfps.hoard.app.SheetFrame
+import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,18 +56,14 @@ class ServerTrashScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, pt: Boolean = false, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
-        if (pt) RuntimeEnvironment.setQualifiers("+pt-rBR")
+        Shots.setQualifiers("+$qualifiers")
+        if (pt) Shots.setQualifiers("+pt-rBR")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     @Composable
-    private fun Card(content: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background).padding(24.dp)) {
-            Column(Modifier.background(HfpsTheme.colors.card, HfpsTheme.shapes.card).padding(24.dp)) { content() }
-        }
-    }
+    private fun Card(content: @Composable () -> Unit) = SheetFrame { Column { content() } }
 
     private fun ui(reachable: Boolean = true) = TrashUi(
         days = TrashGroups.of(TrashSamples.rows.filter { it.locationId != TrashSamples.nas.locationId }, emptySet(), TrashSamples::label, ZoneOffset.UTC),

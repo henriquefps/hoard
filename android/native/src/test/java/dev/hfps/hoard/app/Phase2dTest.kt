@@ -69,9 +69,9 @@ class Phase2dTest {
     @After fun reset() = Dispatchers.resetMain()
 
     private fun shoot(name: String, qualifiers: String, dark: Boolean, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     private val PHONE = ShellScreenshotTest.PHONE
@@ -191,11 +191,11 @@ class Phase2dTest {
 
     @Test fun transfersSheetPhone() {
         seedTransfers()
-        RuntimeEnvironment.setQualifiers("+$PHONE")
+        Shots.setQualifiers("+$PHONE")
         var all = 0
         compose.setContent { FixedNowTheme(darkTheme = false) { Samples2b.Toasts { TransfersSheet(onDismiss = {}, onOpenAll = { all++ }, onOpenDestination = {}) } } }
         compose.waitUntil(5_000) { runCatching { compose.onNodeWithText("clip.mp4").assertIsDisplayed() }.isSuccess }
-        captureScreenRoboImage("src/test/screenshots/transfers_sheet_phone_light.png")
+        captureScreenRoboImage(Shots.path("transfers_sheet_phone_light"))
         compose.onNodeWithTag("transfers-open-all").performClick()
         assertThat(all).isEqualTo(1)
     }

@@ -215,7 +215,6 @@
     <string name="t_cull_compare_sharpness">Nitidez %1$s</string>  <!-- args: 1=value -->
     <string name="t_cull_compare_sharpness_help">Nitidez do assunto (um rosto, senão a área mais nítida), de 0 a 100. A coroa marca o quadro melhor: mais nítido, olhos abertos, bem exposto.</string>
     <string name="t_cull_compare_title">Comparar</string>
-    <string name="t_cull_copy_change">Alterar</string>
     <string name="t_cull_copy_choose_destination">Escolher uma pasta</string>
     <string name="t_cull_copy_destination">Destino</string>
     <string name="t_cull_copy_destination_help">Qualquer pasta deste celular, de um pendrive, de um cartão SD ou de uma máquina.</string>
@@ -589,7 +588,6 @@
     <string name="t_settings_destinations_hint">O Android deu ao Hoard acesso a estas pastas. Libere uma para revogar o acesso.</string>
     <string name="t_settings_developer">Desenvolvedor (só no navegador)</string>
     <string name="t_settings_developer_hint">A versão de navegador conversa com uma rede SMB simulada. Estes controles só existem aqui.</string>
-    <string name="t_settings_downloads">Transferências</string>
     <string name="t_settings_folders_first">As pastas sempre aparecem antes dos arquivos.</string>
     <string name="t_settings_language">Idioma</string>
     <string name="t_settings_last_used">Usada por último</string>
@@ -617,7 +615,6 @@
     <string name="t_settings_storage_access">Acesso a todos os arquivos</string>
     <string name="t_settings_storage_denied">Desligado: só suas máquinas e unidades escolhidas uma a uma.</string>
     <string name="t_settings_storage_granted">Permitido: o Hoard navega no telefone, em pendrives e cartões SD.</string>
-    <string name="t_settings_storage_manage">Alterar</string>
     <string name="t_settings_theme">Tema</string>
     <string name="t_settings_title">Configurações</string>
     <string name="t_settings_volumes">Unidades simuladas</string>

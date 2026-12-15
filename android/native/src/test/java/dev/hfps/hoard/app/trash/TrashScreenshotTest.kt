@@ -1,5 +1,7 @@
 package dev.hfps.hoard.app.trash
 
+import dev.hfps.hoard.app.SheetFrame
+import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,9 +43,9 @@ class TrashScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     private fun ui(unreachable: Set<TrashPlace> = emptySet(), rows: List<dev.hfps.hoard.data.TrashEntryEntity> = TrashSamples.rows) =
@@ -57,11 +59,7 @@ class TrashScreenshotTest {
 
     /** The dialog's body as a card (an AlertDialog opens its own window, which the root capture does not include). */
     @Composable
-    private fun Card(content: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background).padding(24.dp)) {
-            Column(Modifier.background(HfpsTheme.colors.card, HfpsTheme.shapes.card).padding(24.dp)) { content() }
-        }
-    }
+    private fun Card(content: @Composable () -> Unit) = SheetFrame { Column { content() } }
 
     private val plan: TrashPlan get() {
         val listing = listOf(
