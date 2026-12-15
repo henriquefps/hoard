@@ -83,6 +83,14 @@ object PhosphorRegular {
             )
         }.build()
     }
+    val ArrowUpRight: ImageVector by lazy {
+        ImageVector.Builder("RegularArrowUpRight", 24.dp, 24.dp, 256f, 256f).apply {
+            addPath(
+                PathParser().parsePathString("M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z").toNodes(),
+                fill = SolidColor(Color.Black),
+            )
+        }.build()
+    }
     val CaretDown: ImageVector by lazy {
         ImageVector.Builder("RegularCaretDown", 24.dp, 24.dp, 256f, 256f).apply {
             addPath(

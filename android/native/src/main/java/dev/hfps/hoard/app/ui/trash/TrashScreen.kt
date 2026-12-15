@@ -10,13 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,10 +56,7 @@ import dev.hfps.hoard.data.TrashEntryEntity
 import dev.hfps.hoard.server.paths.SharePaths
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
-import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.server.api.TrashFigures
@@ -80,6 +75,13 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import dev.hfps.hoard.designsystem.components.HfpsLazyGroupedScaffold
+import dev.hfps.hoard.designsystem.components.hfpsGroupItems
+import dev.hfps.hoard.designsystem.components.hfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsListRow
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.components.RowTone
+import dev.hfps.hoard.designsystem.components.PrimaryButton
 
 /** What the Trash screen shows. */
 data class TrashUi(
@@ -464,7 +466,7 @@ fun TrashScreen(container: AppContainer, onBack: () -> Unit) {
         is TrashDialog.Conflict -> HoardDialog(
             title = stringResource(R.string.trash_restore_conflict_title),
             onDismiss = { dialog = null },
-            confirm = { TextButton({ dialog = null }) { Text(stringResource(R.string.t_common_close), color = HfpsTheme.colors.primary) } },
+            confirm = { PrimaryButton(stringResource(R.string.t_common_close), { dialog = null }) },
         ) {
             Text(stringResource(R.string.trash_restore_conflict_body, d.path), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
         }
@@ -531,8 +533,15 @@ fun TrashContent(
     expandedPlaces: Set<String> = emptySet(),
 ) {
     var open by remember { mutableStateOf(emptySet<String>()) }
-    HfpsScaffold(
-        header = rememberCollapsingHeaderState(),
+    val compressedTitle = stringResource(R.string.compress_trash_section)
+    val compressedNote = stringResource(R.string.compress_restore_desc)
+    val serverTitle = stringResource(R.string.trash_server_section)
+    val serverNote = stringResource(R.string.trash_server_hint)
+    val emptyTitle = stringResource(R.string.trash_empty_group)
+    val emptyNote = stringResource(R.string.trash_empty_hint)
+    HfpsLazyGroupedScaffold(
+        intro = if (ui.autoDays > 0) stringResource(R.string.trash_auto_note, ui.autoDays) else stringResource(R.string.trash_auto_off),
+        listModifier = Modifier.testTag("trash-list"),
         topBar = {
             HfpsTopBar(title = stringResource(R.string.trash_title), onBack = onBack) {
                 HfpsIconButton(PhosphorRegular.ArrowsClockwise, stringResource(R.string.trash_refresh), onRefresh, enabled = !ui.refreshing)
@@ -547,72 +556,67 @@ fun TrashContent(
             }
         },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("trash-list")) {
-                if (ui.refreshing) item("refreshing") { LinearProgressIndicator(Modifier.fillMaxWidth(), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted) }
-                item("auto") {
-                    Text(
-                        if (ui.autoDays > 0) stringResource(R.string.trash_auto_note, ui.autoDays) else stringResource(R.string.trash_auto_off),
-                        style = HfpsTheme.typography.ui,
-                        color = HfpsTheme.colors.mutedForeground,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-                if (ui.loaded && ui.days.isEmpty() && ui.server.isEmpty() && ui.compressed.isEmpty() && ui.serverDays.isEmpty() && ui.waiting == 0 && ui.serverReachable) {
-                    item("empty") { EmptyTrash() }
-                }
-                if (ui.serverMode && (ui.serverDays.isNotEmpty() || ui.waiting > 0 || !ui.serverReachable)) {
-                    item("srv-header") { ServerSectionHeader(ui.serverReachable, ui.serverTrashDays, ui.waiting) }
-                    for (day in ui.serverDays) {
-                        item("srv-day-${day.day}") { ServerDayHeader(day, dayLabel(runCatching { LocalDate.parse(day.day) }.getOrNull()), onServerRestore, onServerDelete) }
-                        items(day.places, key = { "srv-p-${day.day}-${it.source}-${it.name}-${it.dir}" }) { place ->
-                            Column(Modifier.background(HfpsTheme.colors.card)) {
-                                if (place != day.places.first()) HfpsRowDivider(Modifier.padding(start = 16.dp))
-                                val key = "${day.day}|${place.source}|${place.name}|${place.dir}"
-                                ServerPlaceRow(place, onServerRestore, onServerDelete, expanded = key in open || key in expandedPlaces) {
-                                    open = if (key in open) open - key else open + key
-                                }
-                            }
-                        }
-                    }
-                    if (ui.days.isNotEmpty()) item("local-header") { LocalSectionHeader() }
-                }
-                for (day in ui.days) {
-                    item("day-${day.date}") { DayHeader(day, onRestore, onDelete) }
-                    items(day.folders, key = { "f-${day.date}-${it.place}-${it.folder}" }) { folder ->
-                        Column(Modifier.background(HfpsTheme.colors.card)) {
-                            if (folder != day.folders.first()) HfpsRowDivider(Modifier.padding(start = 16.dp))
-                            FolderRow(folder, onRestore, onDelete)
+        if (ui.refreshing) item("refreshing") { LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted) }
+        if (ui.loaded && ui.days.isEmpty() && ui.server.isEmpty() && ui.compressed.isEmpty() && ui.serverDays.isEmpty() && ui.waiting == 0 && ui.serverReachable) {
+            item("empty") { EmptyTrash() }
+        }
+        if (ui.serverMode && (ui.serverDays.isNotEmpty() || ui.waiting > 0 || !ui.serverReachable)) {
+            item("srv-header") { ServerSectionHeader(ui.serverReachable, ui.serverTrashDays, ui.waiting) }
+            for (day in ui.serverDays) {
+                hfpsGroupItems(
+                    day.places,
+                    key = { "srv-p-${day.day}-${it.source}-${it.name}-${it.dir}" },
+                    dividerInset = TrashTextInset,
+                    header = { ServerDayHeader(day, dayLabel(runCatching { LocalDate.parse(day.day) }.getOrNull()), onServerRestore, onServerDelete) },
+                ) { place ->
+                    val key = "${day.day}|${place.source}|${place.name}|${place.dir}"
+                    Column {
+                        ServerPlaceRow(place, onServerRestore, onServerDelete, expanded = key in open || key in expandedPlaces) {
+                            open = if (key in open) open - key else open + key
                         }
                     }
                 }
-                if (ui.compressed.isNotEmpty()) {
-                    item("compressed") {
-                        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
-                            Eyebrow(stringResource(R.string.compress_trash_section))
-                            Text(stringResource(R.string.compress_restore_desc), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-                        }
-                    }
-                    items(ui.compressed, key = { "cmp-" + it.original.itemId }) { row ->
-                        Column(Modifier.background(HfpsTheme.colors.card)) {
-                            if (row != ui.compressed.first()) HfpsRowDivider(Modifier.padding(start = 16.dp))
-                            CompressedRow(row, thumbs, { onRestoreCompressed(listOf(row)) }, { onDeleteCompressed(listOf(row)) })
-                        }
-                    }
-                }
-                if (ui.server.isNotEmpty()) {
-                    item("server") {
-                        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
-                            Eyebrow(stringResource(R.string.trash_server_section))
-                            Text(stringResource(R.string.trash_server_hint), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-                        }
-                    }
-                    items(ui.server, key = { "srv-" + it.entry.key }) { row -> ServerRow(row, thumbs) }
-                }
+            }
+            if (ui.days.isNotEmpty()) item("local-header") { LocalSectionHeader() }
+        }
+        for (day in ui.days) {
+            hfpsGroupItems(
+                day.folders,
+                key = { "f-${day.date}-${it.place}-${it.folder}" },
+                dividerInset = TrashTextInset,
+                header = { DayHeader(day, onRestore, onDelete) },
+            ) { folder -> Column { FolderRow(folder, onRestore, onDelete) } }
+        }
+        hfpsGroupItems(
+            ui.compressed,
+            key = { "cmp-" + it.original.itemId },
+            title = compressedTitle,
+            footnote = compressedNote,
+            dividerInset = RowPadding + 60.dp,
+        ) { row -> CompressedRow(row, thumbs, { onRestoreCompressed(listOf(row)) }, { onDeleteCompressed(listOf(row)) }) }
+        hfpsGroupItems(
+            ui.server,
+            key = { "srv-" + it.entry.key },
+            title = serverTitle,
+            footnote = serverNote,
+            dividerInset = RowPadding + 60.dp,
+        ) { row -> ServerRow(row, thumbs) }
+        if (ui.canEmpty) {
+            hfpsGroup("empty-group", title = emptyTitle, footnote = emptyNote) {
+                HfpsListRow(
+                    title = stringResource(R.string.trash_empty_action),
+                    icon = PhosphorRegular.Trash,
+                    tone = RowTone.Danger,
+                    onClick = onEmpty,
+                    modifier = Modifier.testTag("trash-empty-row"),
+                )
             }
         }
     }
 }
+
+/** Where the text of a trash folder or place row starts (after its 20dp icon): its divider's inset. */
+private val TrashTextInset = RowPadding + 32.dp
 
 @Composable
 private fun ServerRow(row: ServerTrashRow, thumbs: dev.hfps.hoard.app.gallery.ThumbSource?) {
@@ -621,7 +625,7 @@ private fun ServerRow(row: ServerTrashRow, thumbs: dev.hfps.hoard.app.gallery.Th
         if (value == null && thumbs != null) value = runCatching { thumbs.load(row.entry, px) }.getOrNull()
     }
     Row(
-        Modifier.fillMaxWidth().background(HfpsTheme.colors.card).padding(horizontal = 16.dp, vertical = 8.dp).testTag("trash-server-row"),
+        Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 8.dp).testTag("trash-server-row"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -653,7 +657,7 @@ private fun dayLabel(date: LocalDate?): String =
 @Composable
 private fun DayHeader(day: TrashDayGroup, onRestore: (List<TrashEntryEntity>) -> Unit, onDelete: (List<TrashEntryEntity>) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 16.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = RowPadding, end = 4.dp, top = 12.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -673,7 +677,7 @@ private fun DayHeader(day: TrashDayGroup, onRestore: (List<TrashEntryEntity>) ->
 @Composable
 private fun FolderRow(folder: TrashFolderGroup, onRestore: (List<TrashEntryEntity>) -> Unit, onDelete: (List<TrashEntryEntity>) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp).alpha(if (folder.reachable) 1f else 0.5f),
+        Modifier.fillMaxWidth().padding(start = RowPadding, end = 4.dp, top = 10.dp, bottom = 10.dp).alpha(if (folder.reachable) 1f else 0.5f),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -714,7 +718,7 @@ private fun FolderRow(folder: TrashFolderGroup, onRestore: (List<TrashEntryEntit
 @Composable
 private fun CompressedLine(name: String, detail: String, enabled: Boolean, onRestore: (() -> Unit)?, onDelete: (() -> Unit)?) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 48.dp, end = 4.dp, bottom = 8.dp).testTag("trash-compressed-line"),
+        Modifier.fillMaxWidth().padding(start = TrashTextInset, end = 4.dp, bottom = 8.dp).testTag("trash-compressed-line"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -752,7 +756,7 @@ private fun CompressedRow(row: CompressedTrashRow, thumbs: dev.hfps.hoard.app.ga
         if (value == null && thumbs != null && entry != null) value = runCatching { thumbs.load(entry, px) }.getOrNull()
     }
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("trash-compressed-row"),
+        Modifier.fillMaxWidth().padding(start = RowPadding, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("trash-compressed-row"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

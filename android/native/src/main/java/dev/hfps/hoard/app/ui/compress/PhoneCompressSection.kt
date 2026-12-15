@@ -26,7 +26,6 @@ import dev.hfps.hoard.app.ui.common.locale
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
@@ -39,6 +38,11 @@ import dev.hfps.hoard.server.compress.PhoneOverview
 import dev.hfps.hoard.server.compress.PhoneReport
 import dev.hfps.hoard.server.compress.PhoneState
 import dev.hfps.hoard.server.db.CompressPhoneEntity
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsFootnote
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.components.RowTone
+import dev.hfps.hoard.designsystem.components.SecondaryButton
 
 /** What "This phone" shows (stateless, for goldens). */
 data class PhoneCompressUi(
@@ -99,55 +103,62 @@ fun PhoneCompressSection(
 ) {
     if (!ui.visible) return
     val o = ui.overview
-    Column(Modifier.fillMaxWidth().testTag("compress-phone")) {
-        Eyebrow(stringResource(R.string.compress_phone_title), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-        (ui.offer as? CompressOffer.Unavailable)?.let { u ->
-            ReasonLine(unavailableText(u.reason), HfpsTheme.typography.ui, HfpsTheme.colors.warning, Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("compress-phone-unavailable"))
+    (ui.offer as? CompressOffer.Unavailable)?.let { u ->
+        ReasonLine(unavailableText(u.reason), HfpsTheme.typography.ui, HfpsTheme.colors.warning, Modifier.padding(start = RowPadding, end = RowPadding, top = 16.dp).testTag("compress-phone-unavailable"))
+    }
+    if (ui.writing) {
+        // A write in place is redone from the copy in Hoard's storage after a kill; an uninstall or "Clear storage"
+        // takes that copy with it (ADR 0025 Amendment (2.8.1)).
+        Row(
+            Modifier.fillMaxWidth().padding(start = RowPadding, end = RowPadding, top = 16.dp).testTag("compress-phone-writing-warning"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(PhosphorRegular.Warning, null, Modifier.size(16.dp).padding(top = 2.dp), tint = HfpsTheme.colors.warning)
+            Text(stringResource(R.string.compress_phone_writing_warning), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.warning)
         }
-        if (ui.writing) {
-            // A write in place is redone from the copy in Hoard's storage after a kill; an uninstall or "Clear storage"
-            // takes that copy with it (ADR 0025 Amendment (2.8.1)).
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("compress-phone-writing-warning"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(PhosphorRegular.Warning, null, Modifier.size(16.dp).padding(top = 2.dp), tint = HfpsTheme.colors.warning)
-                Text(stringResource(R.string.compress_phone_writing_warning), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.warning)
-            }
+    }
+    val running = ui.progress.takeIf { it.running && it.phase != null && it.phase != CompressEngine.PHASE_LISTING }
+    val rows = o.active + o.recent
+    val footnote = when {
+        o.saved > 0 -> stringResource(R.string.compress_phone_saved, bytes(o.saved))
+        o.isEmpty && ui.offer == CompressOffer.Ready -> stringResource(R.string.compress_phone_none)
+        else -> null
+    }
+    if (o.waiting.isEmpty() && running == null && rows.isEmpty()) {
+        if (footnote != null) {
+            Eyebrow(stringResource(R.string.compress_phone_title), Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp))
+            HfpsFootnote(footnote, Modifier.testTag("compress-phone"))
         }
+        return
+    }
+    HfpsGroup(title = stringResource(R.string.compress_phone_title), footnote = footnote, modifier = Modifier.testTag("compress-phone")) {
         if (o.waiting.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().background(HfpsTheme.colors.card).padding(16.dp).testTag("compress-phone-consent")) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp).testTag("compress-phone-consent")) {
                 val (back, replace) = o.waiting.partition { it.direction == Compress.DIRECTION_RESTORE || it.report == PhoneReport.NONE }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(PhosphorRegular.ShieldCheck, null, Modifier.size(20.dp), tint = HfpsTheme.colors.primary)
-                    Column(Modifier.weight(1f)) {
-                        if (replace.isNotEmpty()) {
-                            Text(
-                                pluralStringResource(R.plurals.compress_phone_consent, replace.size, formatNumber(replace.size, locale()), bytes(replace.sumOf { (it.sourceSize - it.targetSize).coerceAtLeast(0) })),
-                                style = HfpsTheme.typography.body,
-                                color = HfpsTheme.colors.cardForeground,
-                            )
-                        }
-                        if (back.isNotEmpty()) {
-                            Text(
-                                pluralStringResource(R.plurals.compress_phone_consent_restore, back.size, formatNumber(back.size, locale()), bytes(back.sumOf { (it.targetSize - it.sourceSize).coerceAtLeast(0) })),
-                                style = HfpsTheme.typography.body,
-                                color = HfpsTheme.colors.cardForeground,
-                            )
-                        }
-                    }
+                if (replace.isNotEmpty()) {
+                    Text(
+                        pluralStringResource(R.plurals.compress_phone_consent, replace.size, formatNumber(replace.size, locale()), bytes(replace.sumOf { (it.sourceSize - it.targetSize).coerceAtLeast(0) })),
+                        style = HfpsTheme.typography.body,
+                        color = HfpsTheme.colors.cardForeground,
+                    )
                 }
-                Text(stringResource(R.string.compress_phone_consent_why), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 6.dp))
+                if (back.isNotEmpty()) {
+                    Text(
+                        pluralStringResource(R.plurals.compress_phone_consent_restore, back.size, formatNumber(back.size, locale()), bytes(back.sumOf { (it.targetSize - it.sourceSize).coerceAtLeast(0) })),
+                        style = HfpsTheme.typography.body,
+                        color = HfpsTheme.colors.cardForeground,
+                    )
+                }
+                Text(stringResource(R.string.compress_phone_consent_why), style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 4.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    GhostButton(stringResource(R.string.compress_phone_keep), onKeep, enabled = !ui.asking, modifier = Modifier.testTag("compress-phone-keep"))
+                    SecondaryButton(stringResource(R.string.compress_phone_keep), onKeep, enabled = !ui.asking, modifier = Modifier.testTag("compress-phone-keep"))
                     PrimaryButton(stringResource(R.string.compress_phone_allow), onAllow, enabled = !ui.asking, modifier = Modifier.testTag("compress-phone-allow"))
                 }
             }
         }
-        val running = ui.progress.takeIf { it.running && it.phase != null && it.phase != CompressEngine.PHASE_LISTING }
         if (running != null) {
-            Column(Modifier.fillMaxWidth().background(HfpsTheme.colors.card).padding(horizontal = 16.dp, vertical = 10.dp).testTag("compress-phone-progress")) {
-                Text(progressText(running), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.cardForeground, maxLines = 2)
+            Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp).testTag("compress-phone-progress")) {
+                Text(progressText(running), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground, maxLines = 2)
                 if (running.size > 0) {
                     LinearProgressIndicator(
                         progress = { (running.done.toFloat() / running.size).coerceIn(0f, 1f) },
@@ -158,29 +169,23 @@ fun PhoneCompressSection(
                 }
             }
         }
-        val rows = o.active + o.recent
-        for ((i, row) in rows.withIndex()) {
-            Column(Modifier.background(HfpsTheme.colors.card)) {
-                if (i > 0 || running != null || o.waiting.isNotEmpty()) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                HfpsListRow(
-                    title = row.path.substringAfterLast('/'),
-                    subtitle = rowText(row),
-                    icon = rowIcon(row),
-                    iconTint = if (row.state == PhoneState.ABANDONED) HfpsTheme.colors.warning else HfpsTheme.colors.mutedForeground,
-                    modifier = Modifier.testTag("compress-phone-row"),
-                )
-            }
-        }
-        if (o.isEmpty && ui.offer == CompressOffer.Ready) {
-            Text(stringResource(R.string.compress_phone_none), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        }
-        if (o.saved > 0) {
-            Text(stringResource(R.string.compress_phone_saved, bytes(o.saved)), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("compress-phone-saved"))
+        for (row in rows) {
+            HfpsListRow(
+                title = row.path.substringAfterLast('/'),
+                subtitle = rowText(row),
+                icon = if (row.state == PhoneState.ABANDONED) PhosphorRegular.WarningCircle else null,
+                iconTint = HfpsTheme.colors.warning,
+                modifier = Modifier.testTag("compress-phone-row"),
+            )
         }
         if (o.active.isNotEmpty() && running == null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.End) {
-                GhostButton(stringResource(R.string.compress_phone_replace_now), onReplaceNow, modifier = Modifier.testTag("compress-phone-now"))
-            }
+            HfpsListRow(
+                title = stringResource(R.string.compress_phone_replace_now),
+                icon = PhosphorRegular.ArrowsIn,
+                tone = RowTone.Action,
+                onClick = onReplaceNow,
+                modifier = Modifier.testTag("compress-phone-now"),
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.gallery
 
+import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.app.ShellScreenshotTest
@@ -94,14 +96,17 @@ class GalleryDevicesScreenTest {
     }
 
     private fun shoot(name: String, qualifiers: String, dark: Boolean, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
         settle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        captureScreenRoboImage(Shots.path(name))
     }
 
-    private fun sheet(content: @Composable () -> Unit): @Composable () -> Unit = {
-        Box(Modifier.fillMaxSize().background(HfpsTheme.colors.card)) { content() }
+    private fun devicesSheet(content: @Composable () -> Unit): @Composable () -> Unit = {
+        dev.hfps.hoard.app.SheetFrame(
+            androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.gallery_devices),
+            androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.gallery_devices_intro),
+        ) { content() }
     }
 
     private fun backupGrid(where: Where): @Composable () -> Unit = {
@@ -110,13 +115,18 @@ class GalleryDevicesScreenTest {
         TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(ui, FakeThumbs) }
     }
 
-    private fun save(dark: Boolean, needsAllFiles: Boolean = false): @Composable () -> Unit = sheet {
-        SaveToDeviceContent(3, "Pictures/From Pixel 8", chosen = false, needsAllFiles = needsAllFiles, problem = null, busy = false, onChange = {}, onReset = {}, onAllow = {}, onCancel = {}, onSave = {})
+    private fun save(dark: Boolean, needsAllFiles: Boolean = false): @Composable () -> Unit = {
+        dev.hfps.hoard.app.SheetFrame(
+            androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.save_device),
+            androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.save_device_shots, 3, "3"),
+        ) {
+            SaveToDeviceContent(3, "Pictures/From Pixel 8", chosen = false, needsAllFiles = needsAllFiles, problem = null, busy = false, onChange = {}, onReset = {}, onAllow = {}, onCancel = {}, onSave = {})
+        }
     }
 
-    @Test fun devicesPhoneLight() = shoot("gallery_devices_phone_light", ShellScreenshotTest.PHONE, false, sheet { DevicesContent(devices, null, onPick = {}) })
-    @Test fun devicesPhoneDark() = shoot("gallery_devices_phone_dark", ShellScreenshotTest.PHONE, true, sheet { DevicesContent(devices, Where(pixel, "Pixel 8", "PRIMARY", "DCIM/Camera"), onPick = {}) })
-    @Test fun devicesEmpty() = shoot("gallery_devices_empty_phone_light", ShellScreenshotTest.PHONE, false, sheet { DevicesContent(emptyList(), null, onPick = {}) })
+    @Test fun devicesPhoneLight() = shoot("gallery_devices_phone_light", ShellScreenshotTest.PHONE, false, devicesSheet { DevicesContent(devices, null, onPick = {}) })
+    @Test fun devicesPhoneDark() = shoot("gallery_devices_phone_dark", ShellScreenshotTest.PHONE, true, devicesSheet { DevicesContent(devices, Where(pixel, "Pixel 8", "PRIMARY", "DCIM/Camera"), onPick = {}) })
+    @Test fun devicesEmpty() = shoot("gallery_devices_empty_phone_light", ShellScreenshotTest.PHONE, false, devicesSheet { DevicesContent(emptyList(), null, onPick = {}) })
     @Test fun backupGridPhoneLight() = shoot("gallery_backup_grid_phone_light", ShellScreenshotTest.PHONE, false, backupGrid(Where(pixel, "Pixel 8")))
     @Test fun backupGridPhoneDark() = shoot("gallery_backup_grid_phone_dark", ShellScreenshotTest.PHONE, true, backupGrid(Where(pixel, "Pixel 8", "PRIMARY", "DCIM/Camera")))
     @Test fun backupGridTablet() = shoot("gallery_backup_grid_tablet_light", ShellScreenshotTest.TABLET, false, backupGrid(Where(pixel, "Pixel 8")))

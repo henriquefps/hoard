@@ -215,7 +215,6 @@
     <string name="t_cull_compare_sharpness">Sharpness %1$s</string>  <!-- args: 1=value -->
     <string name="t_cull_compare_sharpness_help">Sharpness of the subject (a face, else the sharpest area), 0 to 100. The crown marks the better frame: sharper, eyes open, well exposed.</string>
     <string name="t_cull_compare_title">Compare</string>
-    <string name="t_cull_copy_change">Change</string>
     <string name="t_cull_copy_choose_destination">Choose a folder</string>
     <string name="t_cull_copy_destination">Destination</string>
     <string name="t_cull_copy_destination_help">Any folder on this phone, a USB drive, an SD card or a machine.</string>
@@ -589,7 +588,6 @@
     <string name="t_settings_destinations_hint">Android gave Hoard access to these folders. Release one to revoke it.</string>
     <string name="t_settings_developer">Developer (browser only)</string>
     <string name="t_settings_developer_hint">The browser build talks to a simulated SMB network. These switches exist only here.</string>
-    <string name="t_settings_downloads">Transfers</string>
     <string name="t_settings_folders_first">Folders are always listed before files.</string>
     <string name="t_settings_language">Language</string>
     <string name="t_settings_last_used">Last used</string>
@@ -617,7 +615,6 @@
     <string name="t_settings_storage_access">All files access</string>
     <string name="t_settings_storage_denied">Off: only your machines and drives you pick one by one.</string>
     <string name="t_settings_storage_granted">Allowed: Hoard can browse the phone, USB drives and SD cards.</string>
-    <string name="t_settings_storage_manage">Change</string>
     <string name="t_settings_theme">Theme</string>
     <string name="t_settings_title">Settings</string>
     <string name="t_settings_volumes">Simulated drives</string>

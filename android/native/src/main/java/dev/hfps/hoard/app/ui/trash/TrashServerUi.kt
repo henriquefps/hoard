@@ -43,6 +43,12 @@ import dev.hfps.hoard.server.api.TrashGroupIds
 import dev.hfps.hoard.server.trash.ServerTrashDay
 import dev.hfps.hoard.server.trash.ServerTrashLine
 import dev.hfps.hoard.server.trash.ServerTrashPlace
+import dev.hfps.hoard.designsystem.components.DestructiveButton
+import dev.hfps.hoard.designsystem.components.SecondaryButton
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsListRow
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.icons.PhosphorFill
 
 /*
  * The Trash screen's server part (ADR 0023 Amendment (2.10.0), hoard-server 0.15.0 `trash-actions`): the server's trash
@@ -88,12 +94,11 @@ fun EmptyGroupsDialog(
     HoardDialog(
         title = stringResource(R.string.trash_empty_confirm_title),
         onDismiss = { if (!busy) onDismiss() },
+        subtitle = stringResource(R.string.trash_empty_groups_body),
         confirm = {
-            TextButton(onConfirm, enabled = !busy && lines.any { it.key in checked }, modifier = Modifier.testTag("trash-empty-confirm")) {
-                Text(stringResource(R.string.trash_empty_action), color = HfpsTheme.colors.destructive, style = HfpsTheme.typography.ui.copy(fontWeight = FontWeight.SemiBold))
-            }
+            DestructiveButton(stringResource(R.string.trash_empty_action), onConfirm, enabled = !busy && lines.any { it.key in checked }, modifier = Modifier.testTag("trash-empty-confirm"))
         },
-        dismiss = { TextButton({ onDismiss() }, enabled = !busy) { Text(stringResource(R.string.t_common_cancel), color = HfpsTheme.colors.foreground) } },
+        dismiss = { SecondaryButton(stringResource(R.string.t_common_cancel), { onDismiss() }, enabled = !busy) },
     ) {
         EmptyGroupsBody(lines, checked, onChecked, changed, held, busy, webOnly)
     }
@@ -101,52 +106,44 @@ fun EmptyGroupsDialog(
 
 @Composable
 fun EmptyGroupsBody(lines: List<EmptyLine>, checked: Set<String>, onChecked: (Set<String>) -> Unit, changed: Boolean, held: Int, busy: Boolean = false, webOnly: TrashFigures? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (changed) {
-            Text(stringResource(R.string.trash_empty_changed), style = HfpsTheme.typography.uiMedium, color = HfpsTheme.colors.warning, modifier = Modifier.testTag("trash-empty-changed"))
-        }
-        Text(stringResource(R.string.trash_empty_groups_body), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
+    if (changed) {
+        Text(stringResource(R.string.trash_empty_changed), style = HfpsTheme.typography.uiMedium, color = HfpsTheme.colors.warning, modifier = Modifier.padding(horizontal = 2.dp).testTag("trash-empty-changed"))
+    }
+    val notes = listOfNotNull(
+        webOnly?.takeIf { it.count > 0 }?.let { pluralStringResource(R.plurals.trash_empty_web_only, it.count, formatNumber(it.count, locale()), bytes(it.size)) },
+        held.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.compress_trash_held_note, it, formatNumber(it, locale())) },
+        stringResource(R.string.t_cull_delete_permanent),
+    )
+    HfpsGroup(footnote = notes.joinToString("\n"), modifier = Modifier.testTag("trash-empty-groups")) {
         for (line in lines) {
             val on = line.key in checked
-            Row(
-                Modifier.fillMaxWidth().clickable(enabled = !busy) { onChecked(if (on) checked - line.key else checked + line.key) }.padding(vertical = 2.dp).testTag("trash-empty-group-${line.key}"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(on, { onChecked(if (it) checked + line.key else checked - line.key) }, enabled = !busy, colors = CheckboxDefaults.colors(checkedColor = HfpsTheme.colors.primary))
-                Column(Modifier.weight(1f)) {
-                    Text(groupLabel(line.key), style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground)
-                    Text(
-                        if (line.key == EmptyLine.LOCAL) {
-                            pluralStringResource(R.plurals.trash_group_summary, line.count, formatNumber(line.count, locale()), bytes(line.size))
-                        } else {
-                            pluralStringResource(R.plurals.trash_group_shots, line.count, formatNumber(line.count, locale()), bytes(line.size))
-                        },
-                        style = HfpsTheme.typography.ui,
-                        color = HfpsTheme.colors.mutedForeground,
+            HfpsListRow(
+                title = groupLabel(line.key),
+                subtitle = if (line.key == EmptyLine.LOCAL) {
+                    pluralStringResource(R.plurals.trash_group_summary, line.count, formatNumber(line.count, locale()), bytes(line.size))
+                } else {
+                    pluralStringResource(R.plurals.trash_group_shots, line.count, formatNumber(line.count, locale()), bytes(line.size))
+                },
+                onClick = if (busy) null else ({ onChecked(if (on) checked - line.key else checked + line.key) }),
+                modifier = Modifier.testTag("trash-empty-group-${line.key}"),
+                trailing = {
+                    Icon(
+                        if (on) PhosphorFill.CheckSquare else PhosphorRegular.Square,
+                        contentDescription = null,
+                        tint = if (on) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground,
+                        modifier = Modifier.size(20.dp),
                     )
-                }
-            }
-        }
-        if (webOnly != null && webOnly.count > 0) {
-            Text(
-                pluralStringResource(R.plurals.trash_empty_web_only, webOnly.count, formatNumber(webOnly.count, locale()), bytes(webOnly.size)),
-                style = HfpsTheme.typography.ui,
-                color = HfpsTheme.colors.mutedForeground,
-                modifier = Modifier.padding(top = 4.dp).testTag("trash-empty-web-only"),
+                },
             )
         }
-        if (held > 0) {
-            Text(pluralStringResource(R.plurals.compress_trash_held_note, held, formatNumber(held, locale())), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 4.dp))
-        }
-        Text(stringResource(R.string.t_cull_delete_permanent), style = HfpsTheme.typography.uiMedium, color = HfpsTheme.colors.destructive, modifier = Modifier.padding(top = 4.dp))
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted)
     }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted)
 }
 
 /** The server section's header: its eyebrow, the server's auto-empty, and why it is not listed when unreachable. */
 @Composable
 fun ServerSectionHeader(reachable: Boolean, serverDays: Int, waiting: Int) {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).testTag("trash-server-header")) {
+    Column(Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp, bottom = 4.dp).testTag("trash-server-header")) {
         Eyebrow(stringResource(R.string.trash_server_section))
         Text(
             if (reachable) stringResource(R.string.trash_server_auto_note, serverDays) else stringResource(R.string.trash_server_unreachable),
@@ -162,14 +159,14 @@ fun ServerSectionHeader(reachable: Boolean, serverDays: Int, waiting: Int) {
 /** Hoard's own trash (the phone, drives, shares outside the server), when the server's is listed above it. */
 @Composable
 fun LocalSectionHeader() {
-    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 0.dp)) {
+    Column(Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp, bottom = 0.dp)) {
         Eyebrow(stringResource(R.string.trash_local_section))
     }
 }
 
 @Composable
 fun ServerDayHeader(day: ServerTrashDay, label: String, onRestore: (List<ServerTrashLine>) -> Unit, onDelete: (List<ServerTrashLine>) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(start = RowPadding, end = 4.dp, top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Eyebrow(label)
             Text(pluralStringResource(R.plurals.trash_group_shots, day.shots, formatNumber(day.shots, locale()), bytes(day.bytes)), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
@@ -182,7 +179,7 @@ fun ServerDayHeader(day: ServerTrashDay, label: String, onRestore: (List<ServerT
 @Composable
 fun ServerPlaceRow(place: ServerTrashPlace, onRestore: (List<ServerTrashLine>) -> Unit, onDelete: (List<ServerTrashLine>) -> Unit, expanded: Boolean = false, onToggle: () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().background(HfpsTheme.colors.card).clickable(onClick = onToggle).padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp).testTag("trash-server-place"),
+        Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = RowPadding, end = 4.dp, top = 10.dp, bottom = 10.dp).testTag("trash-server-place"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -207,7 +204,7 @@ fun ServerPlaceRow(place: ServerTrashPlace, onRestore: (List<ServerTrashLine>) -
 @Composable
 fun ServerLineRow(line: ServerTrashLine, onRestore: (List<ServerTrashLine>) -> Unit, onDelete: (List<ServerTrashLine>) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(HfpsTheme.colors.card).padding(start = 48.dp, end = 4.dp, bottom = 4.dp).testTag("trash-server-line"),
+        Modifier.fillMaxWidth().padding(start = RowPadding + 32.dp, end = 4.dp, bottom = 4.dp).testTag("trash-server-line"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

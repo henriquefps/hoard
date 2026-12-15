@@ -50,6 +50,10 @@ import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.server.api.Item
 import dev.hfps.hoard.smb.location.StorageAccess
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsSheetActions
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.components.RowTone
 
 /**
  * "Save to this device" (ADR 0024 A2): copies whole shots of server items into a folder of this device through the
@@ -91,7 +95,16 @@ fun SaveToDeviceSheet(container: AppContainer, entries: List<GalleryEntry>, onDi
     }
     val local = chosen?.place?.locationId.let { it == null || it == DEVICE_LOCATION_ID || it.startsWith(VOLUME_PREFIX) }
 
-    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("save-device-sheet")) {
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("save-device-sheet"),
+        title = stringResource(R.string.save_device),
+        subtitle = when (val n = list?.size) {
+            null -> null
+            0 -> stringResource(R.string.save_device_nothing)
+            else -> pluralStringResource(R.plurals.save_device_shots, n, n.toString())
+        },
+    ) {
         SaveToDeviceContent(
             shots = list?.size,
             folder = folderText,
@@ -168,39 +181,35 @@ fun SaveToDeviceContent(
     onCancel: () -> Unit,
     onSave: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-        Text(stringResource(R.string.save_device), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
-        when {
-            shots == null -> Unit
-            shots == 0 -> Text(stringResource(R.string.save_device_nothing), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 8.dp))
-            else -> Text(
-                pluralStringResource(R.plurals.save_device_shots, shots, shots.toString()),
-                style = HfpsTheme.typography.body,
-                color = HfpsTheme.colors.mutedForeground,
-                modifier = Modifier.padding(top = 8.dp),
+    HfpsGroup(title = stringResource(R.string.save_device_folder)) {
+        HfpsListRow(title = folder, modifier = Modifier.testTag("save-device-folder"))
+        HfpsListRow(
+            title = stringResource(R.string.save_device_change),
+            icon = PhosphorRegular.FolderSimple,
+            tone = RowTone.Action,
+            onClick = onChange,
+            modifier = Modifier.testTag("save-device-change"),
+        )
+        if (chosen) HfpsListRow(title = stringResource(R.string.save_device_reset), icon = PhosphorRegular.ArrowCounterClockwise, tone = RowTone.Action, onClick = onReset)
+    }
+    if (needsAllFiles) {
+        HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.save_device_all_files),
+                icon = PhosphorRegular.Warning,
+                iconTint = HfpsTheme.colors.warning,
+                trailing = { SecondaryButton(stringResource(R.string.save_device_allow), onAllow) },
             )
         }
-        Eyebrow(stringResource(R.string.save_device_folder), Modifier.padding(top = 16.dp, bottom = 4.dp))
-        HfpsListRow(title = folder, icon = PhosphorRegular.FolderSimple, modifier = Modifier.testTag("save-device-folder"))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GhostButton(stringResource(R.string.save_device_change), onChange, modifier = Modifier.testTag("save-device-change"))
-            if (chosen) GhostButton(stringResource(R.string.save_device_reset), onReset)
-        }
-        if (needsAllFiles) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.save_device_all_files), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.warning, modifier = Modifier.weight(1f).padding(end = 8.dp))
-                SecondaryButton(stringResource(R.string.save_device_allow), onAllow)
-            }
-        }
-        problem?.let { Text(it, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.destructive, modifier = Modifier.padding(top = 8.dp)) }
-        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            GhostButton(stringResource(android.R.string.cancel), onCancel)
-            PrimaryButton(
-                stringResource(R.string.save_device_action),
-                onSave,
-                enabled = !busy && (shots ?: 0) > 0 && !needsAllFiles,
-                modifier = Modifier.testTag("save-device-save"),
-            )
-        }
+    }
+    problem?.let { Text(it, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.destructive, modifier = Modifier.padding(start = RowPadding, end = RowPadding, top = 8.dp)) }
+    HfpsSheetActions {
+        SecondaryButton(stringResource(android.R.string.cancel), onCancel)
+        PrimaryButton(
+            stringResource(R.string.save_device_action),
+            onSave,
+            enabled = !busy && (shots ?: 0) > 0 && !needsAllFiles,
+            modifier = Modifier.testTag("save-device-save"),
+        )
     }
 }

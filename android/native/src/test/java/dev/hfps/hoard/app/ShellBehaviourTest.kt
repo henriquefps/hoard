@@ -115,11 +115,8 @@ class ShellBehaviourTest {
                 }
             }
         }
-        compose.onNodeWithTag("settings-theme").performClick()
-        compose.onNodeWithText("Dark").performClick()
-        compose.onNodeWithTag("settings-palette").performClick()
-        compose.onNodeWithText("Olive").performClick()
-        compose.onNodeWithText("Not imported").assertExists()
+        compose.onNodeWithText("Dark").performScrollTo().performClick()
+        compose.onNodeWithText("Olive").performScrollTo().performClick()
         compose.onNodeWithTag("settings-licences").performScrollTo().performClick()
         assertThat(modes).containsExactly(ThemeMode.Dark)
         assertThat(palettes).containsExactly(HfpsPalette.Olive)

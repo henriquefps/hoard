@@ -70,7 +70,7 @@ import dev.hfps.hoard.app.ui.common.errorTitle
 import dev.hfps.hoard.app.ui.files.machineIcon
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
+import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -264,7 +264,7 @@ fun DestinationPicker(
                             }
                             l.shares != null -> items(l.shares) { share ->
                                 PlaceRow(PhosphorRegular.HardDrive, share, null) { folder = current.copy(share = share, path = "") }
-                                HfpsRowDivider(Modifier.padding(start = 68.dp))
+                                ListDivider(Modifier.padding(start = 68.dp))
                             }
                             l.folders == null -> item {
                                 Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -276,7 +276,7 @@ fun DestinationPicker(
                             }
                             else -> items(l.folders) { name ->
                                 PlaceRow(PhosphorRegular.FolderSimple, name, null) { folder = current.copy(path = joinPath(current.path, name)) }
-                                HfpsRowDivider(Modifier.padding(start = 68.dp))
+                                ListDivider(Modifier.padding(start = 68.dp))
                             }
                         }
                     }

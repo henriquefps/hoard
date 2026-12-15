@@ -58,7 +58,7 @@ import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.RouteLine
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
+import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -128,7 +128,7 @@ fun FilesScreen(
                 }
                 state.removable.forEach { volume ->
                     item(key = "v-" + volume.uuid) {
-                        HfpsRowDivider(Modifier.padding(start = 68.dp))
+                        ListDivider(Modifier.padding(start = 68.dp))
                         VolumeRow(volume, actions)
                     }
                 }
@@ -139,7 +139,7 @@ fun FilesScreen(
                     state.favorites.forEachIndexed { index, favorite ->
                         item(key = "f-" + favorite.id) {
                             Column(Modifier.reorderable(favoriteDrag, index).background(HfpsTheme.colors.card)) {
-                                if (index > 0) HfpsRowDivider(Modifier.padding(start = 68.dp))
+                                if (index > 0) ListDivider(Modifier.padding(start = 68.dp))
                                 FavoriteRow(favorite, state.routes[favorite.machineId], index, state.favorites.size, actions, favoriteDrag)
                             }
                         }
@@ -153,7 +153,7 @@ fun FilesScreen(
                     state.machines.forEachIndexed { index, machine ->
                         item(key = "m-" + machine.id) {
                             Column(Modifier.reorderable(machineDrag, index).background(HfpsTheme.colors.card)) {
-                                if (index > 0) HfpsRowDivider(Modifier.padding(start = 68.dp))
+                                if (index > 0) ListDivider(Modifier.padding(start = 68.dp))
                                 MachineRow(machine, state.routes[machine.id] ?: RouteState.IDLE, actions, index, state.machines.size, machineDrag)
                             }
                         }

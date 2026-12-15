@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.platform.testTag
 import dev.hfps.hoard.designsystem.components.HfpsBottomSheet
 import androidx.compose.foundation.lazy.items
@@ -57,16 +56,22 @@ import dev.hfps.hoard.data.MachineWithAddresses
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.SecondaryButton
-import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.smb.ErrorCode
 import dev.hfps.hoard.smb.transfer.TransferStates
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.app.ui.common.ConfirmDialog
+import dev.hfps.hoard.designsystem.components.HfpsFootnote
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsLazyGroupedScaffold
+import dev.hfps.hoard.designsystem.components.hfpsGroupItems
+import dev.hfps.hoard.designsystem.components.HfpsListRow
+import dev.hfps.hoard.designsystem.components.RowMark
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.components.RowTone
 
 /**
  * Transfers (Hoard 1's TransfersPage): the jobs running now with their progress, speed and time left, then the
@@ -81,29 +86,43 @@ fun TransfersScreen(onBack: () -> Unit, onOpenDestination: (TransferView) -> Uni
     val list by service.transfers.collectAsState(initial = null)
     val machines by container.database.machines().observeAll().collectAsState(initial = emptyList())
     var answering by remember { mutableStateOf<String?>(null) }
+    var clearing by remember { mutableStateOf(false) }
     val finished = list.orEmpty().filter { !it.active }
-    HfpsScaffold(
-        header = rememberCollapsingHeaderState(),
+    HfpsLazyGroupedScaffold(
+        intro = stringResource(R.string.t_transfers_description),
         topBar = {
             HfpsTopBar(stringResource(R.string.t_transfers_title), onBack = onBack) {
                 if (finished.isNotEmpty()) {
-                    HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.t_transfers_clear_finished), { scope.launch { service.clearFinished() } })
+                    HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.t_transfers_clear_finished), { clearing = true })
                 }
             }
         },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize()) {
-                transferItems(list, machines, service, limitFinished = null, onAnswer = { answering = it }, onOpenDestination = onOpenDestination)
-            }
-        }
+        transferItems(list, machines, service, limitFinished = null, onAnswer = { answering = it }, onOpenDestination = onOpenDestination, onClearFinished = { clearing = true })
     }
     answering?.let { id -> ConflictDialog(id, onDismiss = { answering = null }) }
+    if (clearing) ClearFinishedSheet(service, onDismiss = { clearing = false })
 }
 
+/** "Clear finished": the red-button sheet that removes the finished, failed and cancelled jobs from the list. */
+@Composable
+private fun ClearFinishedSheet(service: TransferService, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.transfers_clear_title),
+        body = stringResource(R.string.transfers_clear_body),
+        confirmLabel = stringResource(R.string.t_transfers_clear_finished),
+        destructive = true,
+        onDismiss = onDismiss,
+        onConfirm = { service.clearFinished() },
+    )
+}
+
+/** Where a transfer row's text starts (after its 36dp tile): its divider's inset. */
+private val TransferTextInset = RowPadding + 36.dp + 12.dp
+
 /**
- * The queue as list items, for the screen and the phone sheet (TransfersList.tsx): the active jobs, then the history
- * ([limitFinished] of it in the sheet, "N more on the Transfers page"), "Clear finished".
+ * The queue as groups of list items, for the screen and the phone sheet (TransfersList.tsx): the active jobs, then
+ * the history ([limitFinished] of it in the sheet, "N more on the Transfers page"), and "Clear finished" alone.
  */
 fun LazyListScope.transferItems(
     list: List<TransferView>?,
@@ -112,6 +131,7 @@ fun LazyListScope.transferItems(
     limitFinished: Int?,
     onAnswer: (String) -> Unit,
     onOpenDestination: (TransferView) -> Unit,
+    onClearFinished: () -> Unit,
 ) {
     val active = list.orEmpty().filter { it.active }
     val finished = list.orEmpty().filter { !it.active }
@@ -122,32 +142,28 @@ fun LazyListScope.transferItems(
             StateMessage(PhosphorRegular.ArrowsDownUp, stringResource(R.string.t_transfers_empty_title), body = stringResource(R.string.t_transfers_empty_body))
         }
         else -> {
-            if (active.isNotEmpty()) {
-                item { Eyebrow(pluralStringResource(R.plurals.t_transfers_active, active.size, active.size.toString()), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)) }
-                items(active, key = { it.row.id }) { t ->
-                    TransferRow(t, machines, service, onAnswer = { onAnswer(t.row.id) }, onOpenDestination = onOpenDestination)
-                    HfpsRowDivider(Modifier.padding(start = 16.dp))
-                }
+            hfpsGroupItems(
+                active,
+                key = { it.row.id },
+                dividerInset = TransferTextInset,
+                header = { Eyebrow(pluralStringResource(R.plurals.t_transfers_active, active.size, active.size.toString()), Modifier.padding(start = RowPadding, top = 20.dp, bottom = 6.dp)) },
+            ) { t -> TransferRow(t, machines, service, onAnswer = { onAnswer(t.row.id) }, onOpenDestination = onOpenDestination) }
+            hfpsGroupItems(shown, key = { it.row.id }, dividerInset = TransferTextInset, header = {
+                Eyebrow(stringResource(R.string.t_transfers_finished), Modifier.padding(start = RowPadding, top = 20.dp, bottom = 6.dp))
+            }) { t -> TransferRow(t, machines, service, onAnswer = {}, onOpenDestination = onOpenDestination) }
+            if (shown.size < finished.size) {
+                item { HfpsFootnote(pluralStringResource(R.plurals.t_transfers_more, finished.size - shown.size, (finished.size - shown.size).toString())) }
             }
             if (finished.isNotEmpty()) {
-                item { Eyebrow(stringResource(R.string.t_transfers_finished), Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp)) }
-                items(shown, key = { it.row.id }) { t ->
-                    TransferRow(t, machines, service, onAnswer = {}, onOpenDestination = onOpenDestination)
-                    HfpsRowDivider(Modifier.padding(start = 16.dp))
-                }
-                if (shown.size < finished.size) {
-                    item {
-                        Text(
-                            pluralStringResource(R.plurals.t_transfers_more, finished.size - shown.size, (finished.size - shown.size).toString()),
-                            style = HfpsTheme.typography.ui,
-                            color = HfpsTheme.colors.mutedForeground,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                item {
+                    HfpsGroup(title = stringResource(R.string.transfers_clear_group), footnote = stringResource(R.string.transfers_clear_body)) {
+                        HfpsListRow(
+                            title = stringResource(R.string.t_transfers_clear_finished),
+                            icon = PhosphorRegular.Trash,
+                            tone = RowTone.Danger,
+                            onClick = onClearFinished,
                         )
                     }
-                }
-                item {
-                    val scope = rememberCoroutineScope()
-                    Box(Modifier.padding(16.dp)) { GhostButton(stringResource(R.string.t_transfers_clear_finished), { scope.launch { service.clearFinished() } }, icon = PhosphorRegular.Trash) }
                 }
             }
         }
@@ -167,31 +183,35 @@ fun TransfersSheet(onDismiss: () -> Unit, onOpenAll: () -> Unit, onOpenDestinati
     val list by service.transfers.collectAsState(initial = null)
     val machines by container.database.machines().observeAll().collectAsState(initial = emptyList())
     var answering by remember { mutableStateOf<String?>(null) }
+    var clearing by remember { mutableStateOf(false) }
     val indicator = dev.hfps.hoard.app.transfers.TransfersIndicator.of(list.orEmpty())
-    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("transfers-sheet")) {
-        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp)) {
-            Text(stringResource(R.string.t_transfers_title), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
-            Text(
-                if (indicator.count > 0) {
-                    pluralStringResource(R.plurals.t_transfers_active_summary, indicator.count, indicator.count.toString(), indicator.percent.toInt().toString())
-                } else {
-                    stringResource(R.string.t_transfers_description)
-                },
-                style = HfpsTheme.typography.ui,
-                color = HfpsTheme.colors.mutedForeground,
-            )
-        }
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("transfers-sheet"),
+        title = stringResource(R.string.t_transfers_title),
+        subtitle = if (indicator.count > 0) {
+            pluralStringResource(R.plurals.t_transfers_active_summary, indicator.count, indicator.count.toString(), indicator.percent.toInt().toString())
+        } else {
+            stringResource(R.string.t_transfers_description)
+        },
+    ) {
         LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 560.dp)) {
-            transferItems(list, machines, service, limitFinished = 5, onAnswer = { answering = it }, onOpenDestination = { onDismiss(); onOpenDestination(it) })
+            item {
+                HfpsGroup {
+                    HfpsListRow(
+                        title = stringResource(R.string.t_transfers_open_page),
+                        icon = PhosphorRegular.ArrowsDownUp,
+                        mark = RowMark.Screen,
+                        onClick = { onDismiss(); onOpenAll() },
+                        modifier = Modifier.testTag("transfers-open-all"),
+                    )
+                }
+            }
+            transferItems(list, machines, service, limitFinished = 5, onAnswer = { answering = it }, onOpenDestination = { onDismiss(); onOpenDestination(it) }, onClearFinished = { clearing = true })
         }
-        HorizontalDivider(color = HfpsTheme.colors.hairline)
-        SecondaryButton(
-            stringResource(R.string.t_transfers_open_page),
-            { onDismiss(); onOpenAll() },
-            modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("transfers-open-all"),
-        )
     }
     answering?.let { id -> ConflictDialog(id, onDismiss = { answering = null }) }
+    if (clearing) ClearFinishedSheet(service, onDismiss = { clearing = false })
 }
 
 @Composable
@@ -227,7 +247,7 @@ private fun TransferRow(t: TransferView, machines: List<MachineWithAddresses>, s
     }
     val from = placeName(row.sourceLocationId, row.sourceShare.takeUnless { row.sourceLocationId == INCOMING_LOCATION_ID }.orEmpty(), machines)
     val to = placeName(row.destLocationId, row.destShare, machines) + if (row.destPath.isNotEmpty()) " / ${row.destPath}" else ""
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = RowPadding, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(stateTint(t.state).copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
                 Icon(if (row.op == "move") PhosphorRegular.Scissors else PhosphorRegular.Copy, null, Modifier.size(18.dp), tint = stateTint(t.state))

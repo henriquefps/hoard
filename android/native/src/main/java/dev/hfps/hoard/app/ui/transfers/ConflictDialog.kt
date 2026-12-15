@@ -38,6 +38,11 @@ import dev.hfps.hoard.smb.transfer.TransferItem
 import dev.hfps.hoard.smb.transfer.TransferStates
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import androidx.compose.foundation.selection.selectableGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsChoiceRow
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
+import dev.hfps.hoard.designsystem.components.SecondaryButton
 
 /** Jobs whose question the user closed without answering ("Later"); the row's "Choose what to do…" reopens it. */
 object DismissedConflicts {
@@ -85,6 +90,7 @@ fun ConflictDialog(transferId: String, onDismiss: () -> Unit) {
     val folder = current?.destPath?.substringBeforeLast('/', "").orEmpty()
     HoardDialog(
         title = stringResource(R.string.t_transfer_conflict_dialog_title, name),
+        subtitle = if (folder.isNotEmpty()) stringResource(R.string.t_transfer_conflict_dialog_in_folder, folder) else stringResource(R.string.t_transfer_conflict_dialog_in_root),
         onDismiss = onDismiss,
         confirm = {
             PrimaryButton(stringResource(R.string.t_transfer_conflict_dialog_continue), {
@@ -98,32 +104,25 @@ fun ConflictDialog(transferId: String, onDismiss: () -> Unit) {
                 }
             }, enabled = current != null)
         },
-        dismiss = { TextButton(onDismiss) { Text(stringResource(R.string.t_transfer_conflict_dialog_later), color = HfpsTheme.colors.foreground) } },
+        dismiss = { SecondaryButton(stringResource(R.string.t_transfer_conflict_dialog_later), onDismiss) },
     ) {
-        Text(
-            if (folder.isNotEmpty()) stringResource(R.string.t_transfer_conflict_dialog_in_folder, folder) else stringResource(R.string.t_transfer_conflict_dialog_in_root),
-            style = HfpsTheme.typography.body,
-            color = HfpsTheme.colors.mutedForeground,
-        )
-        Column(Modifier.padding(top = 8.dp)) {
+        HfpsGroup(cardModifier = Modifier.selectableGroup()) {
             listOf("rename", "overwrite", "skip").forEach { option ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { policy = option }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    RadioButton(policy == option, { policy = option }, colors = RadioButtonDefaults.colors(selectedColor = HfpsTheme.colors.primary))
-                    Column {
-                        Text(stringResource(conflictText(option)), style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground)
-                        Text(stringResource(conflictHint(option)), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-                    }
-                }
+                HfpsChoiceRow(
+                    label = stringResource(conflictText(option)),
+                    detail = stringResource(conflictHint(option)),
+                    selected = policy == option,
+                    onSelect = { policy = option },
+                )
             }
-            if (left > 1) {
-                Row(Modifier.fillMaxWidth().clickable { all = !all }, verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(all, { all = it }, colors = CheckboxDefaults.colors(checkedColor = HfpsTheme.colors.primary))
-                    Text(pluralStringResource(R.plurals.t_transfer_conflict_dialog_apply_all, left - 1, (left - 1).toString()), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
-                }
+        }
+        if (left > 1) {
+            HfpsGroup {
+                HfpsSwitchRow(
+                    title = pluralStringResource(R.plurals.t_transfer_conflict_dialog_apply_all, left - 1, (left - 1).toString()),
+                    checked = all,
+                    onCheckedChange = { all = it },
+                )
             }
         }
     }

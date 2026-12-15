@@ -32,10 +32,11 @@ import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.HfpsBottomSheet
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import java.text.NumberFormat
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsIntro
 
 /** A volume as the owner knows it: internal storage, or the SD card with its UUID. */
 @Composable
@@ -58,7 +59,12 @@ fun whereLabel(where: Where): String = listOfNotNull(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun DevicesSheet(devices: List<BackupDevice>, selected: Where?, onPick: (Where) -> Unit, onDismiss: () -> Unit) {
-    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("gallery-devices")) {
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("gallery-devices"),
+        title = stringResource(R.string.gallery_devices),
+        subtitle = stringResource(R.string.gallery_devices_intro),
+    ) {
         DevicesContent(devices, selected, onPick = {
             onPick(it)
             onDismiss()
@@ -66,81 +72,65 @@ fun DevicesSheet(devices: List<BackupDevice>, selected: Where?, onPick: (Where) 
     }
 }
 
+/** The phones with a backup, one group each: the whole backup, its volumes and their folders; the shown one checked. */
 @Composable
 fun DevicesContent(devices: List<BackupDevice>, selected: Where?, onPick: (Where) -> Unit) {
     val numbers = NumberFormat.getIntegerInstance()
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-        Text(stringResource(R.string.gallery_devices), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
-        if (devices.isEmpty()) {
-            Text(
-                stringResource(R.string.gallery_devices_empty),
-                style = HfpsTheme.typography.body,
-                color = HfpsTheme.colors.mutedForeground,
-                modifier = Modifier.padding(vertical = 16.dp).testTag("gallery-devices-empty"),
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+    if (devices.isEmpty()) {
+        HfpsIntro(stringResource(R.string.gallery_devices_empty), Modifier.padding(top = 16.dp).testTag("gallery-devices-empty"))
+    }
+    for (device in devices) {
+        HfpsGroup(
+            title = if (device.mine) stringResource(R.string.gallery_devices_this) else device.name,
+            modifier = Modifier.testTag("gallery-device-${device.physicalId}"),
+        ) {
+            val summary = listOfNotNull(
+                pluralStringResource(R.plurals.gallery_devices_shots, device.shots, numbers.format(device.shots)),
+                device.offPhone.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.gallery_devices_off, it, numbers.format(it)) },
+                stringResource(R.string.gallery_devices_inactive).takeIf { device.active == false },
+            ).joinToString(" · ")
+            HfpsListRow(
+                title = stringResource(R.string.gallery_devices_all, device.name),
+                subtitle = summary,
+                icon = PhosphorRegular.DeviceMobile,
+                onClick = { onPick(device.where) },
+                modifier = Modifier.testTag("gallery-device-all"),
+                trailing = { Chosen(selected == device.where) },
             )
-        }
-        for (device in devices) {
-            Eyebrow(if (device.mine) stringResource(R.string.gallery_devices_this) else device.name, Modifier.padding(top = 16.dp, bottom = 4.dp))
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(HfpsTheme.colors.background).testTag("gallery-device-${device.physicalId}")) {
-                val summary = listOfNotNull(
-                    pluralStringResource(R.plurals.gallery_devices_shots, device.shots, numbers.format(device.shots)),
-                    device.offPhone.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.gallery_devices_off, it, numbers.format(it)) },
-                    stringResource(R.string.gallery_devices_inactive).takeIf { device.active == false },
-                ).joinToString(" · ")
+            for (volume in device.volumes) {
+                val volumeWhere = Where(device.physicalId, device.name, volume.volume)
                 HfpsListRow(
-                    title = stringResource(R.string.gallery_devices_all, device.name),
-                    subtitle = summary,
-                    icon = PhosphorRegular.DeviceMobile,
-                    iconTint = if (selected == device.where) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground,
-                    onClick = { onPick(device.where) },
-                    modifier = Modifier.testTag("gallery-device-all"),
+                    title = volumeLabel(volume.volume),
+                    subtitle = pluralStringResource(R.plurals.gallery_devices_shots, volume.shots, numbers.format(volume.shots)),
+                    icon = if (volume.volume == Mirrors.PRIMARY) PhosphorRegular.HardDrive else PhosphorRegular.SimCard,
+                    onClick = { onPick(volumeWhere) },
+                    trailing = { Chosen(selected == volumeWhere) },
                 )
-                for (volume in device.volumes) {
-                    HfpsRowDivider()
-                    val volumeWhere = Where(device.physicalId, device.name, volume.volume)
+                for (folder in volume.folders) {
+                    val where = Where(device.physicalId, device.name, volume.volume, folder.dir)
                     HfpsListRow(
-                        title = volumeLabel(volume.volume),
-                        subtitle = pluralStringResource(R.plurals.gallery_devices_shots, volume.shots, numbers.format(volume.shots)),
-                        icon = if (volume.volume == Mirrors.PRIMARY) PhosphorRegular.HardDrive else PhosphorRegular.SimCard,
-                        iconTint = if (selected == volumeWhere) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground,
-                        onClick = { onPick(volumeWhere) },
+                        title = folder.dir.ifEmpty { stringResource(R.string.gallery_devices_whole) },
+                        subtitle = listOfNotNull(
+                            pluralStringResource(R.plurals.gallery_devices_shots, folder.shots, numbers.format(folder.shots)),
+                            folder.offPhone.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.gallery_devices_off, it, numbers.format(it)) },
+                        ).joinToString(" · "),
+                        icon = PhosphorRegular.FolderSimple,
+                        onClick = { onPick(where) },
+                        modifier = Modifier.testTag("gallery-device-folder"),
+                        trailing = { Chosen(selected == where) },
                     )
-                    for (folder in volume.folders) {
-                        val where = Where(device.physicalId, device.name, volume.volume, folder.dir)
-                        FolderRow(folder, selected == where, numbers) { onPick(where) }
-                    }
                 }
             }
         }
     }
+    }
 }
 
+/** The check mark at the end of the part of a backup the grid shows. */
 @Composable
-private fun FolderRow(folder: DeviceFolder, selected: Boolean, numbers: NumberFormat, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick).padding(start = 54.dp, end = 16.dp, top = 6.dp, bottom = 6.dp).testTag("gallery-device-folder"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(PhosphorRegular.FolderSimple, null, Modifier.size(18.dp), tint = if (selected) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground)
-        Column(Modifier.weight(1f)) {
-            Text(
-                folder.dir.ifEmpty { stringResource(R.string.gallery_devices_whole) },
-                style = HfpsTheme.typography.body,
-                color = if (selected) HfpsTheme.colors.primary else HfpsTheme.colors.cardForeground,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                listOfNotNull(
-                    pluralStringResource(R.plurals.gallery_devices_shots, folder.shots, numbers.format(folder.shots)),
-                    folder.offPhone.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.gallery_devices_off, it, numbers.format(it)) },
-                ).joinToString(" · "),
-                style = HfpsTheme.typography.ui,
-                color = HfpsTheme.colors.mutedForeground,
-            )
-        }
-    }
+private fun Chosen(on: Boolean) {
+    if (on) Icon(PhosphorRegular.Check, null, Modifier.size(18.dp), tint = HfpsTheme.colors.foreground)
 }
 
 /** Above the grid while it shows part of a phone's backup: where, and a way back to everything. */
