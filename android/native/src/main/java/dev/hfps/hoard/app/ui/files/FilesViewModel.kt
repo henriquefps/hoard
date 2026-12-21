@@ -17,6 +17,7 @@ import dev.hfps.hoard.app.transfers.VOLUME_PREFIX
 import dev.hfps.hoard.data.CullSessionProgress
 import dev.hfps.hoard.data.FavoriteEntity
 import dev.hfps.hoard.data.MachineWithAddresses
+import dev.hfps.hoard.data.legacy.isoOf
 import dev.hfps.hoard.smb.HoardSmbException
 import dev.hfps.hoard.smb.location.VolumeInfo
 import dev.hfps.hoard.smb.location.VolumeMapping
@@ -106,7 +107,7 @@ class FilesViewModel(
     volumes: Flow<List<VolumeInfo>>,
     routes: Flow<Map<String, RouteState>> = flowOf(emptyMap()),
     transfers: Flow<dev.hfps.hoard.app.transfers.TransfersIndicator> = flowOf(dev.hfps.hoard.app.transfers.TransfersIndicator()),
-    /** The culling folder visited last with unmarked shots, and the visit "Continue selecting" was dismissed at. */
+    /** The culling in progress visited last, and the visit "Continue selecting" was dismissed at. */
     unfinished: Flow<CullSessionProgress?> = flowOf(null),
     dismissedAt: Flow<String?> = flowOf(null),
     /** True when that folder exists on the phone or a drive (location id, path). */
@@ -174,9 +175,12 @@ class FilesViewModel(
             }
         }
 
-        /** Pure: the session to go on with, unless it was dismissed since its last visit. */
-        fun resumeOf(row: CullSessionProgress?, dismissedAt: String?): ResumeCull? = row
-            ?.takeIf { dismissedAt == null || it.session.lastVisitedAt > dismissedAt }
+        /** "Continue selecting" offers a session for this long after its last visit. */
+        private const val RESUME_MS = 7 * 24 * 60 * 60_000L
+
+        /** Pure: the session to go on with: visited in the last 7 days, and not dismissed since. */
+        fun resumeOf(row: CullSessionProgress?, dismissedAt: String?, now: Long = System.currentTimeMillis()): ResumeCull? = row
+            ?.takeIf { it.session.lastVisitedAt >= isoOf(now - RESUME_MS) && (dismissedAt == null || it.session.lastVisitedAt > dismissedAt) }
             ?.let { ResumeCull(it.session.locationId, it.session.share, it.session.path, it.marked, it.session.shotCount, it.session.lastVisitedAt) }
 
         /** Pure: the screen's state from the rows and the volumes (JVM-tested). */

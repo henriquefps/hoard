@@ -52,7 +52,7 @@ class ShellScreenshotTest {
     }
 
     private val files: @Composable () -> Unit = {
-        TabbedLayout(selected = Tab.Files, onSelect = {}) { FilesScreen(Samples.files, onOpenSettings = {}) }
+        TabbedLayout(selected = Tab.Files, onSelect = {}) { FilesScreen(Samples.files, onOpenSettings = {}, onOpenTrash = {}) }
     }
 
     @Test fun filesPhoneLight() = shoot("files_phone_light", PHONE, dark = false, content = files)

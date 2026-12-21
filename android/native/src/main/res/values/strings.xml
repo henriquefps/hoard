@@ -23,7 +23,7 @@
     <string name="files_volume_usb">USB drive</string>
     <string name="files_volume_sd">SD card</string>
     <string name="files_volume_other">Drive</string>
-    <string name="files_volume_free">%1$s free of %2$s</string>
+    <string name="files_volume_free">%1$s free</string>
     <string name="files_volume_read_only">Read-only</string>
     <string name="files_volume_unavailable">Not available</string>
     <string name="files_volume_unknown">Drive %1$s</string>

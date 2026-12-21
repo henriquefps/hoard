@@ -126,9 +126,12 @@ fun FilesScreen(
                 }
             } else {
                 HfpsTopBar(title = stringResource(R.string.files_title)) {
-                    TransfersButton(state.transfers, actions.transfers)
-                    if (onOpenTrash != null) HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.trash_title), onOpenTrash)
-                    HfpsIconButton(PhosphorRegular.Gear, stringResource(R.string.action_settings), onOpenSettings)
+                    if (state.transfers.active || state.transfers.failedRecently) TransfersButton(state.transfers, actions.transfers)
+                    PlaceMenu(stringResource(R.string.t_common_more), enabled = true) { close ->
+                        MenuItem(stringResource(R.string.t_nav_transfers), PhosphorRegular.ArrowsDownUp, { close(); actions.transfers() })
+                        if (onOpenTrash != null) MenuItem(stringResource(R.string.trash_title), PhosphorRegular.Trash, { close(); onOpenTrash() })
+                        MenuItem(stringResource(R.string.action_settings), PhosphorRegular.Gear, { close(); onOpenSettings() })
+                    }
                 }
             }
         },
@@ -417,11 +420,9 @@ private fun volumeSubtitle(volume: VolumeItem): String {
     }
     val detail = when {
         volume.state != "mounted" && volume.state != "mountedReadOnly" -> stringResource(R.string.files_volume_unavailable)
-        volume.freeBytes != null && volume.totalBytes != null -> stringResource(
-            R.string.files_volume_free,
-            Formatter.formatShortFileSize(context, volume.freeBytes),
-            Formatter.formatShortFileSize(context, volume.totalBytes),
-        ) + if (volume.state == "mountedReadOnly") " · " + stringResource(R.string.files_volume_read_only) else ""
+        // Nothing can be written to it: its free space says nothing.
+        volume.state == "mountedReadOnly" -> stringResource(R.string.files_volume_read_only)
+        volume.freeBytes != null -> stringResource(R.string.files_volume_free, Formatter.formatShortFileSize(context, volume.freeBytes))
         else -> null
     }
     // "USB drive" is often the volume's own label already: say it once.
@@ -442,14 +443,13 @@ private fun favoriteSubtitle(favorite: FavoriteItem): String {
 
 /**
  * The Transfers button with Hoard 1's progress ring while jobs run (overall bytes), the count when more than one, and
- * a red dot after a recent failure (TransfersIndicator.tsx). It always leads to the Transfers screen.
+ * a red dot after a recent failure (TransfersIndicator.tsx). Shown only then; ⋯ › Transfers is always there.
  */
 @Composable
 fun TransfersButton(indicator: dev.hfps.hoard.app.transfers.TransfersIndicator, onClick: () -> Unit) {
     val label = when {
         indicator.active -> androidx.compose.ui.res.pluralStringResource(R.plurals.t_transfers_indicator, indicator.count, indicator.count.toString(), kotlin.math.floor(indicator.percent).toInt().toString())
-        indicator.failedRecently -> stringResource(R.string.t_transfers_indicator_failed)
-        else -> stringResource(R.string.t_nav_transfers)
+        else -> stringResource(R.string.t_transfers_indicator_failed)
     }
     val track = HfpsTheme.colors.muted
     val ring = HfpsTheme.colors.primary

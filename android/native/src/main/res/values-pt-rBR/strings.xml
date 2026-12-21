@@ -22,7 +22,7 @@
     <string name="files_volume_usb">Pendrive</string>
     <string name="files_volume_sd">Cartão SD</string>
     <string name="files_volume_other">Unidade</string>
-    <string name="files_volume_free">%1$s livres de %2$s</string>
+    <string name="files_volume_free">%1$s livres</string>
     <string name="files_volume_read_only">Somente leitura</string>
     <string name="files_volume_unavailable">Indisponível</string>
     <string name="files_volume_unknown">Unidade %1$s</string>

@@ -131,7 +131,8 @@ class FilesTabTest {
             }
         }
         compose.onNodeWithText("Internal storage").performClick()
-        compose.onNodeWithContentDescription("Transfers").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Transfers").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add machine"))
         compose.onNodeWithText("Add machine").performClick()
         assertThat(opened).isEqualTo("device|null|")
@@ -197,6 +198,7 @@ class FilesTabTest {
                     routes = mapOf("m1" to Samples2b.online, "m2" to dev.hfps.hoard.app.route.RouteState(dev.hfps.hoard.app.route.RouteStatus.Error, errorCode = ErrorCode.AUTH_FAILED)),
                     storageGranted = false,
                     activeTransfers = 2,
+                    transfers = dev.hfps.hoard.app.transfers.TransfersIndicator(count = 2, percent = 40.0),
                 ),
                 {},
             )

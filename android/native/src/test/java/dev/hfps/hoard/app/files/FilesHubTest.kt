@@ -62,7 +62,7 @@ class FilesHubTest {
         assertThat(photoFolderOf("DCIM/100MSDCF", entries.takeLast(2))).isNull()
     }
 
-    @Test fun theLastSessionWithUnmarkedShotsIsTheOneToContinue() = runBlocking {
+    @Test fun theLastSessionInProgressIsTheOneToContinue() = runBlocking {
         val db = HoardDatabase.open(ApplicationProvider.getApplicationContext<Context>(), name = null)
         val dao = db.cull()
         suspend fun session(path: String, visited: String, shots: Int) = dao.putSession(CullSessionEntity("device", "", path, visited, visited, null, shots))
@@ -71,16 +71,20 @@ class FilesHubTest {
         session("old", "2026-01-01T00:00:00.000Z", 9)
         session("current", "2026-01-02T00:00:00.000Z", 3)
         session("finished", "2026-01-03T00:00:00.000Z", 1)
+        session("only looked at", "2026-01-04T00:00:00.000Z", 5)
         decide("finished", "a", "reject")
         decide("current", "a", "pick")
+        decide("old", "a", "pick")
         decide("current", "b", null) // Stars alone leave a shot unmarked, as in culling.
         val row = dao.observeUnfinished().first()!!
         assertThat(row.session.path to row.marked).isEqualTo("current" to 1)
         db.close()
 
-        assertThat(FilesViewModel.resumeOf(row, null)!!.total).isEqualTo(3)
-        assertThat(FilesViewModel.resumeOf(row, row.session.lastVisitedAt)).isNull()
-        assertThat(FilesViewModel.resumeOf(row, "2026-01-01T23:00:00.000Z")).isNotNull()
+        val now = java.time.Instant.parse("2026-01-09T00:00:00Z").toEpochMilli() // 7 days after its last visit
+        assertThat(FilesViewModel.resumeOf(row, null, now)!!.total).isEqualTo(3)
+        assertThat(FilesViewModel.resumeOf(row, null, now + 1)).isNull()
+        assertThat(FilesViewModel.resumeOf(row, row.session.lastVisitedAt, now)).isNull()
+        assertThat(FilesViewModel.resumeOf(row, "2026-01-01T23:00:00.000Z", now)).isNotNull()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -88,7 +92,7 @@ class FilesHubTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         try {
             fun volume(uuid: String, access: String = "path") = VolumeInfo(uuid, uuid, false, true, "sd", "mounted", null, 1, 2, "exfat", access)
-            val session = CullSessionEntity("vol-CARD", "", "DCIM/100MSDCF", "t", "2026", null, 5)
+            val session = CullSessionEntity("vol-CARD", "", "DCIM/100MSDCF", "t", dev.hfps.hoard.data.legacy.isoNow(), null, 5)
             fun state(existing: Set<String>, done: (FilesUiState) -> Boolean) = runBlocking {
                 val vm = FilesViewModel(
                     flowOf(emptyList()), flowOf(emptyList()), flowOf(listOf(volume("CARD"), volume("USB"), volume("LOCKED", "none"))),
@@ -133,6 +137,24 @@ class FilesHubTest {
         compose.onNodeWithTag("drag-0").assertDoesNotExist()
         compose.onNodeWithText("Lisboa").performClick()
         assertThat(opened).isEqualTo(1)
+    }
+
+    @Test fun transfersAreAnIconOnlyWhileThereIsSomethingToSay() {
+        val state = androidx.compose.runtime.mutableStateOf(Samples.files)
+        val opened = mutableListOf<String>()
+        compose.setContent {
+            HfpsTheme(darkTheme = false) { FilesScreen(state.value, { opened += "settings" }, actions = FilesActions(transfers = { opened += "transfers" }), onOpenTrash = { opened += "trash" }) }
+        }
+        compose.onNodeWithTag("transfers-indicator").assertDoesNotExist()
+        for (item in listOf("Transfers", "Trash", "Settings")) {
+            compose.onNodeWithContentDescription("More actions").performClick()
+            compose.onNodeWithText(item).performClick()
+        }
+        assertThat(opened).containsExactly("transfers", "trash", "settings").inOrder()
+        state.value = Samples.files.copy(transfers = dev.hfps.hoard.app.transfers.TransfersIndicator(failedRecently = true))
+        compose.onNodeWithTag("transfers-indicator").assertIsDisplayed()
+        state.value = Samples.files.copy(transfers = dev.hfps.hoard.app.transfers.TransfersIndicator(count = 1, percent = 40.0))
+        compose.onNodeWithTag("transfers-indicator").assertIsDisplayed()
     }
 
     @Test fun continueSelectingIsSeenWhenItArrivesAfterTheList() {

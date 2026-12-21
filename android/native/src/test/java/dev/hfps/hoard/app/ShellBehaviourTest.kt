@@ -63,7 +63,8 @@ class ShellBehaviourTest {
         listOf("NAS", "192.168.1.10 and 2 more addresses", "No address").forEach {
             compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
         }
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Settings").performClick()
         assertThat(settings).isEqualTo(1)
     }
 
