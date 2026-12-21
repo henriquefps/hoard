@@ -18,6 +18,7 @@ it does not. What he reported, and what the code does today:
 | The toast covers the culling buttons | the shell's one `SnackbarHost` sits 72 dp from the bottom, over the viewer's decision bar |
 | The bottom bar is thick, the layout feels off | Material's 80 dp `NavigationBar`, plus the card's 8 dp margin; photo grids sit inside a framed card |
 | Icons are confusing in culling and the Gallery | up to six icons in a top bar, four control rows before the first photo, up to five badges per cell |
+| Settings feel dense and wordy | an intro on each page, a sentence under nearly every row, and every choice spread out as three to five rows |
 | Compressing videos works but is unpleasant | the page is three levels deep in Settings and mixes GPU and AV1 notes with the one step that needs the user |
 
 ## Principles
@@ -28,7 +29,8 @@ it does not. What he reported, and what the code does today:
 3. **A mark means an exception.** What is true of most cells is not drawn on every cell.
 4. **Nothing transient covers a control.**
 5. **One gesture for selecting**, the same in every grid and list.
-6. No feature is removed. What is used rarely moves into ⋯ or a sheet.
+6. **Show the state, explain at the decision.** Text on a page must earn its place.
+7. No feature is removed. What is used rarely moves into ⋯ or a sheet.
 
 ## Decisions
 
@@ -121,8 +123,48 @@ it does not. What he reported, and what the code does today:
 
 ### E. Settings
 
-- Navigation rows show the current value at the end when one value sums the page up (server name, cache size, theme, "30
-  days"), with no subtitle. The photo server gets a server icon.
+The pages explain so much that they read as complicated. Two things make them dense: a sentence under almost everything,
+and every option of every choice spread out as rows. Settings show **what is set**; the explanation appears **where the
+user decides**.
+
+Text:
+
+- No intro line on Settings pages. The title and the rows say what a page is.
+- A row has a title and, at the end, its value. No subtitle that repeats the title, lists what is inside, or
+  describes the normal state ("Allowed: Hoard can browse…" is the value "Allowed").
+- A sentence stays on the page only when leaving it out could cost the user something: what is lost, what is sent or
+  exposed (unencrypted HTTP), something that is broken or needs an action now. One sentence, at most two lines on a
+  phone at normal font size, at most one per group.
+- Group headings only where a page has two or more groups that need telling apart.
+- Everything else that is worth knowing moves into the chooser sheet, next to the options, or into the confirmation.
+  Nothing useful is deleted, it is moved; what only restates the interface is deleted.
+
+Choices:
+
+- A choice is **one row with its value** that opens a sheet with the options (check mark on the chosen one), each
+  with a short line only where its name is not enough. Applied on tap; the sheet closes.
+- Exceptions: theme is a three-part segmented control, and the palette one row of five colour swatches, named for TalkBack.
+
+The pages:
+
+| Page | On the page |
+| --- | --- |
+| Settings | Groups of navigation rows with values (server name, cache size, theme, "30 days"), no subtitles. A server icon for the photo server |
+| Photo server | Paired: name, last sync, Sync now, Address, Compress videos, Mapped folders (a count, opens its own page with the explanation), Unpair alone at the end with its one sentence. Unpaired: one line on what the server does, and "Pair" |
+| Backup and phone folders | Backup (its state), Phone folders (a count, opens its page), All files access (Allowed / Not allowed) |
+| Cache and storage | One row per store with its size, Clear in the row's sheet with what clearing means. A store with nothing in it is not listed. All empty: one line saying so |
+| Appearance and language | Theme, Palette, Language |
+| Browsing and transfers | Hidden files (switch), Sort by ("Name, A to Z": field and direction in one sheet), When a file exists, Address timeout |
+| Trash | Open the trash, Empty automatically ("After 30 days"), Media management (Allowed / Not allowed) |
+| Photo selection | Blurry photos, Closed eyes, Burst gap (each one row), XMP as hidden files (switch) |
+| About | Version, Source code, Licence, Open source licences |
+
+The goal is that every page fits a phone without scrolling at normal font size, with lists that grow (folders) on their
+own pages. The same text rules hold for the sheets and pages of A to D.
+
+This departs on purpose from the hfps kit's settings guide (an intro on every screen, a line under every control, two to
+five options shown in place).
+
 - From 840 dp: master-detail, the first page selected.
 
 ## Delivery
