@@ -137,6 +137,7 @@
     <string name="gallery_badge_device">Neste celular</string>
     <string name="gallery_badge_server">No servidor</string>
     <string name="gallery_badge_both">Com backup: neste celular e no servidor</string>
+    <string name="gallery_badge_video">Vídeo</string>
     <string name="gallery_badge_raw">RAW</string>
     <string name="gallery_badge_motion">Foto com movimento</string>
     <string name="gallery_badge_edited">Editada no Reveal</string>
@@ -442,9 +443,7 @@
         <item quantity="many">%1$s selecionadas</item>
         <item quantity="other">%1$s selecionadas</item>
     </plurals>
-    <string name="gallery_select_all">Selecionar tudo</string>
-    <string name="gallery_selection_clear">Limpar a seleção</string>
-    <string name="gallery_move_to_trash">Mover para a lixeira</string>
+    <string name="gallery_action_compress">Comprimir</string>
     <plurals name="gallery_trash_unmapped">
         <item quantity="one">%1$s foto do servidor fica de fora: o Hoard ainda não sabe em que compartilhamento ela está. Abra a pasta dela em Arquivos uma vez.</item>
         <item quantity="many">%1$s fotos do servidor ficam de fora: o Hoard ainda não sabe em que compartilhamento elas estão. Abra a pasta delas em Arquivos uma vez.</item>
@@ -715,7 +714,6 @@
     <string name="compress_title">Comprimir vídeos</string>
     <string name="compress_settings_summary">Reduza vídeos na GPU do servidor de fotos</string>
     <string name="compress_action">Comprimir vídeos</string>
-    <string name="compress_action_selection">Comprimir vídeos</string>
     <string name="compress_action_folder">Comprimir vídeos desta pasta</string>
     <string name="compress_action_backup">Comprimir vídeos deste backup</string>
     <string name="compress_target_nas">Vídeos da biblioteca: o servidor substitui os arquivos na biblioteca.</string>
@@ -1191,7 +1189,5 @@
     <string name="transfers_clear_body">Tira desta lista as transferências concluídas, com falha e canceladas. Os arquivos ficam onde estão.</string>
     <string name="trash_empty_group">Esvaziar</string>
     <string name="trash_empty_hint">Apaga de vez tudo o que está na lixeira, em todo lugar que o Hoard alcança agora.</string>
-    <string name="gallery_filters_intro">Mostre só as fotos que combinam; cada escolha vale na hora.</string>
-    <string name="gallery_devices_intro">Escolha um celular, uma unidade ou uma pasta para ver o backup dele na Galeria. Nada é baixado.</string>
     <string name="backup_intro">O que este celular guarda no servidor de fotos, e quando.</string>
 </resources>

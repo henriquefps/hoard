@@ -16,7 +16,9 @@
 | `:native` `NetworkSecurityConfigTest`, `LicencesTest` | cleartext only to 127.0.0.1 / localhost; Settings › Licences and `docs/licences.md` list the same components, names from `licences.xml` |
 | `:core:smb` `RevealHandoffTest` | server items: 500 per intent in order, the Bundle keys (no culling), the size of a full batch, `CULLING` v2 keys and v1 for older Reveal |
 | `:native` `GalleryModelTest` | phone shots grouped like the server (pairs, Live Photos, videos), one entry for a shot on both, newest first with the shot's own day, every filter (kind, where, stars, flag, edited, camera, lens, dates, words), day/month sections and scroller marks (10k entries), phone folders and locations, motion photos, the plain-HTTP rule, the Reveal route per shot |
-| `:native` `GalleryScreenTest` | badges (backed up once, RAW+JPG, video, motion, edited, pick, reject, stars), opening a cell, the unpaired banner, search; the goldens below |
+| `:native` `GalleryScreenTest` | marks (nothing for a shot in both places, cloud, struck cloud, RAW, video, motion, edited, pick, reject, stars; none for the source without a server), the description that says all of it, the actions that apply to a selection, opening a cell, the unpaired banner, search; the goldens below |
+| `:native` `DragSelectTest`, `DragToSelectTest` | drag to select (ADR 0026 A): the pure range model; on the real grid, long press and drag, shrinking, sideways select and clear, vertical scroll, edge auto-scroll, tap and pinch |
+| `:native` `MessagesTest` | messages above the bar that is at the bottom, the viewer's pill: replaced by the next, gone by itself |
 | `:native` `ServerReferenceIntentTest` | a test receiver (`dev.hfps.reveal`, versionCode 90000) reads Hoard's intents: no ClipData or grants for server items, the extras, 1,001 items in three intents with one title, a mixed intent with CULLING v2, an older Reveal takes none |
 | `:native` `CullViewModelTest`, `CullScreenTest` | phase 2c culling, unchanged through `FolderCullStore` |
 

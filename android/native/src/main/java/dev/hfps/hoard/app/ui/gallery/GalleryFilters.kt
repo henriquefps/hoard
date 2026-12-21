@@ -64,7 +64,6 @@ fun GalleryFilterSheet(vm: GalleryViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("gallery-filter-sheet"),
         title = stringResource(R.string.gallery_filters),
-        subtitle = stringResource(R.string.gallery_filters_intro),
     ) {
         Column(Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             @Composable

@@ -115,6 +115,7 @@ import dev.hfps.hoard.app.cull.withFlag
 import dev.hfps.hoard.app.cull.withRating
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.MenuItem
+import dev.hfps.hoard.app.ui.common.MessagePill
 import dev.hfps.hoard.app.ui.common.formatNumber
 import dev.hfps.hoard.app.ui.common.locale
 import dev.hfps.hoard.designsystem.components.Eyebrow
@@ -483,6 +484,7 @@ fun CullViewer(
                                 extra = extras?.topActions?.let { actions -> { actions(current) } },
                             )
                         }
+                        MessagePill(if (chrome) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
                         if (chrome && !(details && !wide)) {
                             InfoChips(current, analysis, view.flags[current.id], isBest, if (burstMode != null) null else burstOfCurrent, view, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { details = true }
                         }

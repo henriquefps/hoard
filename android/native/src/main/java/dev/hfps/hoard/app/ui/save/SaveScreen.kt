@@ -37,6 +37,7 @@ import dev.hfps.hoard.app.ui.transfers.TransferIntent
 import dev.hfps.hoard.app.ui.transfers.rememberStartTransfer
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.app.ui.common.ListDivider
+import dev.hfps.hoard.app.ui.common.keepMessagesAbove
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -103,7 +104,7 @@ fun SaveScreen(onBack: () -> Unit, onTransfers: () -> Unit) {
                         ListDivider(Modifier.padding(start = 68.dp))
                     }
                 }
-                Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().keepMessagesAbove().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PrimaryButton(stringResource(R.string.t_save_choose), { picking = true }, icon = PhosphorRegular.FolderSimple, enabled = current.items.isNotEmpty(), modifier = Modifier.fillMaxWidth())
                     GhostButton(stringResource(R.string.t_save_dismiss), {
                         IncomingShares.clear(current.shareId)

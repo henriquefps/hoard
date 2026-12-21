@@ -21,7 +21,6 @@
     <string name="t_browse_added_by_name">Added by name</string>
     <string name="t_browse_clear_filters">Clear search and filter</string>
     <string name="t_browse_clear_search">Clear search</string>
-    <string name="t_browse_clear_selection">Cancel selection</string>
     <string name="t_browse_copy_failed">Could not copy the path</string>
     <string name="t_browse_copy_path">Copy path</string>
     <string name="t_browse_delete_body">It is deleted on the machine, not moved to a recycle bin.</string>
@@ -88,7 +87,6 @@
     <string name="t_browse_restricted_short">Not accessible</string>
     <string name="t_browse_search">Search in this folder</string>
     <string name="t_browse_select">Select %1$s</string>  <!-- args: 1=name -->
-    <string name="t_browse_select_all">Select all</string>
     <string name="t_browse_select_mode">Select</string>
     <string name="t_browse_selection">Selection</string>
     <string name="t_browse_share_name">Share name</string>

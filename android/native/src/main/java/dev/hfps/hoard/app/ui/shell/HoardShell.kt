@@ -25,11 +25,8 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,8 +69,11 @@ import dev.hfps.hoard.app.ui.browse.BrowseNav
 import dev.hfps.hoard.app.ui.browse.findActivity
 import dev.hfps.hoard.app.ui.browse.BrowseScreen
 import dev.hfps.hoard.app.ui.browse.BrowseViewModel
+import dev.hfps.hoard.app.ui.common.BottomBarSlot
 import dev.hfps.hoard.app.ui.common.ConfirmDialog
+import dev.hfps.hoard.app.ui.common.LocalBottomBar
 import dev.hfps.hoard.app.ui.common.LocalToaster
+import dev.hfps.hoard.app.ui.common.MessageHost
 import dev.hfps.hoard.app.ui.common.rememberToaster
 import dev.hfps.hoard.app.ui.files.FavoriteRename
 import dev.hfps.hoard.app.ui.files.FavoriteRenameDialog
@@ -150,7 +150,6 @@ fun HoardShell(container: AppContainer) {
     val phoneName = stringResource(R.string.t_locations_internal)
     val driveName = stringResource(R.string.t_locations_drive)
     val openSave by ShellRequests.openSave.collectAsState()
-    val clipboardShown = container.clipboard.content.collectAsState().value != null
     val scope = rememberCoroutineScope()
     LaunchedEffect(openSave) {
         if (openSave) {
@@ -198,6 +197,7 @@ fun HoardShell(container: AppContainer) {
                                     onPair = { navController.navigate(PairRoute) },
                                     onOpenTrash = { navController.navigate(TrashRoute) { launchSingleTop = true } },
                                     onOpenServerSettings = { openSettingsPage(navController, SettingsPage.Server) },
+                                    onOpenCompress = { navController.navigate(CompressRoute) { launchSingleTop = true } },
                                 )
                             }
                             composable<PairRoute> { dev.hfps.hoard.app.ui.server.PairScreen(container, onBack = { navController.popBackStack() }) }
@@ -355,16 +355,10 @@ fun HoardShell(container: AppContainer) {
                                 dev.hfps.hoard.app.ui.backup.BackupFolderScreen(container, route.rootId, onBack = { navController.popBackStack() })
                             }
                         }
+                        MessageHost(toaster, Modifier.align(Alignment.BottomCenter))
                     }
                     if (inFilesTab) ClipboardBar(container, onTransfers = { openTransfers() })
                 }
-            }
-            SnackbarHost(
-                snackbar,
-                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                    .padding(bottom = if (clipboardShown) 144.dp else 72.dp),
-            ) { data ->
-                Snackbar(data, containerColor = HfpsTheme.colors.foreground, contentColor = HfpsTheme.colors.background, actionColor = HfpsTheme.colors.primary.copy(alpha = 1f))
             }
             TransferConflicts()
             if (transfersSheet) {
@@ -621,13 +615,18 @@ fun ShellLayout(navController: NavHostController, content: @Composable (inFilesT
     )
 }
 
-/** Stateless layout of the shell; [selected] null (a full-screen destination) hides the navigation. */
+/**
+ * Stateless layout of the shell; [selected] null (a full-screen destination) hides the navigation. A screen may put its
+ * own bar at the bottom ([dev.hfps.hoard.app.ui.common.ScreenBottomBar]): it takes the navigation bar's place; next to
+ * a rail it goes under the content and the rail stays.
+ */
 @Composable
 fun TabbedLayout(selected: Tab?, onSelect: (Tab) -> Unit, content: @Composable () -> Unit) {
     val destinations = listOf(
         HfpsDestination(stringResource(R.string.nav_gallery), PhosphorRegular.Images, PhosphorFill.Images),
         HfpsDestination(stringResource(R.string.nav_files), PhosphorRegular.Folders, PhosphorFill.Folders),
     )
+    val slot = remember { BottomBarSlot() }
     BoxWithConstraints(Modifier.fillMaxSize().background(HfpsTheme.colors.background)) {
         val rail = usesRail(maxWidth, maxHeight)
         // One place in the composition for [content], whatever the navigation shows: hiding the bar (the Gallery's
@@ -636,13 +635,16 @@ fun TabbedLayout(selected: Tab?, onSelect: (Tab) -> Unit, content: @Composable (
         Row(Modifier.fillMaxSize()) {
             if (selected != null && rail) HfpsNavigationRail(destinations, selected.ordinal, { onSelect(Tab.entries[it]) }, Modifier.fillMaxHeight())
             Column(Modifier.weight(1f)) {
-                val insets = when {
-                    selected == null -> Modifier
-                    rail -> Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))
-                    else -> Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
+                val bar = slot.content
+                val railShown = selected != null && rail
+                val start = if (railShown) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier
+                val barShown = bar != null || (selected != null && !rail)
+                val bottom = if (barShown) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)) else Modifier
+                CompositionLocalProvider(LocalBottomBar provides slot) { Column(Modifier.weight(1f).then(start).then(bottom)) { content() } }
+                when {
+                    bar != null -> Box(start) { bar() }
+                    selected != null && !rail -> HfpsNavigationBar(destinations, selected.ordinal, { onSelect(Tab.entries[it]) })
                 }
-                Column(Modifier.weight(1f).then(insets)) { content() }
-                if (selected != null && !rail) HfpsNavigationBar(destinations, selected.ordinal, { onSelect(Tab.entries[it]) })
             }
         }
     }

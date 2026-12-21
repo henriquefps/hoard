@@ -101,15 +101,40 @@ class GalleryScreenTest {
 
     private fun grid(ui: GalleryUi): @Composable () -> Unit = { TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(ui, FakeThumbs) } }
 
-    // ADR 0023, A4: the selection (long press, a day header, Select all) with Move to trash in the top bar.
+    // ADR 0023, A4: the selection (long press, a day header, Select all) with its actions in the navigation bar's place (ADR 0026).
     private fun selecting(dark: Boolean): @Composable () -> Unit = {
         val u = ui()
-        val keys = u.layout!!.entries.take(3).map { it.key }
-        TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(u, FakeThumbs, selection = GallerySelection(keys.toSet())) }
+        val keys = u.layout!!.entries.run { take(3) + first { it.itemId == "video-1" } }.map { it.key }
+        TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(u.copy(compressSelection = true), FakeThumbs, selection = GallerySelection(keys.toSet()), onSaveToDevice = {}) }
     }
 
     @Test fun selectionPhoneLight() = shoot("gallery_selection_phone_light", ShellScreenshotTest.PHONE, false, selecting(false))
     @Test fun selectionPhoneDark() = shoot("gallery_selection_phone_dark", ShellScreenshotTest.PHONE, true, selecting(true))
+
+    @Test fun selectionTabletLight() = shoot("gallery_selection_tablet_light", ShellScreenshotTest.TABLET, false, selecting(false))
+    @Test fun selectionTabletDark() = shoot("gallery_selection_tablet_dark", ShellScreenshotTest.TABLET, true, selecting(true))
+    @Test fun gridPhonePt() = shoot("gallery_grid_phone_pt", PT + ShellScreenshotTest.PHONE, false, grid(ui()))
+    @Test fun gridTabletPt() = shoot("gallery_grid_tablet_pt", PT + ShellScreenshotTest.TABLET, true, grid(ui()))
+    @Test fun selectionPhonePt() = shoot("gallery_selection_phone_pt", PT + ShellScreenshotTest.PHONE, false, selecting(false))
+    @Test fun selectionPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        shoot("gallery_selection_phone_pt_font200", PT + ShellScreenshotTest.PHONE, false, selecting(false))
+    }
+
+    @Test
+    fun menuPhonePt() {
+        Shots.setQualifiers("+" + PT + ShellScreenshotTest.PHONE)
+        compose.setContent {
+            FixedNowTheme(darkTheme = false) {
+                TabbedLayout(selected = Tab.Gallery, onSelect = {}) {
+                    GalleryContent(ui().copy(devices = listOf(BackupDevice("p", "Pixel 8", mine = false, volumes = emptyList(), shots = 14, offPhone = 0, active = true, lastReportAt = null))), FakeThumbs, onOpenTrash = {}, onOpenCompress = {})
+                }
+            }
+        }
+        compose.onNodeWithTag("gallery-more").performClick()
+        settle()
+        captureScreenRoboImage(Shots.path("gallery_menu_phone_pt"))
+    }
 
     @Test fun gridPhoneLight() = shoot("gallery_grid_phone_light", ShellScreenshotTest.PHONE, false, grid(ui()))
     @Test fun gridPhoneDark() = shoot("gallery_grid_phone_dark", ShellScreenshotTest.PHONE, true, grid(ui()))
@@ -166,8 +191,10 @@ class GalleryScreenTest {
         var opened: String? = null
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(), FakeThumbs, onOpen = { opened = it }) } }
         settle()
-        // The pair on the phone and the server shows once, backed up.
-        compose.onAllNodesWithTag("badge-both", useUnmergedTree = true).assertCountEquals(1)
+        // The pair on the phone and the server shows once, with no mark: that is the normal state. It is still said.
+        compose.onAllNodesWithTag("badge-server", useUnmergedTree = true).assertCountEquals(4)
+        compose.onAllNodesWithTag("badge-device", useUnmergedTree = true).assertCountEquals(5)
+        compose.onNodeWithContentDescription("DSC01000.ARW, Backed up: on this phone and on the server, RAW + JPEG, 4 ★, Picked").assertExists()
         compose.onAllNodesWithTag("badge-pair", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithTag("badge-video", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithTag("badge-motion", useUnmergedTree = true).assertCountEquals(2)
@@ -184,6 +211,58 @@ class GalleryScreenTest {
     }
 
     @Test
+    fun withoutAServerNoCellHasASourceMark() {
+        Shots.setQualifiers("+${ShellScreenshotTest.TABLET}")
+        compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(account = null), FakeThumbs) } }
+        settle()
+        for (tag in listOf("badge-server", "badge-device")) compose.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun aRunningStateReplacesTheSourceMark() {
+        val waiting = ui().layout!!.entries.first { it.source == Source.Device }.copy(backup = BackupBadge.Waiting)
+        compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(entries = listOf(waiting)), FakeThumbs) } }
+        settle()
+        compose.onAllNodesWithTag("badge-backup-waiting", useUnmergedTree = true).assertCountEquals(1)
+        compose.onAllNodesWithTag("badge-device", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun theActionsAreTheOnesThatApplyToTheSelection() {
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        val u = ui().copy(compressSelection = true)
+        var selection by androidx.compose.runtime.mutableStateOf(GallerySelection())
+        var trashed = 0
+        compose.setContent {
+            FixedNowTheme(darkTheme = false) {
+                TabbedLayout(selected = Tab.Gallery, onSelect = {}) {
+                    GalleryContent(u, FakeThumbs, selection = selection, onSelection = { selection = it }, onSaveToDevice = {}, onMoveToTrash = { trashed++ })
+                }
+            }
+        }
+        compose.onNodeWithText("Files").assertExists()
+        fun select(match: (GalleryEntry) -> Boolean) {
+            selection = GallerySelection(setOf(u.layout!!.entries.first(match).key))
+            settle()
+        }
+        select { it.source == Source.Device }
+        // The actions are in the navigation's place.
+        compose.onNodeWithText("Files").assertDoesNotExist()
+        compose.onNodeWithTag("gallery-save-device").assertDoesNotExist()
+        compose.onNodeWithTag("gallery-compress").assertDoesNotExist()
+        select { it.itemId == "video-1" }
+        compose.onNodeWithTag("gallery-save-device").assertExists()
+        compose.onNodeWithTag("gallery-compress").assertExists()
+        compose.onNodeWithTag("gallery-move-to-trash").performClick()
+        assertThat(trashed).isEqualTo(1)
+        compose.onNodeWithTag("select-all").performClick()
+        assertThat(selection.keys).hasSize(u.total)
+        compose.onNodeWithTag("selection-clear").performClick()
+        settle()
+        compose.onNodeWithText("Files").assertExists()
+    }
+
+    @Test
     fun theUnpairedBannerOffersSetup() {
         var paired = false
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(account = null), FakeThumbs, onPair = { paired = true }) } }
@@ -192,5 +271,9 @@ class GalleryScreenTest {
         compose.onNodeWithTag("gallery-search").performClick()
         compose.onNodeWithTag("gallery-search-field").assertExists()
         assertThat(paired).isFalse()
+    }
+
+    private companion object {
+        const val PT = "pt-rBR-"
     }
 }

@@ -139,6 +139,11 @@ change one only through the Hoard ↔ Reveal coordinator. Read `README.md` and
   palettes, Inter, Phosphor `ImageVector`s from `android/scripts/icons/`, one card surface, eyebrow labels,
   `HfpsScaffold`'s collapsing top bar). No raw colours or ad-hoc Material components where a design-system one exists.
   Layout: bottom bar on phones in portrait, a rail when the window is ≥ 600 dp wide or ≤ 500 dp tall.
+- **Selecting, bottom bars, messages** (ADR 0026 A): a new grid or list selects with `Modifier.dragToSelect`
+  (`ui/common/DragSelect.kt`, pure model JVM-tested; items keep only a semantic long click), shows its actions with
+  `ScreenBottomBar { HfpsActionBar(…) }` and `HfpsSelectionBar` at the top. Messages go through `LocalToaster`: a
+  full-screen viewer puts `MessagePill()` under its top bar, a bar a screen keeps at its own bottom gets
+  `Modifier.keepMessagesAbove()`; never position a message with a constant.
 - **No hard-coded UI strings.** Every string is a resource in both `native/src/main/res/values/` and
   `values-pt-rBR/` (`strings.xml`; Hoard 1's words, `t_` names, in `strings_hoard1.xml`, now edited by hand; names of
   components and licences in `licences.xml`, not translated). pt-BR plurals have `one`, `many` and `other`.

@@ -8,8 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -37,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,6 +70,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,17 +84,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.hfps.hoard.app.AppContainer
 import dev.hfps.hoard.app.R
+import dev.hfps.hoard.app.compress.CompressBadge
+import dev.hfps.hoard.app.gallery.BackupBadge
 import dev.hfps.hoard.app.gallery.GalleryEntry
 import dev.hfps.hoard.app.gallery.GalleryLayout
 import dev.hfps.hoard.app.gallery.GalleryPermissions
 import dev.hfps.hoard.app.gallery.ThumbSource
 import dev.hfps.hoard.app.gallery.GridRow
 import dev.hfps.hoard.app.gallery.Kind
+import dev.hfps.hoard.app.gallery.OffPhone
 import dev.hfps.hoard.app.gallery.Source
+import dev.hfps.hoard.app.ui.common.MenuItem
+import dev.hfps.hoard.app.ui.common.ScreenBottomBar
 import dev.hfps.hoard.app.ui.common.StateMessage
+import dev.hfps.hoard.app.ui.common.bytes
+import dev.hfps.hoard.app.ui.common.dragCells
+import dev.hfps.hoard.app.ui.common.dragToSelect
 import dev.hfps.hoard.designsystem.components.GhostButton
+import dev.hfps.hoard.designsystem.components.HfpsAction
+import dev.hfps.hoard.designsystem.components.HfpsActionBar
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsMediaScaffold
+import dev.hfps.hoard.designsystem.components.HfpsSelectionBar
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorFill
@@ -125,7 +138,7 @@ data class GalleryUi(
     val compressSelection: Boolean = false,
     val compressBackup: Boolean = false,
     /** Item id → "Compressed" / "Compressing" badge. */
-    val compressBadges: Map<String, dev.hfps.hoard.app.compress.CompressBadge> = emptyMap(),
+    val compressBadges: Map<String, CompressBadge> = emptyMap(),
     /** This phone's compressed videos waiting for the owner's consent (ADR 0025 Amendment (2.8.1)): the banner. */
     val replaceReady: Int = 0,
 )
@@ -139,6 +152,7 @@ fun GalleryScreen(
     onOpenTrash: (() -> Unit)? = null,
     /** Settings › Photo server (the banner of a revoked phone); Settings when not given. */
     onOpenServerSettings: () -> Unit = onOpenSettings,
+    onOpenCompress: () -> Unit = {},
 ) {
     val vm: GalleryViewModel = viewModel(factory = GalleryViewModelFactory(container))
     val layout by vm.layout.collectAsStateWithLifecycle()
@@ -156,6 +170,7 @@ fun GalleryScreen(
     val backupOffer by container.compress.backupOffer.collectAsStateWithLifecycle()
     val phoneOffer by container.compress.phoneOffer.collectAsStateWithLifecycle()
     val compressBadges by container.compress.badges.collectAsStateWithLifecycle()
+    val compressVisible by container.compress.settingsVisible.collectAsStateWithLifecycle()
     val replaceReady by container.phoneCompress.waitingConsent.collectAsStateWithLifecycle(0)
     var compressing by remember { mutableStateOf<dev.hfps.hoard.app.ui.compress.CompressRequest?>(null) }
     var filters by remember { mutableStateOf(false) }
@@ -210,6 +225,7 @@ fun GalleryScreen(
         onOpenSettings = onOpenSettings,
         onOpenServerSettings = onOpenServerSettings,
         onOpenTrash = onOpenTrash,
+        onOpenCompress = onOpenCompress.takeIf { compressVisible },
         onPair = onPair,
         onAskPermission = { askMedia.launch(GalleryPermissions.permissions()) },
         onQuery = vm::setQuery,
@@ -314,6 +330,8 @@ fun GalleryContent(
     onOpenServerSettings: () -> Unit = onOpenSettings,
     /** The trash (ADR 0023); no button when null. */
     onOpenTrash: (() -> Unit)? = null,
+    /** The Compress videos page (ADR 0025); no menu item when null (the server does not offer it). */
+    onOpenCompress: (() -> Unit)? = null,
     onPair: () -> Unit = {},
     onAskPermission: () -> Unit = {},
     onQuery: (String) -> Unit = {},
@@ -343,16 +361,24 @@ fun GalleryContent(
     var goTo by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val filter = ui.filter
-    HfpsScaffold(
+    val chosen = remember(ui.layout, selection) { if (selection.active) ui.layout?.entries.orEmpty().filter { it.key in selection.keys } else emptyList() }
+    ScreenBottomBar(selection.active) {
+        SelectionActions(
+            onSaveToDevice = onSaveToDevice?.takeIf { ui.account != null && chosen.any { it.source == Source.Server } },
+            // ADR 0025: only with a server video selected.
+            onCompress = onCompress.takeIf { ui.compressSelection && chosen.any { it.kind == Kind.Video && it.itemId != null } },
+            onMoveToTrash = onMoveToTrash,
+        )
+    }
+    HfpsMediaScaffold(
         topBar = {
             if (selection.active) {
-                SelectionBar(
-                    count = selection.keys.size,
+                HfpsSelectionBar(
+                    title = androidx.compose.ui.res.pluralStringResource(R.plurals.gallery_selected, selection.keys.size, selection.keys.size.toString()),
+                    // Only the phone's files have a known size.
+                    detail = if (chosen.isNotEmpty() && chosen.all { it.device != null }) bytes(chosen.sumOf { e -> e.device!!.files.sumOf { it.media.size } }) else null,
                     onClear = { onSelection(dev.hfps.hoard.app.gallery.GallerySelection()) },
                     onSelectAll = { onSelection(selection.all(ui.layout?.entries.orEmpty().map { it.key })) },
-                    onMoveToTrash = onMoveToTrash,
-                    onSaveToDevice = onSaveToDevice?.takeIf { ui.account != null },
-                    onCompress = onCompress.takeIf { ui.compressSelection && selectedVideos(ui, selection) },
                 )
             } else if (searching) {
                 SearchBar(filter.query, onQuery = onQuery, onClose = {
@@ -362,8 +388,6 @@ fun GalleryContent(
             } else {
                 HfpsTopBar(title = stringResource(R.string.gallery_title)) {
                     HfpsIconButton(PhosphorRegular.MagnifyingGlass, stringResource(R.string.gallery_search), { searching = true }, modifier = Modifier.testTag("gallery-search"))
-                    if (ui.devices.isNotEmpty() || ui.filter.where != null) HfpsIconButton(PhosphorRegular.DeviceMobile, stringResource(R.string.gallery_devices), onDevices, active = ui.filter.where != null, modifier = Modifier.testTag("gallery-devices-open"))
-                    if ((ui.layout?.marks?.size ?: 0) > 1) HfpsIconButton(PhosphorRegular.CalendarBlank, stringResource(R.string.gallery_goto), { goTo = true }, modifier = Modifier.testTag("gallery-goto-open"))
                     Box {
                         HfpsIconButton(if (filter.active) PhosphorFill.Funnel else PhosphorRegular.Funnel, stringResource(R.string.gallery_filters), onFilters, active = filter.active, modifier = Modifier.testTag("gallery-filters"))
                         if (filter.count > 0) {
@@ -375,17 +399,20 @@ fun GalleryContent(
                             )
                         }
                     }
-                    if (onOpenTrash != null) HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.trash_title), onOpenTrash, modifier = Modifier.testTag("gallery-trash"))
-                    HfpsIconButton(PhosphorRegular.Gear, stringResource(R.string.action_settings), onOpenSettings)
+                    GalleryMenu(
+                        onDevices = onDevices.takeIf { ui.devices.isNotEmpty() || ui.filter.where != null },
+                        onGoTo = { goTo = true }.takeIf { (ui.layout?.marks?.size ?: 0) > 1 },
+                        onCompress = onOpenCompress,
+                        onTrash = onOpenTrash,
+                        onSettings = onOpenSettings,
+                    )
                 }
             }
         },
-    ) {
+    ) { bottom ->
         Column(Modifier.fillMaxSize()) {
             Banner(ui.account, ui.status, ui.dismissed, onPair = onPair, onSettings = onOpenServerSettings, onDismiss = onDismiss)
-            if (!selection.active) {
-                dev.hfps.hoard.app.ui.compress.ReplaceReadyBanner(ui.replaceReady, onReplaceReady, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-            }
+            dev.hfps.hoard.app.ui.compress.ReplaceReadyBanner(ui.replaceReady, onReplaceReady, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             ui.filter.where?.let { WhereBar(it, onClearWhere, onCompress = onCompressWhere.takeIf { ui.compressBackup }) }
             val current = ui.layout
             when {
@@ -418,6 +445,8 @@ fun GalleryContent(
                         onSelection = onSelection,
                         wherePhone = ui.filter.where?.physicalId,
                         compressBadges = ui.compressBadges,
+                        paired = ui.account != null,
+                        contentPadding = bottom,
                     )
                 }
             }
@@ -427,24 +456,37 @@ fun GalleryContent(
     if (goTo && current != null) GoToMonthSheet(current, onGo = { row -> scope.launch { grid.scrollToItem(row) } }, onDismiss = { goTo = false })
 }
 
-/** The top bar while selecting (ADR 0023): the count, Select all (the filtered list), Move to trash. */
+/** What can be done with the selection (ADR 0023, 0024, 0025), each only when it applies. */
 @Composable
-private fun SelectionBar(count: Int, onClear: () -> Unit, onSelectAll: () -> Unit, onMoveToTrash: () -> Unit, onSaveToDevice: (() -> Unit)? = null, onCompress: (() -> Unit)? = null) {
-    HfpsTopBar(
-        title = androidx.compose.ui.res.pluralStringResource(R.plurals.gallery_selected, count, count.toString()),
-        onBack = onClear,
-        backContentDescription = stringResource(R.string.gallery_selection_clear),
-    ) {
-        HfpsIconButton(PhosphorRegular.CheckSquare, stringResource(R.string.gallery_select_all), onSelectAll, modifier = Modifier.testTag("gallery-select-all"))
-        if (onSaveToDevice != null) HfpsIconButton(PhosphorRegular.DownloadSimple, stringResource(R.string.save_device), onSaveToDevice, modifier = Modifier.testTag("gallery-save-device"))
-        if (onCompress != null) HfpsIconButton(PhosphorRegular.ArrowsIn, stringResource(R.string.compress_action_selection), onCompress, modifier = Modifier.testTag("gallery-compress"))
-        HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.gallery_move_to_trash), onMoveToTrash, modifier = Modifier.testTag("gallery-move-to-trash"))
-    }
+private fun SelectionActions(onSaveToDevice: (() -> Unit)?, onCompress: (() -> Unit)?, onMoveToTrash: () -> Unit) {
+    HfpsActionBar(
+        listOfNotNull(
+            onSaveToDevice?.let { HfpsAction(stringResource(R.string.save_device), PhosphorRegular.DownloadSimple, it, tag = "gallery-save-device") },
+            onCompress?.let { HfpsAction(stringResource(R.string.gallery_action_compress), PhosphorRegular.ArrowsIn, it, tag = "gallery-compress") },
+            HfpsAction(stringResource(R.string.trash_title), PhosphorRegular.Trash, onMoveToTrash, destructive = true, tag = "gallery-move-to-trash"),
+        ),
+    )
 }
 
-/** The selection holds a server video (ADR 0025: "Compress videos" shows only then). */
-private fun selectedVideos(ui: GalleryUi, selection: dev.hfps.hoard.app.gallery.GallerySelection): Boolean =
-    ui.layout?.entries.orEmpty().any { it.key in selection.keys && it.kind == Kind.Video && it.itemId != null }
+/** The Gallery's ⋯: what is used now and then; an item that does not apply is not listed. */
+@Composable
+private fun GalleryMenu(onDevices: (() -> Unit)?, onGoTo: (() -> Unit)?, onCompress: (() -> Unit)?, onTrash: (() -> Unit)?, onSettings: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    @Composable
+    fun Item(text: Int, icon: ImageVector, tag: String, onClick: (() -> Unit)?) {
+        if (onClick != null) MenuItem(stringResource(text), icon, { open = false; onClick() }, modifier = Modifier.testTag(tag))
+    }
+    Box {
+        HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), { open = true }, modifier = Modifier.testTag("gallery-more"))
+        DropdownMenu(open, { open = false }, containerColor = HfpsTheme.colors.card) {
+            Item(R.string.gallery_devices, PhosphorRegular.DeviceMobile, "gallery-devices-open", onDevices)
+            Item(R.string.gallery_goto, PhosphorRegular.CalendarBlank, "gallery-goto-open", onGoTo)
+            Item(R.string.compress_title, PhosphorRegular.ArrowsIn, "gallery-compress-open", onCompress)
+            Item(R.string.trash_title, PhosphorRegular.Trash, "gallery-trash", onTrash)
+            Item(R.string.action_settings, PhosphorRegular.Gear, "gallery-settings", onSettings)
+        }
+    }
+}
 
 @Composable
 private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
@@ -523,7 +565,10 @@ fun GalleryGrid(
     /** The phone whose backup the grid shows (ADR 0024 A2): the "Deleted from the phone" badge is about it. */
     wherePhone: String? = null,
     /** ADR 0025: item id → "Compressed" / "Compressing". */
-    compressBadges: Map<String, dev.hfps.hoard.app.compress.CompressBadge> = emptyMap(),
+    compressBadges: Map<String, CompressBadge> = emptyMap(),
+    /** With a server, a cell says when its shot is not in both places. */
+    paired: Boolean = true,
+    contentPadding: PaddingValues = PaddingValues(),
 ) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -553,13 +598,21 @@ fun GalleryGrid(
         Modifier
             .fillMaxSize()
             .fastScrollerInput(scroller, layout, grid, scope)
+            .dragToSelect(
+                grid,
+                cells = { grid.dragCells { layout.rows.getOrNull(it) is GridRow.Cell } },
+                keyAt = { (layout.rows.getOrNull(it) as? GridRow.Cell)?.id },
+                selected = selection.keys,
+                onSelected = { onSelection(dev.hfps.hoard.app.gallery.GallerySelection(it)) },
+            )
             .pointerInput(columns) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     var scale = 1f
                     do {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        if (event.changes.count { it.pressed } >= 2) {
+                        // Not while a drag is selecting (it takes the whole gesture).
+                        if (event.changes.count { it.pressed } >= 2 && event.changes.none { it.isConsumed }) {
                             scale *= event.calculateZoom()
                             event.changes.forEach { it.consume() }
                             if (scale > 1.3f) {
@@ -579,6 +632,7 @@ fun GalleryGrid(
             columns = GridCells.Fixed(effective),
             state = grid,
             modifier = Modifier.fillMaxSize().testTag("gallery-grid"),
+            contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
@@ -612,6 +666,7 @@ fun GalleryGrid(
                         onLongPress = { onSelection(selection.toggle(key)) },
                         offPhone = dev.hfps.hoard.app.gallery.Mirrors.offPhone(cell.entry.mirrors, wherePhone),
                         compress = cell.entry.itemId?.let { compressBadges[it] },
+                        paired = paired,
                     )
                 }
             }
@@ -644,7 +699,7 @@ private fun monthText(year: Int, month: Int, locale: Locale): String = HeaderTex
 private fun DateHeader(row: GridRow.Header, locale: Locale, onClick: (() -> Unit)? = null) {
     val text = if (row.month) monthText(row.day.year, row.day.monthValue, locale) else dayText(row.day, locale)
     Row(
-        Modifier.fillMaxWidth().background(HfpsTheme.colors.card).let { if (onClick != null) it.clickable(onClick = onClick) else it }
+        Modifier.fillMaxWidth().background(HfpsTheme.colors.background).let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp).testTag("gallery-header"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -659,11 +714,11 @@ private val BadgeBg = HfpsMedia.scrim
 private const val COMPACT_CELL_DP = 72
 
 @Composable
-private fun Badge(icon: ImageVector, description: String, tint: Color = HfpsMedia.onScrim, tag: String? = null) {
+private fun Badge(icon: ImageVector, tint: Color = HfpsMedia.onScrim, tag: String? = null) {
     Box(
         Modifier.padding(3.dp).size(20.dp).clip(CircleShape).background(BadgeBg).let { if (tag != null) it.testTag(tag) else it },
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, Modifier.size(13.dp), tint = tint) }
+    ) { Icon(icon, null, Modifier.size(13.dp), tint = tint) }
 }
 
 @Composable
@@ -683,11 +738,12 @@ fun durationText(ms: Long): String {
 }
 
 /** The cells' fixed texts, resolved once per grid. */
-class CellTexts(
+data class CellTexts(
     val device: String, val server: String, val both: String, val motion: String, val raw: String, val edited: String, val picked: String, val rejected: String,
     val backupWaiting: String = "", val backupUploading: String = "", val backupPaused: String = "", val backupFailed: String = "",
     val offPhone: String = "", val freed: String = "",
     val compressed: String = "", val compressing: String = "",
+    val pair: String = "", val video: String = "",
 )
 
 @Composable
@@ -699,10 +755,70 @@ fun rememberCellTexts() = CellTexts(
     stringResource(R.string.gallery_badge_backup_paused), stringResource(R.string.gallery_badge_backup_failed),
     stringResource(R.string.gallery_badge_off_phone), stringResource(R.string.gallery_badge_freed),
     stringResource(R.string.compress_badge_compressed), stringResource(R.string.compress_badge_compressing),
+    stringResource(R.string.gallery_kind_raw), stringResource(R.string.gallery_badge_video),
 )
 
+/** Everything a cell knows, for TalkBack: also what is true of most cells and has no mark. */
+fun cellDescription(entry: GalleryEntry, texts: CellTexts, offPhone: OffPhone?, compress: CompressBadge?, paired: Boolean): String = listOfNotNull(
+    entry.name,
+    when (entry.source) {
+        Source.Device -> texts.device
+        Source.Server -> texts.server
+        Source.Both -> texts.both
+    }.takeIf { paired },
+    when (entry.backup) {
+        null -> null
+        BackupBadge.Waiting -> texts.backupWaiting
+        BackupBadge.Uploading -> texts.backupUploading
+        BackupBadge.Paused -> texts.backupPaused
+        BackupBadge.Failed -> texts.backupFailed
+    },
+    when (offPhone) {
+        null -> null
+        OffPhone.Deleted -> texts.offPhone
+        OffPhone.Freed -> texts.freed
+    },
+    when (compress) {
+        null -> null
+        CompressBadge.Compressed -> texts.compressed
+        CompressBadge.Compressing -> texts.compressing
+    },
+    when (entry.kind) {
+        Kind.Pair -> texts.pair
+        Kind.Motion -> texts.motion
+        Kind.Video -> entry.durationMs?.let { texts.video + " " + durationText(it) } ?: texts.video
+        Kind.Photo -> texts.raw.takeIf { entry.hasRaw }
+    },
+    entry.decision.rating.takeIf { it > 0 }?.let { "$it ★" },
+    texts.edited.takeIf { entry.edited },
+    when (entry.decision.flag) {
+        "pick" -> texts.picked
+        "reject" -> texts.rejected
+        else -> null
+    },
+).joinToString(", ")
+
+/**
+ * Where the shot is, or what is happening to it: one mark, the most pressing first (ADR 0026 A). Nothing for a shot on
+ * the phone and on the server, and without a server no cloud at all.
+ */
 @Composable
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun StateMark(entry: GalleryEntry, offPhone: OffPhone?, compress: CompressBadge?, paired: Boolean) {
+    val backup = entry.backup
+    when {
+        backup == BackupBadge.Failed -> Badge(PhosphorRegular.WarningCircle, tint = HfpsMedia.caution, tag = "badge-backup-failed")
+        offPhone == OffPhone.Deleted -> Badge(PhosphorRegular.DeviceMobileSlash, tint = HfpsMedia.caution, tag = "badge-off-phone")
+        compress == CompressBadge.Compressing -> Badge(PhosphorRegular.SpinnerGap, tag = "badge-compressing")
+        backup == BackupBadge.Uploading -> Badge(PhosphorRegular.UploadSimple, tag = "badge-backup-uploading")
+        backup == BackupBadge.Waiting -> Badge(PhosphorRegular.UploadSimple, tint = HfpsMedia.onScrimMuted, tag = "badge-backup-waiting")
+        backup == BackupBadge.Paused -> Badge(PhosphorRegular.ClockCounterClockwise, tint = HfpsMedia.onScrimMuted, tag = "badge-backup-paused")
+        !paired || entry.source == Source.Both -> Unit
+        entry.source == Source.Server -> Badge(PhosphorRegular.Cloud, tag = "badge-server")
+        else -> Badge(PhosphorRegular.CloudSlash, tag = "badge-device")
+    }
+}
+
+@Composable
 fun GalleryCell(
     entry: GalleryEntry,
     thumbs: ThumbSource,
@@ -711,93 +827,74 @@ fun GalleryCell(
     onOpen: (String) -> Unit,
     texts: CellTexts = rememberCellTexts(),
     selected: Boolean = false,
+    /** The long click of accessibility services (a finger's is the grid's, [dragToSelect]). */
     onLongPress: (() -> Unit)? = null,
     /** A backed-up shot no longer on its phone (ADR 0024 A2). */
-    offPhone: dev.hfps.hoard.app.gallery.OffPhone? = null,
+    offPhone: OffPhone? = null,
     /** ADR 0025: a compressed output whose original is in the trash, or a video being compressed. */
-    compress: dev.hfps.hoard.app.compress.CompressBadge? = null,
+    compress: CompressBadge? = null,
+    paired: Boolean = true,
 ) {
     val image: ImageBitmap? by produceState(thumbs.peek(entry, px), thumbs.key(entry, px)) {
         if (value == null) value = thumbs.load(entry, px)
     }
+    val description = remember(entry, texts, offPhone, compress, paired) { cellDescription(entry, texts, offPhone, compress, paired) }
     Box(
         Modifier
             .aspectRatio(1f)
-            .background(HfpsTheme.colors.muted)
-            .let { m ->
-                if (onLongPress != null) m.combinedClickable(onClick = { onOpen(entry.key) }, onLongClick = onLongPress) else m.clickable { onOpen(entry.key) }
-            }
-            .let { m -> if (selected) m.border(3.dp, HfpsTheme.colors.primary) else m }
+            .background(if (selected) HfpsTheme.colors.accent else HfpsTheme.colors.muted)
+            .clickable { onOpen(entry.key) }
             .testTag(if (selected) "gallery-cell-selected" else "gallery-cell")
-            .semantics { contentDescription = entry.name },
+            .semantics {
+                contentDescription = description
+                this.selected = selected
+                if (onLongPress != null) onLongClick { onLongPress(); true }
+            },
     ) {
-        image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-        if (selected) {
-            // Centred over a light scrim: the corners keep their badges.
-            Box(Modifier.fillMaxSize().background(HfpsTheme.colors.primary.copy(alpha = 0.18f)))
-            Icon(
-                PhosphorFill.CheckCircle,
-                null,
-                Modifier.align(Alignment.Center).size(28.dp).clip(CircleShape).background(HfpsTheme.colors.card),
-                tint = HfpsTheme.colors.primary,
-            )
-        }
-        if (compact) {
-            // The densest zoom: only the decision, as a dot.
-            when (entry.decision.flag) {
-                "pick" -> Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).clip(CircleShape).background(HfpsTheme.colors.primary))
-                "reject" -> Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).clip(CircleShape).background(HfpsTheme.colors.destructive))
+        // A selected photo steps back inside its cell; its marks stay on it, the check takes the source's corner.
+        Box(if (selected) Modifier.fillMaxSize().padding(if (compact) 5.dp else 10.dp).clip(RoundedCornerShape(8.dp)) else Modifier.fillMaxSize()) {
+            image?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            if (compact) {
+                // The densest zoom: only the decision, as a dot.
+                when (entry.decision.flag) {
+                    "pick" -> Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).clip(CircleShape).background(HfpsTheme.colors.primary))
+                    "reject" -> Box(Modifier.align(Alignment.BottomEnd).padding(3.dp).size(8.dp).clip(CircleShape).background(HfpsTheme.colors.destructive))
+                }
+                return@Box
             }
-            return@Box
-        }
-        Row(Modifier.align(Alignment.TopStart)) {
-            when (entry.source) {
-                Source.Device -> Badge(PhosphorRegular.DeviceMobile, texts.device, tag = "badge-device")
-                Source.Server -> Badge(PhosphorRegular.Cloud, texts.server, tag = "badge-server")
-                Source.Both -> Badge(PhosphorFill.CloudCheck, texts.both, tag = "badge-both")
+            if (!selected) Box(Modifier.align(Alignment.TopStart)) { StateMark(entry, offPhone, compress, paired) }
+            Row(Modifier.align(Alignment.TopEnd)) {
+                when (entry.kind) {
+                    Kind.Pair -> Pill(texts.raw, tag = "badge-pair")
+                    Kind.Motion -> Badge(PhosphorRegular.PlayCircle, tag = "badge-motion")
+                    Kind.Video -> Pill(entry.durationMs?.let(::durationText) ?: "", tag = "badge-video", icon = PhosphorFill.Play)
+                    Kind.Photo -> if (entry.hasRaw) Pill(texts.raw, tag = "badge-raw")
+                }
             }
-            // A phone shot in a backed-up folder, not on the server yet (ADR 0024).
-            when (entry.backup) {
-                null -> Unit
-                dev.hfps.hoard.app.gallery.BackupBadge.Waiting -> Badge(PhosphorRegular.UploadSimple, texts.backupWaiting, tint = HfpsMedia.onScrimMuted, tag = "badge-backup-waiting")
-                dev.hfps.hoard.app.gallery.BackupBadge.Uploading -> Badge(PhosphorRegular.UploadSimple, texts.backupUploading, tag = "badge-backup-uploading")
-                dev.hfps.hoard.app.gallery.BackupBadge.Paused -> Badge(PhosphorRegular.ClockCounterClockwise, texts.backupPaused, tint = HfpsMedia.onScrimMuted, tag = "badge-backup-paused")
-                dev.hfps.hoard.app.gallery.BackupBadge.Failed -> Badge(PhosphorRegular.WarningCircle, texts.backupFailed, tint = HfpsMedia.caution, tag = "badge-backup-failed")
-            }
-            // A phone's backed-up shot the phone no longer has (ADR 0024 A2): kept on the server.
-            when (offPhone) {
-                null -> Unit
-                dev.hfps.hoard.app.gallery.OffPhone.Deleted -> Badge(PhosphorRegular.DeviceMobileSlash, texts.offPhone, tint = HfpsMedia.caution, tag = "badge-off-phone")
-                dev.hfps.hoard.app.gallery.OffPhone.Freed -> Badge(PhosphorRegular.DeviceMobileSlash, texts.freed, tag = "badge-freed")
-            }
-            when (compress) {
-                null -> Unit
-                dev.hfps.hoard.app.compress.CompressBadge.Compressed -> Badge(PhosphorRegular.ArrowsIn, texts.compressed, tag = "badge-compressed")
-                dev.hfps.hoard.app.compress.CompressBadge.Compressing -> Badge(PhosphorRegular.SpinnerGap, texts.compressing, tag = "badge-compressing")
-            }
-        }
-        Row(Modifier.align(Alignment.TopEnd)) {
-            when (entry.kind) {
-                Kind.Pair -> Pill("RAW+JPG", tag = "badge-pair")
-                Kind.Motion -> Badge(PhosphorRegular.PlayCircle, texts.motion, tag = "badge-motion")
-                Kind.Video -> Pill(entry.durationMs?.let(::durationText) ?: "", tag = "badge-video", icon = PhosphorFill.Play)
-                Kind.Photo -> if (entry.hasRaw) Pill(texts.raw, tag = "badge-raw")
-            }
-        }
-        Row(Modifier.align(Alignment.BottomStart), verticalAlignment = Alignment.CenterVertically) {
             if (entry.decision.rating > 0) {
-                Row(Modifier.padding(3.dp).clip(RoundedCornerShape(6.dp)).background(BadgeBg).padding(horizontal = 4.dp, vertical = 1.dp).testTag("badge-rating"), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.align(Alignment.BottomStart).padding(3.dp).clip(RoundedCornerShape(6.dp)).background(BadgeBg).padding(horizontal = 4.dp, vertical = 1.dp).testTag("badge-rating"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(PhosphorFill.Star, null, Modifier.size(10.dp), tint = HfpsMedia.caution)
                     Text(entry.decision.rating.toString(), style = HfpsTheme.typography.ui.copy(fontSize = 10.sp), color = HfpsMedia.onScrim, modifier = Modifier.padding(start = 2.dp))
                 }
             }
-        }
-        Row(Modifier.align(Alignment.BottomEnd)) {
-            if (entry.edited) Badge(PhosphorRegular.MagicWand, texts.edited, tag = "badge-edited")
-            when (entry.decision.flag) {
-                "pick" -> Badge(PhosphorFill.CheckCircle, texts.picked, tint = HfpsMedia.positive, tag = "badge-pick")
-                "reject" -> Badge(PhosphorFill.XCircle, texts.rejected, tint = HfpsMedia.negative, tag = "badge-reject")
+            Row(Modifier.align(Alignment.BottomEnd)) {
+                if (entry.edited) Badge(PhosphorRegular.MagicWand, tag = "badge-edited")
+                when (entry.decision.flag) {
+                    "pick" -> Badge(PhosphorFill.CheckCircle, tint = HfpsMedia.positive, tag = "badge-pick")
+                    "reject" -> Badge(PhosphorFill.XCircle, tint = HfpsMedia.negative, tag = "badge-reject")
+                }
             }
+        }
+        if (selected) {
+            Icon(
+                PhosphorFill.CheckCircle,
+                null,
+                Modifier.align(Alignment.TopStart).padding(2.dp).size(if (compact) 16.dp else 22.dp).clip(CircleShape).background(HfpsTheme.colors.primaryForeground),
+                tint = HfpsTheme.colors.primary,
+            )
         }
     }
 }

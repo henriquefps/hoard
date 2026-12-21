@@ -37,6 +37,7 @@ import dev.hfps.hoard.app.cull.Shot
 import dev.hfps.hoard.app.cull.of
 import dev.hfps.hoard.app.cull.rankBurst
 import dev.hfps.hoard.app.cull.sharpnessScore
+import dev.hfps.hoard.app.ui.common.MessagePill
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorFill
@@ -100,6 +101,7 @@ fun CompareView(
             HfpsIconButton(PhosphorRegular.CaretLeft, stringResource(R.string.t_cull_compare_previous), { order.getOrNull(bIndex - 1)?.takeIf { it.id != a.id }?.let { onB(it.id) } ?: order.getOrNull(bIndex - 2)?.let { onB(it.id) } }, enabled = bIndex > 0, tint = ViewerColors.foreground)
             HfpsIconButton(PhosphorRegular.CaretRight, stringResource(R.string.t_cull_compare_next), { order.getOrNull(bIndex + 1)?.takeIf { it.id != a.id }?.let { onB(it.id) } ?: order.getOrNull(bIndex + 2)?.let { onB(it.id) } }, enabled = bIndex < order.size - 1, tint = ViewerColors.foreground)
         }
+        MessagePill()
         val panes: @Composable (Modifier) -> Unit = { m ->
             Pane(view, images, a, zoom, better == a.id, focus, scores[a.id], onDecide, onKeep, m.testTag("compare-a"))
             Pane(view, images, b, zoom, better == b.id, null, scores[b.id], onDecide, onKeep, m.testTag("compare-b"))
