@@ -1,0 +1,134 @@
+# ADR 0026: Usability review after the first real culling session
+
+- **Date**: 2026-12-21
+- **Status**: Accepted for 2.11.0 and 2.12.0. Android app only; no server or `/v1` change.
+
+## Context
+
+The owner culled a real shoot straight from the camera (USB) and copied the picks out. Culling works; getting around
+it does not. What he reported, and what the code does today:
+
+| Reported | Cause |
+| --- | --- |
+| "Copy picks" is hidden behind an odd chequered flag | `FinishMenu` is an icon-only menu in the culling grid's top bar |
+| No drag to select many photos while the grid scrolls | the Gallery only toggles on tap / long press; the culling grid has no selection (long press toggles a burst) |
+| After a second round, every pick is copied again and the conflict question appears | `planCopy` takes every pick; nothing compares with the destination |
+| Favourites get dragged by accident | `DragHandle` is always shown next to ⋯ and starts dragging on touch |
+| Several favourites called "Downloads" look the same | the machine colour (`machines.color`) can be chosen in the machine form but Files never draws it; Rename exists only inside ⋯ |
+| The toast covers the culling buttons | the shell's one `SnackbarHost` sits 72 dp from the bottom, over the viewer's decision bar |
+| The bottom bar is thick, the layout feels off | Material's 80 dp `NavigationBar`, plus the card's 8 dp margin; photo grids sit inside a framed card |
+| Icons are confusing in culling and the Gallery | up to six icons in a top bar, four control rows before the first photo, up to five badges per cell |
+| Compressing videos works but is unpleasant | the page is three levels deep in Settings and mixes GPU and AV1 notes with the one step that needs the user |
+
+## Principles
+
+1. **The next step is a labelled button at the bottom**, where the thumb is. Icon-only actions are for what is
+   universally known (back, search, close, ⋯). A top bar has at most two icons and ⋯.
+2. **Photos own the screen.** Photo grids are edge to edge: no card, no side margin. Lists and settings use grouped cards.
+3. **A mark means an exception.** What is true of most cells is not drawn on every cell.
+4. **Nothing transient covers a control.**
+5. **One gesture for selecting**, the same in every grid and list.
+6. No feature is removed. What is used rarely moves into ⋯ or a sheet.
+
+## Decisions
+
+### A. Shell, selection and messages (design system + Gallery)
+
+- `HfpsNavigationBar`: our own 56 dp row (24 dp icon, 12 sp label, no pill; the active one in `primary` with the fill
+  icon), plus the system inset. No double margin between content and bar. Every destination keeps a 48 dp target.
+- `HfpsMediaScaffold`: top bar, then content edge to edge on `background`. Used by the Gallery and the culling grid.
+- `HfpsActionBar`: a bottom bar of up to four labelled actions (icon over a 12 sp label) and "More", on `background`
+  with a hairline. While something is selected it **replaces** the navigation bar; the top bar shows ✕, the count
+  (and size when known) and Select all.
+- **Drag to select**: one shared modifier in the app's common UI over a pure, JVM-tested model.
+  - Long press selects the item; without lifting, dragging extends a contiguous range from it to the finger, in
+    display order. Going back shrinks the range. What was selected before the drag stays as it was.
+  - While already selecting, a drag that starts **sideways** also selects (from an unselected item) or clears (from a
+    selected one). A vertical drag still scrolls.
+  - Near the top and bottom edges the list scrolls by itself, faster the closer to the edge, and keeps extending.
+  - One haptic tick per item that enters the range. Pinch, the fast scroller and pull to refresh keep working.
+  - Used by the Gallery, the culling grid (B) and the Files list.
+- Messages: the host asks the current screen where a message may go. Default: directly above whatever bar is really at
+  the bottom (measured, no constants). Full-screen viewers place it **under the top bar** as a compact one-line pill
+  with its action, 2.5 s, replaced (never queued) by the next one. Touches outside the pill reach what is behind it.
+- Gallery top bar: search, filter, ⋯ (Devices, Go to a month, Compress videos, Trash, Settings).
+- Gallery cell marks, when paired: nothing for a photo that is on the phone and on the server; a cloud for server
+  only; a struck cloud for phone only. Backup waiting / uploading / paused / failed, "deleted from the phone" and
+  compressing stay, and replace the source mark. Unpaired: no source mark. A pair or RAW says "RAW". The content
+  description still says all of it. Selected cells: check in the top-left corner and an inset photo, no centre check.
+- Gallery actions in the action bar: Save to device, Compress, Trash, as they apply.
+
+### B. Culling
+
+- **Top bar**: back, the folder with "120 photos · 18 picked" under it, filter (with a count when active), ⋯ (Suggest,
+  Edit picks in Reveal, Edit shown in Reveal, Export XMP, Move rejects to trash, Culling settings). The flag, play and
+  sparkle icons and the header's gear and stack icons go.
+- **Header**: one row of chips, All / Unmarked / Picked / Rejected with their counts. A thin progress line sits under
+  the top bar. Stars, analysis, sort and "Stack bursts" live in one filter sheet, applied as they change.
+  "All shots analysed" is not shown; analysis is mentioned only while it runs or when it failed.
+- **Bottom bar**: always there. Nothing picked: one primary button, "Start" or "Continue". With picks: "Copy 18 picks" as
+  the primary button, and "Continue" as the secondary one while unmarked photos remain. Rejects to trash stay in ⋯.
+- **Selection**: long press and drag (A). Actions: Pick, Reject, Copy, More (Clear marks, Edit in Reveal, Export XMP,
+  Move to trash). Pick, Reject and Clear on a selection are one undo step. Selecting a stacked burst selects its frames,
+  and the count says photos. A burst opens and closes by its badge.
+- **Marks**: the RAW+JPG badge only in a folder with mixed kinds. Analysis marks are small scrim badges with a coloured
+  icon, not filled circles. An unresolved burst has no coloured frame, just its count badge.
+- **Messages in the viewer** follow A, so ✕, stars and ✓ are never covered. "Undo" also stays in the top bar.
+- **Copying only what is new**:
+  - When the copy sheet opens (and after the destination or file choice changes) the destination folder is listed once
+    and each file compared: same name (ignoring case), same size **and** same modified time (2 s tolerance, for FAT)
+    is "already there". Any doubt (time unknown on either side, a listing that fails) counts as **not** there.
+  - The sheet leads with the result: "5 new photos · 13 already there", and copies the 5. A switch, "Copy the ones
+    already there too", is off. A file with the same name but other content goes through the usual conflict question.
+  - A photo is "copied" only when every file it would copy is there. With all of them there, the bottom button becomes
+    "Picks copied", still opens the sheet, and the sheet says so.
+  - The bottom button's number is new picks when the remembered destination answers in the background, else all picks.
+  - This never marks, hides or deletes a photo, and never feeds a delete: it only shortens a copy.
+  - The sheet copies the selection when opened from one, whatever the marks.
+- The remembered destination and options stay as they are. The sheet shows the destination as its first row.
+
+### C. Files
+
+- No drag handles in the normal list. ⋯ › "Reorder" (favourites or machines) enters reorder mode for that group: handles
+  replace ⋯, rows do not open, the top bar says "Reorder" with Done; back also ends it. Move up / down stay in ⋯.
+- A machine's colour is drawn on its tile and on the tile of every favourite in it. The seven colours move to the
+  design system with a light and a dark value, contrast-checked for an icon on its own 14 % tint (3:1). A machine with
+  no colour, the phone and drives use `primary`. The machine form previews the tile.
+- Favourites: the machine's name comes first under the label. Adding one whose name is taken names it
+  "Downloads (Studio)"; the message after adding has "Rename". Existing labels are not rewritten.
+- **A camera or card**: a removable drive with a DCIM folder gets a "Select photos" button that opens culling on its
+  photo folder, or a short chooser (newest first, with counts) when there are several.
+- **Continue selecting**: the most recent culling session with unmarked photos, if its location is reachable, is one row
+  at the top of Files ("100MSDCF · 24 of 120"), dismissable.
+- The Files hub uses grouped cards. The folder list is full width, without a frame.
+
+### D. Compress videos
+
+- Reached from the Gallery's ⋯ (still listed under Settings › Photo server), a selection, and a video in the viewer.
+- The page, top to bottom:
+  1. **Needs you**, only when it does: "28 videos are ready. Replacing them frees 1.9 GB on this phone." with Replace,
+     Keep the originals, and one line on what Android will ask. The same step is not shown twice on the page.
+  2. **Now**: one card per job with its stage in words ("Compressing on the server, 12 of 28", "Downloading to this
+     phone", "Waiting for space: empty the trash"), one bar, the time left, Pause and Cancel.
+  3. **Largest videos**: the twenty largest that are not compressed, with size and place, selectable, the total at the
+     bottom and "Compress". Videos already compressed or being compressed are not listed.
+  4. **Automatic folders**.
+  5. **History**: total saved, then one line per job; tap for the details.
+- GPU, AV1 and night-window notes leave the app (they are on the server's setup page).
+- The sheet leads with the outcome in large type ("3.1 GB → about 1.2 GB", "about 14 min"), then quality, then a
+  collapsed "4 videos are left out" with the reasons, then where the originals go and for how long.
+- What the engine, consent and server do is unchanged (ADR 0025).
+
+### E. Settings
+
+- Navigation rows show the current value at the end when one value sums the page up (server name, cache size, theme, "30
+  days"), with no subtitle. The photo server gets a server icon.
+- From 840 dp: master-detail, the first page selected.
+
+## Delivery
+
+2.11.0: A, C, E. 2.12.0: B, D (they use A). Each part is one PR. They can ship together if they are ready together.
+
+Every PR: goldens for each changed screen on phone and tablet, light and dark, pt-BR and one at 200 % font; an emulator
+run of its gestures; both locales; no data-path change except the read-only destination listing in B, which gets JVM tests
+for name, case, size, time tolerance, unknown time, listing failure, and one file of a pair missing.
