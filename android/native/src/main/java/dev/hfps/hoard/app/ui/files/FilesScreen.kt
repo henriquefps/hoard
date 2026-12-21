@@ -1,49 +1,34 @@
 package dev.hfps.hoard.app.ui.files
 
-import dev.hfps.hoard.app.ui.common.reorderable
-
-import dev.hfps.hoard.app.ui.common.rememberDragReorder
-
-import dev.hfps.hoard.app.ui.common.moved
-
-import dev.hfps.hoard.app.ui.common.DragReorder
-
-import dev.hfps.hoard.app.ui.common.DragHandle
-
 import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -53,19 +38,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.hfps.hoard.app.R
+import dev.hfps.hoard.app.files.splitPath
 import dev.hfps.hoard.app.route.RouteState
+import dev.hfps.hoard.app.route.RouteStatus
+import dev.hfps.hoard.app.ui.common.DragHandle
+import dev.hfps.hoard.app.ui.common.DragReorder
 import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.RouteLine
-import dev.hfps.hoard.designsystem.components.Eyebrow
+import dev.hfps.hoard.app.ui.common.formatNumber
+import dev.hfps.hoard.app.ui.common.locale
+import dev.hfps.hoard.app.ui.common.moved
+import dev.hfps.hoard.app.ui.common.rememberDragReorder
+import dev.hfps.hoard.app.ui.common.reorderable
+import dev.hfps.hoard.designsystem.components.GhostButton
+import dev.hfps.hoard.designsystem.components.HfpsGroup
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.app.ui.common.ListDivider
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsLazyGroupedScaffold
+import dev.hfps.hoard.designsystem.components.HfpsListRow
+import dev.hfps.hoard.designsystem.components.HfpsTile
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
-import dev.hfps.hoard.designsystem.components.SecondaryButton
-import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.components.RowTone
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
+import dev.hfps.hoard.designsystem.theme.HfpsTileColor
 
 /** What the Files tab's rows do (the shell's navigation and the stores); defaults do nothing (previews, tests). */
 class FilesActions(
@@ -86,11 +83,18 @@ class FilesActions(
     /** A drive Hoard cannot read by path: pick a folder on it (SAF). */
     val grantVolume: (VolumeItem) -> Unit = {},
     val storageSettings: () -> Unit = {},
+    /** "Select photos" on a camera or card. */
+    val selectPhotos: (VolumeItem) -> Unit = {},
+    val resume: (ResumeCull) -> Unit = {},
+    val dismissResume: (ResumeCull) -> Unit = {},
 )
 
+/** The group being reordered (ADR 0026): its rows have a drag handle and do not open; the rest of the page waits. */
+private enum class Reorder { Favorites, Machines }
+
 /**
- * The Files tab (Hoard 1's home, ADR 0005): this phone (internal storage, USB drives, SD cards), the favourites, then
- * the SMB machines with the route each one uses right now.
+ * The Files tab (Hoard 1's home, ADR 0005): the culling session to go on with, this phone (internal storage, USB
+ * drives, SD cards), the favourites, then the SMB machines with the route each one uses right now.
  */
 @Composable
 fun FilesScreen(
@@ -100,280 +104,283 @@ fun FilesScreen(
     actions: FilesActions = FilesActions(),
     /** The trash (ADR 0023); no button when null. */
     onOpenTrash: (() -> Unit)? = null,
+    /** Uuid of the drive whose photo folders are being read ("Select photos"). */
+    readingDrive: String? = null,
 ) {
-    HfpsScaffold(
+    var reordering by rememberSaveable { mutableStateOf<Reorder?>(null) }
+    val favoriteDrag = rememberDragReorder(state.favorites.size) { from, to -> actions.reorderFavorites(moved(state.favorites.map { it.id }, from, to)) }
+    val machineDrag = rememberDragReorder(state.machines.size) { from, to -> actions.reorderMachines(moved(state.machines.map { it.id }, from, to)) }
+    val mode = reordering?.takeIf { (if (it == Reorder.Favorites) state.favorites.size else state.machines.size) > 1 }
+    val idle = mode == null
+    BackHandler(enabled = !idle) { reordering = null }
+
+    fun Modifier.waitsUnless(group: Reorder?) = if (idle || mode == group) this else alpha(0.4f)
+
+    HfpsLazyGroupedScaffold(
         modifier = modifier,
-        header = rememberCollapsingHeaderState(),
+        listModifier = Modifier.testTag("files-list"),
         topBar = {
-            HfpsTopBar(title = stringResource(R.string.files_title)) {
-                TransfersButton(state.transfers, actions.transfers)
-                if (onOpenTrash != null) HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.trash_title), onOpenTrash)
-                HfpsIconButton(PhosphorRegular.Gear, stringResource(R.string.action_settings), onOpenSettings)
+            if (!idle) {
+                HfpsTopBar(title = stringResource(R.string.t_favorites_reorder)) {
+                    GhostButton(stringResource(R.string.t_common_done), { reordering = null })
+                }
+            } else {
+                HfpsTopBar(title = stringResource(R.string.files_title)) {
+                    TransfersButton(state.transfers, actions.transfers)
+                    if (onOpenTrash != null) HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.trash_title), onOpenTrash)
+                    HfpsIconButton(PhosphorRegular.Gear, stringResource(R.string.action_settings), onOpenSettings)
+                }
             }
         },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val favoriteDrag = rememberDragReorder(state.favorites.size) { from, to -> actions.reorderFavorites(moved(state.favorites.map { it.id }, from, to)) }
-            val machineDrag = rememberDragReorder(state.machines.size) { from, to -> actions.reorderMachines(moved(state.machines.map { it.id }, from, to)) }
-            LazyColumn(
-                modifier = Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("files-list"),
-                contentPadding = PaddingValues(vertical = 8.dp),
-            ) {
-                section(R.string.files_on_this_phone)
-                if (!state.storageGranted) {
-                    item(key = "access") { AccessCard(actions.storageAccess) }
-                }
-                state.phone?.let { phone ->
-                    item(key = "v-phone") { VolumeRow(phone, actions) }
-                }
-                state.removable.forEach { volume ->
-                    item(key = "v-" + volume.uuid) {
-                        ListDivider(Modifier.padding(start = 68.dp))
-                        VolumeRow(volume, actions)
-                    }
-                }
-                if (state.removable.isEmpty() && !state.loading) note(R.string.t_locations_connect_hint)
-
-                if (state.favorites.isNotEmpty()) {
-                    section(R.string.files_favorites)
+        state.resume?.let { resume ->
+            item(key = "resume") {
+                HfpsGroup(Modifier.waitsUnless(null)) { ResumeRow(resume, idle, actions) }
+            }
+        }
+        item(key = "phone") {
+            HfpsGroup(Modifier.waitsUnless(null), title = stringResource(R.string.files_on_this_phone)) {
+                if (!state.storageGranted) AccessCard(actions.storageAccess, idle)
+                state.phone?.let { VolumeRow(it, actions, idle) }
+                state.removable.forEach { volume -> key(volume.uuid) { VolumeRow(volume, actions, idle, reading = volume.uuid == readingDrive) } }
+            }
+        }
+        if (state.favorites.isNotEmpty()) {
+            item(key = "favorites") {
+                HfpsGroup(Modifier.waitsUnless(Reorder.Favorites), title = stringResource(R.string.files_favorites)) {
                     state.favorites.forEachIndexed { index, favorite ->
-                        item(key = "f-" + favorite.id) {
-                            Column(Modifier.reorderable(favoriteDrag, index).background(HfpsTheme.colors.card)) {
-                                if (index > 0) ListDivider(Modifier.padding(start = 68.dp))
-                                FavoriteRow(favorite, state.routes[favorite.machineId], index, state.favorites.size, actions, favoriteDrag)
-                            }
+                        key(favorite.id) {
+                            FavoriteRow(
+                                favorite, state.routes[favorite.machineId], index, state.favorites.size, actions, idle,
+                                drag = favoriteDrag.takeIf { mode == Reorder.Favorites },
+                                onReorder = { reordering = Reorder.Favorites },
+                            )
                         }
-                    }
-                }
-
-                section(R.string.files_machines)
-                if (state.machines.isEmpty() && !state.loading) {
-                    item(key = "onboarding") { Onboarding(actions.addMachine) }
-                } else {
-                    state.machines.forEachIndexed { index, machine ->
-                        item(key = "m-" + machine.id) {
-                            Column(Modifier.reorderable(machineDrag, index).background(HfpsTheme.colors.card)) {
-                                if (index > 0) ListDivider(Modifier.padding(start = 68.dp))
-                                MachineRow(machine, state.routes[machine.id] ?: RouteState.IDLE, actions, index, state.machines.size, machineDrag)
-                            }
-                        }
-                    }
-                    item(key = "add-machine") {
-                        Box(Modifier.padding(16.dp)) { SecondaryButton(stringResource(R.string.t_machines_add), actions.addMachine, icon = PhosphorRegular.Plus) }
                     }
                 }
             }
         }
-    }
-}
-
-private fun LazyListScope.section(title: Int) {
-    item(key = "section-$title", contentType = "section") {
-        Eyebrow(stringResource(title), Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-    }
-}
-
-private fun LazyListScope.note(text: Int) {
-    item(key = "note-$text", contentType = "note") {
-        Text(
-            text = stringResource(text),
-            style = HfpsTheme.typography.ui,
-            color = HfpsTheme.colors.mutedForeground,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-    }
-}
-
-@Composable
-private fun Tile(icon: ImageVector) {
-    Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(HfpsTheme.colors.primary.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-        Icon(icon, null, Modifier.size(20.dp), tint = HfpsTheme.colors.primary)
-    }
-}
-
-@Composable
-private fun RowShell(onClick: (() -> Unit)?, menu: (@Composable () -> Unit)?, content: @Composable RowScope.() -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .defaultMinSize(minHeight = 64.dp)
-            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        content()
-        menu?.invoke()
-    }
-}
-
-@Composable
-private fun AccessCard(onAllow: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp))
-            .background(HfpsTheme.colors.primary.copy(alpha = 0.06f)).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(stringResource(R.string.t_locations_access_card_title), style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground)
-        Text(stringResource(R.string.t_locations_access_card_body), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-        PrimaryButton(stringResource(R.string.t_locations_access_card_action), onAllow, icon = PhosphorRegular.LockSimple)
-    }
-}
-
-@Composable
-private fun VolumeRow(volume: VolumeItem, actions: FilesActions) {
-    val readable = volume.state == "mounted" || volume.state == "mountedReadOnly"
-    val needsGrant = readable && volume.uuid != null && volume.access == "none"
-    var menu by remember { mutableStateOf(false) }
-    val label = if (volume.uuid == null) stringResource(R.string.t_locations_internal) else volume.label
-    RowShell(
-        onClick = when {
-            needsGrant -> ({ actions.grantVolume(volume) })
-            readable -> ({ actions.openLocation(volume.locationId, null, "") })
-            else -> null
-        },
-        menu = {
-            Box {
-                HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_locations_actions_for, label), { menu = true })
-                DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
-                    if (needsGrant) MenuItem(stringResource(R.string.t_locations_permission_picker), PhosphorRegular.FolderSimple, { menu = false; actions.grantVolume(volume) })
-                    MenuItem(
-                        stringResource(if (volume.uuid != null) R.string.t_locations_eject_in_settings else R.string.t_locations_storage_settings),
-                        if (volume.uuid != null) PhosphorRegular.Eject else PhosphorRegular.Gear,
-                        { menu = false; actions.storageSettings() },
+        item(key = "machines") {
+            HfpsGroup(Modifier.waitsUnless(Reorder.Machines), title = stringResource(R.string.files_machines)) {
+                if (state.machines.isEmpty() && !state.loading) {
+                    Onboarding(actions.addMachine)
+                } else {
+                    state.machines.forEachIndexed { index, machine ->
+                        key(machine.id) {
+                            MachineRow(
+                                machine, state.routes[machine.id] ?: RouteState.IDLE, index, state.machines.size, actions, idle,
+                                drag = machineDrag.takeIf { mode == Reorder.Machines },
+                                onReorder = { reordering = Reorder.Machines },
+                            )
+                        }
+                    }
+                    HfpsListRow(
+                        title = stringResource(R.string.t_machines_add),
+                        icon = PhosphorRegular.Plus,
+                        iconTint = HfpsTheme.colors.primary,
+                        leadingWidth = TileSize,
+                        tone = RowTone.Action,
+                        onClick = actions.addMachine.takeIf { idle },
                     )
                 }
             }
-        },
+        }
+    }
+}
+
+private val TileSize = 40.dp
+
+/** A place of the hub: its tile, name, [lines] under it and its ⋯ ([menu]) or, while reordering, its drag handle. */
+@Composable
+private fun PlaceRow(
+    icon: ImageVector,
+    title: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    color: Color = HfpsTheme.colors.primary,
+    trailing: @Composable RowScope.() -> Unit,
+    lines: @Composable ColumnScope.() -> Unit,
+) {
+    HfpsListRow(
+        title = title,
+        modifier = modifier,
+        leading = { HfpsTile(icon, color = color, size = TileSize) },
+        leadingWidth = TileSize,
+        onClick = onClick,
+        trailing = trailing,
+        supporting = lines,
+    )
+}
+
+/** The muted line under a place's name. */
+@Composable
+private fun PlaceLine(text: String) {
+    Text(text, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, maxLines = 2, overflow = TextOverflow.Ellipsis)
+}
+
+/** ⋯ with its menu; [items] get the function that closes it. */
+@Composable
+private fun PlaceMenu(label: String, enabled: Boolean, items: @Composable (close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        HfpsIconButton(PhosphorRegular.DotsThreeVertical, label, { open = true }, enabled = enabled)
+        DropdownMenu(open, { open = false }, containerColor = HfpsTheme.colors.card) { items { open = false } }
+    }
+}
+
+/** The dragged row's surface, over the ones it passes. */
+@Composable
+private fun Modifier.dragged(drag: DragReorder?, index: Int): Modifier =
+    if (drag == null) this else reorderable(drag, index).background(HfpsTheme.colors.card)
+
+@Composable
+private fun ResumeRow(resume: ResumeCull, enabled: Boolean, actions: FilesActions) {
+    val folder = splitPath(resume.path).lastOrNull() ?: resume.share.ifEmpty { stringResource(R.string.files_root) }
+    PlaceRow(
+        icon = PhosphorRegular.Aperture,
+        title = stringResource(R.string.files_resume),
+        onClick = { actions.resume(resume) }.takeIf { enabled },
+        trailing = { HfpsIconButton(PhosphorRegular.X, stringResource(R.string.files_resume_dismiss), { actions.dismissResume(resume) }, enabled = enabled) },
     ) {
-        Tile(
-            when {
-                volume.uuid == null -> PhosphorRegular.DeviceMobile
-                volume.kind == "usb" -> PhosphorRegular.Usb
-                else -> PhosphorRegular.HardDrive
-            },
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                if (needsGrant) stringResource(R.string.t_locations_permission_picker) else volumeSubtitle(volume),
-                style = HfpsTheme.typography.ui,
-                color = HfpsTheme.colors.mutedForeground,
-                maxLines = 2,
-            )
-            val total = volume.totalBytes
-            val free = volume.freeBytes
-            if (readable && total != null && free != null && total > 0) {
-                val used = ((total - free).toFloat() / total).coerceIn(0f, 1f)
-                LinearProgressIndicator(
-                    progress = { used },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = when {
-                        used > 0.95f -> HfpsTheme.colors.destructive
-                        used > 0.85f -> HfpsTheme.colors.warning
-                        else -> HfpsTheme.colors.primary
-                    },
-                    trackColor = HfpsTheme.colors.muted,
-                    drawStopIndicator = {},
+        PlaceLine(stringResource(R.string.files_resume_progress, folder, formatNumber(resume.marked, locale()), formatNumber(resume.total, locale())))
+    }
+}
+
+@Composable
+private fun AccessCard(onAllow: () -> Unit, enabled: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(RowPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.t_locations_access_card_title), style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground)
+        Text(stringResource(R.string.t_locations_access_card_body), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
+        PrimaryButton(stringResource(R.string.t_locations_access_card_action), onAllow, icon = PhosphorRegular.LockSimple, enabled = enabled)
+    }
+}
+
+@Composable
+private fun VolumeRow(volume: VolumeItem, actions: FilesActions, enabled: Boolean, reading: Boolean = false) {
+    val needsGrant = volume.readable && volume.uuid != null && volume.access == "none"
+    val label = if (volume.uuid == null) stringResource(R.string.t_locations_internal) else volume.label
+    PlaceRow(
+        icon = when {
+            volume.uuid == null -> PhosphorRegular.DeviceMobile
+            volume.kind == "usb" -> PhosphorRegular.Usb
+            else -> PhosphorRegular.HardDrive
+        },
+        title = label,
+        onClick = when {
+            !enabled || !volume.readable -> null
+            needsGrant -> ({ actions.grantVolume(volume) })
+            else -> ({ actions.openLocation(volume.locationId, null, "") })
+        },
+        trailing = {
+            PlaceMenu(stringResource(R.string.t_locations_actions_for, label), enabled) { close ->
+                if (needsGrant) MenuItem(stringResource(R.string.t_locations_permission_picker), PhosphorRegular.FolderSimple, { close(); actions.grantVolume(volume) })
+                MenuItem(
+                    stringResource(if (volume.uuid != null) R.string.t_locations_eject_in_settings else R.string.t_locations_storage_settings),
+                    if (volume.uuid != null) PhosphorRegular.Eject else PhosphorRegular.Gear,
+                    { close(); actions.storageSettings() },
                 )
             }
+        },
+    ) {
+        PlaceLine(if (needsGrant) stringResource(R.string.t_locations_permission_picker) else volumeSubtitle(volume))
+        val total = volume.totalBytes
+        val free = volume.freeBytes
+        if (volume.readable && total != null && free != null && total > 0) {
+            val used = ((total - free).toFloat() / total).coerceIn(0f, 1f)
+            LinearProgressIndicator(
+                progress = { used },
+                modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(4.dp).clip(CircleShape),
+                color = when {
+                    used > 0.95f -> HfpsTheme.colors.destructive
+                    used > 0.85f -> HfpsTheme.colors.warning
+                    else -> HfpsTheme.colors.primary
+                },
+                trackColor = HfpsTheme.colors.muted,
+                drawStopIndicator = {},
+            )
+        }
+        if (volume.camera) {
+            PrimaryButton(
+                stringResource(R.string.files_select_photos),
+                { actions.selectPhotos(volume) },
+                Modifier.padding(top = 8.dp).testTag("select-photos"),
+                enabled = enabled && !reading,
+                icon = PhosphorRegular.Aperture,
+            )
         }
     }
 }
 
+/** ⋯ › Reorder, Move up, Move down: a group with more than one row. */
 @Composable
-private fun FavoriteRow(favorite: FavoriteItem, route: RouteState?, index: Int, count: Int, actions: FilesActions, drag: DragReorder? = null) {
-    var menu by remember { mutableStateOf(false) }
-    val connected = favorite.place !is Place.Drive || (favorite.place as Place.Drive).label != null
-    RowShell(
-        onClick = { actions.openLocation(favorite.locationId, favorite.share.ifEmpty { null }, favorite.path) },
-        menu = {
-            if (drag != null && count > 1) DragHandle(drag, index, stringResource(R.string.t_favorites_reorder))
-            Box {
-                HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_favorites_actions_for, favorite.label), { menu = true })
-                DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
-                    MenuItem(stringResource(R.string.t_favorites_rename), PhosphorRegular.PencilSimple, { menu = false; actions.renameFavorite(favorite) })
-                    MenuItem(stringResource(R.string.t_common_move_up_short), PhosphorRegular.ArrowUp, { menu = false; actions.moveFavorite(favorite, -1) }, enabled = index > 0)
-                    MenuItem(stringResource(R.string.t_common_move_down_short), PhosphorRegular.ArrowDown, { menu = false; actions.moveFavorite(favorite, 1) }, enabled = index < count - 1)
-                    HorizontalDivider(color = HfpsTheme.colors.hairline)
-                    MenuItem(stringResource(R.string.t_favorites_remove), PhosphorRegular.Trash, { menu = false; actions.removeFavorite(favorite) }, destructive = true)
-                }
-            }
-        },
-    ) {
-        Tile(PhosphorRegular.FolderSimpleStar)
-        Column(Modifier.weight(1f)) {
-            Text(favorite.label, style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(favoriteSubtitle(favorite), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            when {
-                route != null -> RouteLine(route, hideHost = true)
-                !connected -> Text(stringResource(R.string.t_locations_not_connected), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-            }
-        }
-    }
+private fun OrderItems(index: Int, count: Int, close: () -> Unit, onReorder: () -> Unit, onMove: (Int) -> Unit) {
+    if (count < 2) return
+    MenuItem(stringResource(R.string.t_favorites_reorder), PhosphorRegular.DotsSixVertical, { close(); onReorder() })
+    MenuItem(stringResource(R.string.t_common_move_up_short), PhosphorRegular.ArrowUp, { close(); onMove(-1) }, enabled = index > 0)
+    MenuItem(stringResource(R.string.t_common_move_down_short), PhosphorRegular.ArrowDown, { close(); onMove(1) }, enabled = index < count - 1)
 }
 
 @Composable
-private fun MachineRow(machine: MachineItem, route: RouteState, actions: FilesActions, index: Int = 0, count: Int = 1, drag: DragReorder? = null) {
-    var menu by remember { mutableStateOf(false) }
-    RowShell(
-        onClick = { actions.openLocation(machine.id, null, "") },
-        menu = {
-            if (drag != null && count > 1) DragHandle(drag, index, stringResource(R.string.t_favorites_reorder))
-            Box {
-                HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_machines_actions_for, machine.name), { menu = true })
-                DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
-                    MenuItem(stringResource(R.string.t_common_edit), PhosphorRegular.PencilSimple, { menu = false; actions.editMachine(machine.id) })
-                    MenuItem(stringResource(R.string.t_route_recheck), PhosphorRegular.ArrowsClockwise, { menu = false; actions.recheck(machine.id) })
-                    if (drag != null && count > 1) {
-                        MenuItem(stringResource(R.string.t_common_move_up_short), PhosphorRegular.ArrowUp, { menu = false; actions.moveMachine(machine, -1) }, enabled = index > 0)
-                        MenuItem(stringResource(R.string.t_common_move_down_short), PhosphorRegular.ArrowDown, { menu = false; actions.moveMachine(machine, 1) }, enabled = index < count - 1)
-                    }
-                    HorizontalDivider(color = HfpsTheme.colors.hairline)
-                    MenuItem(stringResource(R.string.t_common_delete), PhosphorRegular.Trash, { menu = false; actions.deleteMachine(machine) }, destructive = true)
-                }
-            }
-        },
-    ) {
-        Tile(machineIcon(machine.icon))
-        Column(Modifier.weight(1f)) {
-            Text(machine.name, style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (route.status == dev.hfps.hoard.app.route.RouteStatus.Idle) {
-                Text(machineSubtitle(machine.hosts), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun FavoriteRow(favorite: FavoriteItem, route: RouteState?, index: Int, count: Int, actions: FilesActions, enabled: Boolean, drag: DragReorder?, onReorder: () -> Unit) {
+    val connected = favorite.place !is Place.Drive || favorite.place.label != null
+    PlaceRow(
+        icon = PhosphorRegular.FolderSimpleStar,
+        title = favorite.label,
+        onClick = { actions.openLocation(favorite.locationId, favorite.share.ifEmpty { null }, favorite.path) }.takeIf { enabled },
+        modifier = Modifier.dragged(drag, index),
+        color = HfpsTileColor.of(favorite.color),
+        trailing = {
+            if (drag != null) {
+                DragHandle(drag, index, stringResource(R.string.files_reorder_item, favorite.label))
             } else {
-                RouteLine(route)
+                PlaceMenu(stringResource(R.string.t_favorites_actions_for, favorite.label), enabled) { close ->
+                    MenuItem(stringResource(R.string.t_favorites_rename), PhosphorRegular.PencilSimple, { close(); actions.renameFavorite(favorite) })
+                    OrderItems(index, count, close, onReorder) { actions.moveFavorite(favorite, it) }
+                    HorizontalDivider(color = HfpsTheme.colors.hairline)
+                    MenuItem(stringResource(R.string.t_favorites_remove), PhosphorRegular.Trash, { close(); actions.removeFavorite(favorite) }, destructive = true)
+                }
             }
+        },
+    ) {
+        PlaceLine(favoriteSubtitle(favorite))
+        when {
+            route != null -> RouteLine(route, hideHost = true)
+            !connected -> PlaceLine(stringResource(R.string.t_locations_not_connected))
         }
     }
 }
 
-/** No machine yet: what SMB machines do in three steps, and one button (Hoard 1's onboarding). */
+@Composable
+private fun MachineRow(machine: MachineItem, route: RouteState, index: Int, count: Int, actions: FilesActions, enabled: Boolean, drag: DragReorder?, onReorder: () -> Unit) {
+    PlaceRow(
+        icon = machineIcon(machine.icon),
+        title = machine.name,
+        onClick = { actions.openLocation(machine.id, null, "") }.takeIf { enabled },
+        modifier = Modifier.dragged(drag, index),
+        color = HfpsTileColor.of(machine.color),
+        trailing = {
+            if (drag != null) {
+                DragHandle(drag, index, stringResource(R.string.files_reorder_item, machine.name))
+            } else {
+                PlaceMenu(stringResource(R.string.t_machines_actions_for, machine.name), enabled) { close ->
+                    MenuItem(stringResource(R.string.t_common_edit), PhosphorRegular.PencilSimple, { close(); actions.editMachine(machine.id) })
+                    MenuItem(stringResource(R.string.t_route_recheck), PhosphorRegular.ArrowsClockwise, { close(); actions.recheck(machine.id) })
+                    OrderItems(index, count, close, onReorder) { actions.moveMachine(machine, it) }
+                    HorizontalDivider(color = HfpsTheme.colors.hairline)
+                    MenuItem(stringResource(R.string.t_common_delete), PhosphorRegular.Trash, { close(); actions.deleteMachine(machine) }, destructive = true)
+                }
+            }
+        },
+    ) {
+        if (route.status == RouteStatus.Idle) PlaceLine(machineSubtitle(machine.hosts)) else RouteLine(route)
+    }
+}
+
+/** No machine yet: what one is, and the button. */
 @Composable
 private fun Onboarding(onAdd: () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(R.string.t_onboarding_title), style = HfpsTheme.typography.title, color = HfpsTheme.colors.cardForeground)
-        Text(stringResource(R.string.t_onboarding_body), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
-        listOf(
-            Triple(PhosphorRegular.HardDrives, R.string.t_onboarding_step1_title, R.string.t_onboarding_step1_body),
-            Triple(PhosphorRegular.ShieldCheck, R.string.t_onboarding_step2_title, R.string.t_onboarding_step2_body),
-            Triple(PhosphorRegular.ArrowsDownUp, R.string.t_onboarding_step3_title, R.string.t_onboarding_step3_body),
-        ).forEach { (icon, title, body) ->
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HfpsTheme.colors.muted.copy(alpha = 0.5f)).padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(icon, null, Modifier.size(22.dp), tint = HfpsTheme.colors.primary)
-                Column {
-                    Text(stringResource(title), style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground)
-                    Text(stringResource(body), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-                }
-            }
-        }
-        Spacer(Modifier.height(4.dp))
+    Column(Modifier.fillMaxWidth().padding(RowPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(stringResource(R.string.t_onboarding_body), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
         PrimaryButton(stringResource(R.string.t_onboarding_cta), onAdd, icon = PhosphorRegular.Plus)
     }
 }

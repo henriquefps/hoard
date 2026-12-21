@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,7 +80,9 @@ class DragReorder(private val onMove: (from: Int, to: Int) -> Unit) {
 
 @Composable
 fun rememberDragReorder(count: Int, onMove: (from: Int, to: Int) -> Unit): DragReorder {
-    val state = remember { DragReorder(onMove) }
+    // The rows arrive and change after the first composition: always the newest [onMove].
+    val move by rememberUpdatedState(onMove)
+    val state = remember { DragReorder { from, to -> move(from, to) } }
     state.count = count
     return state
 }
@@ -101,7 +104,7 @@ fun Modifier.reorderable(state: DragReorder, index: Int): Modifier = this
 fun DragHandle(state: DragReorder, index: Int, label: String, modifier: Modifier = Modifier) {
     Box(
         modifier
-            .size(40.dp)
+            .size(48.dp)
             .semantics { contentDescription = label }
             .testTag("drag-$index")
             .pointerInput(index) {

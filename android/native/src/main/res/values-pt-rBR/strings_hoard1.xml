@@ -381,11 +381,10 @@
     <string name="t_language_en">English</string>
     <string name="t_language_pt_br">Português (Brasil)</string>
     <string name="t_locations_access_card_action">Permitir acesso</string>
-    <string name="t_locations_access_card_body">Necessário para navegar no armazenamento interno, pendrives e cartões SD. As máquinas funcionam sem isso.</string>
+    <string name="t_locations_access_card_body">Necessário para navegar no armazenamento interno, pendrives e cartões SD.</string>
     <string name="t_locations_access_card_title">Permitir acesso aos arquivos deste telefone</string>
     <string name="t_locations_actions_for">Ações de %1$s</string>  <!-- args: 1=name -->
     <string name="t_locations_back_home">Voltar ao início</string>
-    <string name="t_locations_connect_hint">Conecte um pendrive ou um leitor de cartão SD e ele aparece aqui.</string>
     <string name="t_locations_disconnected_drive">Unidade não conectada</string>
     <string name="t_locations_drive">Unidade</string>
     <string name="t_locations_drive_connected">Unidade conectada</string>
@@ -521,13 +520,6 @@
     <string name="t_not_found_title">Página não encontrada</string>
     <string name="t_onboarding_body">O Hoard abre as pastas compartilhadas dos seus computadores e NAS por SMB, em casa ou fora dela pelo Tailscale.</string>
     <string name="t_onboarding_cta">Adicionar a primeira máquina</string>
-    <string name="t_onboarding_step1_body">Informe todos os endereços dela: o IP local, o IP ou o nome no Tailscale.</string>
-    <string name="t_onboarding_step1_title">Cadastre a máquina uma vez</string>
-    <string name="t_onboarding_step2_body">Ele testa todos, usa o que está funcionando agora e confere se é mesmo a sua máquina antes de enviar a senha.</string>
-    <string name="t_onboarding_step2_title">O Hoard escolhe o caminho</string>
-    <string name="t_onboarding_step3_body">Abra arquivos, fixe pastas favoritas e copie arquivos para o celular em segundo plano.</string>
-    <string name="t_onboarding_step3_title">Navegue, fixe e copie</string>
-    <string name="t_onboarding_title">Seus arquivos, de qualquer rede</string>
     <string name="t_page_breadcrumb">Trilha de navegação</string>
     <string name="t_page_close_search">Fechar busca</string>
     <string name="t_reveal_about">Fotos abrem no Reveal, o editor de RAW, a partir do navegador de arquivos e da seleção (\"Editar no Reveal\").</string>

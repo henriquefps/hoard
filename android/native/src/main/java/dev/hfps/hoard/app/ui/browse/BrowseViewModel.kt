@@ -23,6 +23,8 @@ import dev.hfps.hoard.app.route.RouteState
 import dev.hfps.hoard.app.route.errorCodeOf
 import dev.hfps.hoard.app.transfers.FolderPlace
 import dev.hfps.hoard.app.transfers.PickedEntry
+import dev.hfps.hoard.app.ui.files.FavoriteRename
+import dev.hfps.hoard.app.ui.files.favoriteLabel
 import dev.hfps.hoard.data.FavoriteEntity
 import dev.hfps.hoard.data.ManualShareEntity
 import dev.hfps.hoard.smb.ErrorCode
@@ -328,21 +330,13 @@ class BrowseViewModel(
     }
 
 
-    /** Pins the folder on screen, or unpins it. Returns true when it is now a favourite. */
-    suspend fun toggleFavorite(label: String): Boolean {
-        val current = state.value.favorite
-        return if (current != null) {
-            container.database.favorites().remove(current.id)
-            false
-        } else {
-            addFavorite(path, label)
-            true
-        }
-    }
-
-    suspend fun addFavorite(folderPath: String, label: String, shareName: String? = share) {
-        val loc = location.value ?: return
-        container.database.favorites().add(
+    /** Pins a folder of this location with a free label ([favoriteLabel]); one pinned already keeps its own. */
+    suspend fun addFavorite(folderPath: String, name: String, shareName: String? = share): FavoriteRename? {
+        val loc = location.value ?: return null
+        val dao = container.database.favorites()
+        dao.find(loc.id, shareName.orEmpty(), folderPath)?.let { return FavoriteRename(it.id, it.label) }
+        val label = favoriteLabel(name, loc.name, dao.observeAll().first().map { it.label })
+        val id = dao.add(
             FavoriteEntity(
                 id = UUID.randomUUID().toString(),
                 locationId = loc.id,
@@ -354,7 +348,10 @@ class BrowseViewModel(
                 createdAt = Instant.now().toString(),
             ),
         )
+        return FavoriteRename(id, label)
     }
+
+    suspend fun removeFavorite(favorite: FavoriteEntity) = container.database.favorites().remove(favorite.id)
 
     /** "Open share by name": opening the root proves the share exists for this account. */
     suspend fun openShareByName(name: String): ErrorCode? {

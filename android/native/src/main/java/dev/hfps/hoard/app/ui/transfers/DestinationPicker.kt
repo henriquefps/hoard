@@ -72,11 +72,13 @@ import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsTile
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
+import dev.hfps.hoard.designsystem.theme.HfpsTileColor
 import dev.hfps.hoard.smb.ErrorCode
 import dev.hfps.hoard.smb.SmbAccess
 import kotlinx.coroutines.Dispatchers
@@ -371,12 +373,15 @@ private fun LazyListScope.places(
     }
     if (favorites.isNotEmpty()) {
         item { Section(R.string.t_nav_favorites) }
-        items(favorites) { f -> PlaceRow(PhosphorRegular.FolderSimpleStar, f.label, listOfNotNull(f.share.ifEmpty { null }, f.path.ifEmpty { null }).joinToString(" / ").ifEmpty { null }) { onFavorite(f) } }
+        items(favorites) { f ->
+            val machine = machines.firstOrNull { it.machine.id == f.machineId }?.machine
+            PlaceRow(PhosphorRegular.FolderSimpleStar, f.label, listOfNotNull(machine?.name, f.share.ifEmpty { null }, f.path.ifEmpty { null }).joinToString(" / ").ifEmpty { null }, color = machine?.color) { onFavorite(f) }
+        }
     }
     if (machines.isNotEmpty()) {
         item { Section(R.string.t_nav_machines) }
         items(machines) { m ->
-            PlaceRow(machineIcon(m.machine.icon), m.machine.name, m.ordered.firstOrNull()?.host) {
+            PlaceRow(machineIcon(m.machine.icon), m.machine.name, m.ordered.firstOrNull()?.host, color = m.machine.color) {
                 onLocation(BrowseLocation(m.machine.id, LocationKind.Smb, m.machine.name, machine = m))
             }
         }
@@ -392,15 +397,13 @@ private fun Section(text: Int) {
 }
 
 @Composable
-private fun PlaceRow(icon: ImageVector, title: String?, subtitle: String?, label: Int? = null, onClick: () -> Unit) {
+private fun PlaceRow(icon: ImageVector, title: String?, subtitle: String?, label: Int? = null, color: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).defaultMinSize(minHeight = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(HfpsTheme.colors.primary.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
-            Icon(icon, null, Modifier.size(20.dp), tint = HfpsTheme.colors.primary)
-        }
+        HfpsTile(icon, color = HfpsTileColor.of(color))
         Column(Modifier.weight(1f)) {
             Text(title ?: stringResource(label!!), style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium), color = HfpsTheme.colors.cardForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)

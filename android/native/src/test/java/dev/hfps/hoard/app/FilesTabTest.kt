@@ -174,6 +174,12 @@ class FilesTabTest {
     @Test fun browseTabletLight() = shoot("browse_tablet_light", TABLET, dark = false, content = tabbedFolder)
     @Test fun browseTabletDark() = shoot("browse_tablet_dark", TABLET, dark = true, content = tabbedFolder)
 
+    @Test fun browsePhoneLightFont200Pt() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        shoot("browse_phone_light_pt_font200", "pt-rBR-$PHONE", dark = false, content = tabbedFolder)
+    }
+    @Test fun browseTabletLightPt() = shoot("browse_tablet_light_pt", "pt-rBR-$TABLET", dark = false, content = tabbedFolder)
+
     @Test fun browseSelectionPhoneDark() = shoot("browse_selection_phone_dark", PHONE, dark = true) {
         TabbedLayout(Tab.Files, {}) { Samples2b.Browse(Samples2b.folder(selected = setOf("Photos/DSC0001.JPG", "Photos/DSC0001.ARW"))) }
     }
@@ -243,6 +249,11 @@ class FilesTabTest {
     @Test fun machineFormPhoneLight() {
         val vm = MachineFormViewModel(Samples2b.container, "m1")
         shoot("machine_form_phone_light", PHONE, dark = false) { Samples2b.Toasts { MachineFormScreen(vm, formState(), {}, {}, {}) } }
+    }
+
+    @Test fun machineFormPhoneDarkPt() {
+        val vm = MachineFormViewModel(Samples2b.container, "m1")
+        shoot("machine_form_phone_dark_pt", "pt-rBR-$PHONE", dark = true) { Samples2b.Toasts { MachineFormScreen(vm, formState(), {}, {}, {}) } }
     }
 
     @Test fun machineFormTabletDark() {

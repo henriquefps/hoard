@@ -381,11 +381,10 @@
     <string name="t_language_en">English</string>
     <string name="t_language_pt_br">Português (Brasil)</string>
     <string name="t_locations_access_card_action">Allow access</string>
-    <string name="t_locations_access_card_body">Needed to browse the internal storage, USB drives and SD cards. Machines work without it.</string>
+    <string name="t_locations_access_card_body">Needed to browse the internal storage, USB drives and SD cards.</string>
     <string name="t_locations_access_card_title">Allow access to this phone\'s files</string>
     <string name="t_locations_actions_for">Actions for %1$s</string>  <!-- args: 1=name -->
     <string name="t_locations_back_home">Back to home</string>
-    <string name="t_locations_connect_hint">Plug in a USB drive or an SD card reader and it shows up here.</string>
     <string name="t_locations_disconnected_drive">Drive not connected</string>
     <string name="t_locations_drive">Drive</string>
     <string name="t_locations_drive_connected">Drive connected</string>
@@ -521,13 +520,6 @@
     <string name="t_not_found_title">Page not found</string>
     <string name="t_onboarding_body">Hoard opens the shared folders of your computers and NAS boxes over SMB, at home or away through Tailscale.</string>
     <string name="t_onboarding_cta">Add your first machine</string>
-    <string name="t_onboarding_step1_body">Give it every address it answers on: its local IP, its Tailscale IP or name.</string>
-    <string name="t_onboarding_step1_title">Add a machine once</string>
-    <string name="t_onboarding_step2_body">It tries them all and uses the one that works right now, and checks it is really your machine before sending the password.</string>
-    <string name="t_onboarding_step2_title">Hoard picks the route</string>
-    <string name="t_onboarding_step3_body">Open files, pin favorite folders and copy files to the phone in the background.</string>
-    <string name="t_onboarding_step3_title">Browse, pin and copy</string>
-    <string name="t_onboarding_title">Your files, from any network</string>
     <string name="t_page_breadcrumb">Breadcrumb</string>
     <string name="t_page_close_search">Close search</string>
     <string name="t_reveal_about">Photos open in Reveal, the RAW editor, from the browser and culling (\"Edit in Reveal\").</string>
