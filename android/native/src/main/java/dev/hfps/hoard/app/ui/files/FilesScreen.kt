@@ -133,16 +133,15 @@ fun FilesScreen(
             }
         },
     ) {
-        state.resume?.let { resume ->
-            item(key = "resume") {
-                HfpsGroup(Modifier.waitsUnless(null)) { ResumeRow(resume, idle, actions) }
-            }
-        }
+        // One item: "Continue selecting" arrives after the first frame and must push the list down, not land above it.
         item(key = "phone") {
-            HfpsGroup(Modifier.waitsUnless(null), title = stringResource(R.string.files_on_this_phone)) {
-                if (!state.storageGranted) AccessCard(actions.storageAccess, idle)
-                state.phone?.let { VolumeRow(it, actions, idle) }
-                state.removable.forEach { volume -> key(volume.uuid) { VolumeRow(volume, actions, idle, reading = volume.uuid == readingDrive) } }
+            Column {
+                state.resume?.let { HfpsGroup(Modifier.waitsUnless(null)) { ResumeRow(it, idle, actions) } }
+                HfpsGroup(Modifier.waitsUnless(null), title = stringResource(R.string.files_on_this_phone)) {
+                    if (!state.storageGranted) AccessCard(actions.storageAccess, idle)
+                    state.phone?.let { VolumeRow(it, actions, idle) }
+                    state.removable.forEach { volume -> key(volume.uuid) { VolumeRow(volume, actions, idle, reading = volume.uuid == readingDrive) } }
+                }
             }
         }
         if (state.favorites.isNotEmpty()) {

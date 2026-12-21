@@ -135,6 +135,14 @@ class FilesHubTest {
         assertThat(opened).isEqualTo(1)
     }
 
+    @Test fun continueSelectingIsSeenWhenItArrivesAfterTheList() {
+        val state = androidx.compose.runtime.mutableStateOf(Samples.files.copy(resume = null))
+        compose.setContent { HfpsTheme(darkTheme = false) { FilesScreen(state.value, {}) } }
+        compose.onNodeWithText("Internal storage").assertIsDisplayed()
+        state.value = Samples.files
+        compose.onNodeWithText("Continue selecting").assertIsDisplayed()
+    }
+
     @Test fun continueSelectingAndSelectPhotosReachTheShell() {
         val calls = mutableListOf<String>()
         compose.setContent {

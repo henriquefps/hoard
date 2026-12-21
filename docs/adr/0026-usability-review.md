@@ -100,8 +100,9 @@ it does not. What he reported, and what the code does today:
   "Downloads (Studio)"; the message after adding has "Rename". Existing labels are not rewritten.
 - **A camera or card**: a removable drive with a DCIM folder gets a "Select photos" button that opens culling on its
   photo folder, or a short chooser (newest first, with counts) when there are several.
-- **Continue selecting**: the most recent culling session with unmarked photos, if its location is reachable, is one row
-  at the top of Files ("100MSDCF · 24 of 120"), dismissable.
+- **Continue selecting**: the most recent culling session with unmarked photos, if its location is reachable (a machine's
+  route answers; on the phone or a drive, the folder is still there), is one row at the top of Files
+  ("100MSDCF · 24 of 120"), dismissable. Dismissed, it stays away until a folder is opened for culling again.
 - The Files hub uses grouped cards. The folder list is full width, without a frame.
 
 ### D. Compress videos
