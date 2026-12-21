@@ -57,6 +57,7 @@ import dev.hfps.hoard.app.gallery.GalleryCullStore
 import dev.hfps.hoard.app.gallery.GalleryEntry
 import dev.hfps.hoard.app.gallery.GalleryReveal
 import dev.hfps.hoard.app.gallery.Kind
+import dev.hfps.hoard.app.gallery.Source
 import dev.hfps.hoard.app.route.errorCodeOf
 import dev.hfps.hoard.app.ui.browse.findActivity
 import dev.hfps.hoard.app.ui.common.LocalToaster
@@ -178,7 +179,7 @@ fun GalleryViewer(container: AppContainer, gallery: GalleryViewModel, open: Gall
                         tint = HfpsMedia.caution,
                     )
                 }
-                if (entry.source == dev.hfps.hoard.app.gallery.Source.Server && paired) {
+                if (entry.source == Source.Server && paired) {
                     dev.hfps.hoard.designsystem.components.HfpsIconButton(
                         dev.hfps.hoard.designsystem.icons.PhosphorRegular.DownloadSimple,
                         stringResource(R.string.save_device),
@@ -208,6 +209,7 @@ fun GalleryViewer(container: AppContainer, gallery: GalleryViewModel, open: Gall
             }
         },
         overlay = { shot -> PlayButton(byKey[shot.id], onPlay = { playing = it }) },
+        place = { shot -> byKey[shot.id]?.takeIf { paired }?.let { stringResource(sourceText(it.source)) } },
         imageKey = { shot -> if (backend != null && shot.id in backend.showOriginal) "o$variant" else "e$variant" },
     )
 
@@ -228,6 +230,13 @@ fun GalleryViewer(container: AppContainer, gallery: GalleryViewModel, open: Gall
     reveal.Dialogs()
     saving?.let { entry -> SaveToDeviceSheet(container, listOf(entry), onDismiss = { saving = null }) }
     playing?.let { entry -> VideoPlayer(container, entry, onClose = { playing = null }) }
+}
+
+/** The words of the filter's "Where". */
+fun sourceText(source: Source): Int = when (source) {
+    Source.Device -> R.string.gallery_source_device
+    Source.Server -> R.string.gallery_source_server
+    Source.Both -> R.string.gallery_source_both
 }
 
 @Composable

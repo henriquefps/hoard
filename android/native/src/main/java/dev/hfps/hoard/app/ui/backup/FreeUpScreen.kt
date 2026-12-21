@@ -57,6 +57,7 @@ import dev.hfps.hoard.app.ui.common.bytes
 import dev.hfps.hoard.app.ui.common.formatNumber
 import dev.hfps.hoard.app.ui.common.locale
 import dev.hfps.hoard.designsystem.components.Eyebrow
+import dev.hfps.hoard.app.ui.common.keepMessagesAbove
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -424,7 +425,7 @@ private fun Preview(
             items(m.shots, key = { it.key }) { shot -> Cell(shot, shot.key !in ui.leftOut, onToggle, thumb) }
         }
     }
-    Column(Modifier.fillMaxWidth().background(HfpsTheme.colors.background).navigationBarsPadding().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().keepMessagesAbove().background(HfpsTheme.colors.background).navigationBarsPadding().padding(16.dp)) {
         PrimaryButton(
             if (chosen.isEmpty()) stringResource(R.string.freeup_go_none) else stringResource(R.string.freeup_go, bytes(chosen.sumOf { it.bytes })),
             onStart,

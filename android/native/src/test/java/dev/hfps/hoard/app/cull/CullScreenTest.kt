@@ -1,11 +1,15 @@
 package dev.hfps.hoard.app.cull
 
+import dev.hfps.hoard.app.ui.cull.ViewerStart
+import dev.hfps.hoard.app.ui.cull.ViewerExtras
+import dev.hfps.hoard.app.ui.cull.CullViewer
 import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -166,6 +170,34 @@ class CullScreenTest {
         compose.onNodeWithText("Export XMP of decided shots").assertIsDisplayed()
     }
 
+    @Test
+    fun `the Gallery's details say where the shot is`() {
+        Shots.setQualifiers("+${ShellScreenshotTest.TABLET}")
+        val vm = vm(analysed())
+        settle()
+        val view = vm.view.value
+        compose.setContent {
+            FixedNowTheme(darkTheme = true) {
+                Samples2b.Toasts {
+                    CullViewer(
+                        vm = vm,
+                        view = view,
+                        images = vm.images(1280),
+                        steps = viewerSteps(view.visible.map { it.id }, view.bursts, view.members, collapse = false),
+                        start = ViewerStart(0),
+                        onEditInReveal = null,
+                        onAccept = { _, _ -> 0 },
+                        onClose = {},
+                        extras = ViewerExtras(place = { "On the server" }),
+                    )
+                }
+            }
+        }
+        settle()
+        compose.onNodeWithText("Where").assertExists()
+        compose.onNodeWithText("On the server").assertExists()
+    }
+
     // --- Goldens ---------------------------------------------------------------------------------------------------
 
     @Test fun gridPhoneDark() {
@@ -209,6 +241,26 @@ class CullScreenTest {
         compose.onNodeWithTag("cell-dsc00006").performClick()
         capture("cull_viewer_burst_phone")
     }
+
+    /** A decision's message is a pill under the top bar: every control of the viewer stays free (ADR 0026 A). */
+    private fun messageIn(name: String, qualifiers: String) {
+        show(analysed(), qualifiers)
+        compose.onNodeWithTag("cell-dsc00006").performClick()
+        settle()
+        compose.onNodeWithTag("keep-this-one").performClick()
+        settle()
+        val pill = compose.onNodeWithTag("message-pill").getBoundsInRoot()
+        assertThat(pill.top).isAtLeast(compose.onNodeWithTag("viewer-stem").getBoundsInRoot().bottom)
+        assertThat(pill.bottom).isLessThan(compose.onNodeWithTag("decide-pick").getBoundsInRoot().top)
+        capture(name)
+        compose.mainClock.advanceTimeBy(6_000)
+        settle()
+        compose.onNodeWithTag("message-pill").assertDoesNotExist()
+    }
+
+    @Test fun viewerMessagePhone() = messageIn("cull_viewer_message_phone", ShellScreenshotTest.PHONE)
+    @Test fun viewerMessagePhonePt() = messageIn("cull_viewer_message_phone_pt", "pt-rBR-" + ShellScreenshotTest.PHONE)
+    @Test fun viewerMessageTablet() = messageIn("cull_viewer_message_tablet", ShellScreenshotTest.TABLET)
 
     @Test fun viewerLandscape() {
         show(analysed(), ShellScreenshotTest.LANDSCAPE)

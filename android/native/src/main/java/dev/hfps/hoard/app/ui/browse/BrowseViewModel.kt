@@ -278,6 +278,10 @@ class BrowseViewModel(
     }
 
     fun startSelection(entry: SmbEntry) = view.update { it.copy(selectionMode = true, selected = it.selected + entry.path) }
+    /** The selection now, before [state] has passed it on. */
+    val selected: Set<String> get() = view.value.selected
+
+    fun setSelected(paths: Set<String>) = view.update { it.copy(selected = paths, selectionMode = paths.isNotEmpty()) }
     fun selectAll() = view.update { v -> v.copy(selectionMode = true, selected = state.value.visible.map { it.path }.toSet()) }
     fun clearSelection() = view.update { it.copy(selected = emptySet(), selectionMode = false) }
     fun setOpening(path: String?) = view.update { it.copy(opening = path) }

@@ -21,6 +21,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +70,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,7 +107,10 @@ import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.NameDialog
 import dev.hfps.hoard.app.ui.common.RouteLine
 import dev.hfps.hoard.app.ui.common.StateMessage
+import dev.hfps.hoard.app.ui.common.ScreenBottomBar
 import dev.hfps.hoard.app.ui.common.bytes
+import dev.hfps.hoard.app.ui.common.dragCells
+import dev.hfps.hoard.app.ui.common.dragToSelect
 import dev.hfps.hoard.app.ui.common.errorBody
 import dev.hfps.hoard.app.ui.common.errorTitle
 import dev.hfps.hoard.app.ui.common.filterText
@@ -124,9 +129,12 @@ import dev.hfps.hoard.app.ui.files.XmpExportRequest
 import dev.hfps.hoard.app.ui.files.favoriteAdded
 import dev.hfps.hoard.app.ui.files.rememberXmpExport
 import dev.hfps.hoard.designsystem.components.FileNameText
+import dev.hfps.hoard.designsystem.components.HfpsAction
+import dev.hfps.hoard.designsystem.components.HfpsActionBar
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsSelectionBar
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
@@ -340,18 +348,20 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
         delete = { dialog = BrowseDialog.Delete(listOf(it)) },
     )
 
+    ScreenBottomBar(state.inSelection) {
+        SelectionActions(state, readOnlyReason.takeIf { state.readOnly }, rowActions, onDelete = { dialog = BrowseDialog.Delete(state.selectedEntries) })
+    }
     HfpsScaffold(
         header = header,
         framed = false,
         topBar = {
             if (state.inSelection) {
-                SelectionBar(
-                    state = state,
-                    readOnlyReason = readOnlyReason.takeIf { state.readOnly },
+                val selected = state.selectedEntries
+                HfpsSelectionBar(
+                    title = pluralStringResource(R.plurals.t_browse_selected, selected.size, selected.size.toString()),
+                    detail = selected.sumOf { it.size }.takeIf { it > 0 }?.let { bytes(it) },
                     onClear = viewModel::clearSelection,
                     onSelectAll = viewModel::selectAll,
-                    actions = rowActions,
-                    onDelete = { if (state.selectedEntries.isNotEmpty()) dialog = BrowseDialog.Delete(state.selectedEntries) },
                 )
             } else {
                 if (compactSearch) {
@@ -410,7 +420,17 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
             onRefresh = { viewModel.load(quiet = true, refresh = true) },
             modifier = Modifier.fillMaxSize(),
         ) {
-            LazyColumn(Modifier.fillMaxSize().testTag("browse-list"), state = listState) {
+            val isRow = { index: Int -> index - FIRST_ROW in state.visible.indices }
+            LazyColumn(
+                Modifier.fillMaxSize().testTag("browse-list").dragToSelect(
+                    listState,
+                    cells = { listState.dragCells(isRow) },
+                    keyAt = { state.visible.getOrNull(it - FIRST_ROW)?.path },
+                    selected = state.selected,
+                    onSelected = viewModel::setSelected,
+                ),
+                state = listState,
+            ) {
                 item(key = "trail", contentType = "trail") {
                     Trail(state, location, nav, readOnlyReason)
                 }
@@ -751,56 +771,35 @@ fun ReadOnlyBadge(reason: String) {
 
 // --- Selection --------------------------------------------------------------------------------------------------------
 
-/** Like Android's contextual action bar: the selection's actions replace the top bar while selecting. */
+/** The selection's actions at the bottom, in the navigation bar's place (ADR 0026 A); what is rarer is in More. */
 @Composable
-private fun SelectionBar(
-    state: BrowseUiState,
-    readOnlyReason: String?,
-    onClear: () -> Unit,
-    onSelectAll: () -> Unit,
-    actions: RowActions,
-    onDelete: () -> Unit,
-) {
+private fun SelectionActions(state: BrowseUiState, readOnlyReason: String?, actions: RowActions, onDelete: () -> Unit) {
     val selected = state.selectedEntries
-    val none = selected.isEmpty()
-    var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        HfpsIconButton(PhosphorRegular.X, stringResource(R.string.t_browse_clear_selection), onClear)
-        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-            Text(
-                pluralStringResource(R.plurals.t_browse_selected, selected.size, selected.size.toString()),
-                style = HfpsTheme.typography.title,
-                color = HfpsTheme.colors.foreground,
-                maxLines = 1,
-            )
-            if (!none) Text(bytes(selected.sumOf { it.size }), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
+    val any = selected.isNotEmpty()
+    val writable = any && readOnlyReason == null
+    HfpsActionBar(
+        listOf(
+            HfpsAction(stringResource(R.string.t_transfer_copy), PhosphorRegular.Copy, { actions.clipboard("copy", selected) }, enabled = any, tag = "selection-copy"),
+            HfpsAction(stringResource(R.string.t_transfer_move), PhosphorRegular.Scissors, { actions.clipboard("move", selected) }, enabled = writable, tag = "selection-move"),
+            HfpsAction(stringResource(R.string.t_transfer_share), PhosphorRegular.ShareNetwork, { actions.share(selected) }, enabled = any, tag = "selection-share"),
+            HfpsAction(stringResource(R.string.t_common_delete), PhosphorRegular.Trash, onDelete, enabled = writable, destructive = true, tag = "selection-delete"),
+        ),
+    ) { close ->
+        MenuItem(stringResource(R.string.t_transfer_copy_to), PhosphorRegular.FolderSimple, { close(); actions.transferTo(TransferIntent.Copy, selected) }, enabled = any)
+        MenuItem(stringResource(R.string.t_transfer_move_to), PhosphorRegular.ArrowsLeftRight, { close(); actions.transferTo(TransferIntent.Move, selected) }, enabled = writable)
+        if (state.location?.isSmb == true) {
+            MenuItem(stringResource(R.string.t_browse_download), PhosphorRegular.DownloadSimple, { close(); actions.transferTo(TransferIntent.Download, selected) }, enabled = any)
+        } else {
+            MenuItem(stringResource(R.string.t_transfer_upload), PhosphorRegular.UploadSimple, { close(); actions.transferTo(TransferIntent.Upload, selected) }, enabled = any)
         }
-        HfpsIconButton(PhosphorRegular.Copy, stringResource(R.string.t_transfer_copy), { actions.clipboard("copy", selected) }, enabled = !none)
-        HfpsIconButton(PhosphorRegular.Scissors, stringResource(R.string.t_transfer_move), { actions.clipboard("move", selected) }, enabled = !none && readOnlyReason == null)
-        HfpsIconButton(PhosphorRegular.ShareNetwork, stringResource(R.string.t_transfer_share), { actions.share(selected) }, enabled = !none)
-        HfpsIconButton(PhosphorRegular.Trash, stringResource(R.string.t_common_delete), onDelete, enabled = !none && readOnlyReason == null, tint = HfpsTheme.colors.destructive)
-        Box {
-            HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), { menu = true })
-            DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
-                MenuItem(stringResource(R.string.t_transfer_copy_to), PhosphorRegular.FolderSimple, { menu = false; actions.transferTo(TransferIntent.Copy, selected) }, enabled = !none)
-                MenuItem(stringResource(R.string.t_transfer_move_to), PhosphorRegular.ArrowsLeftRight, { menu = false; actions.transferTo(TransferIntent.Move, selected) }, enabled = !none && readOnlyReason == null)
-                if (state.location?.isSmb == true) {
-                    MenuItem(stringResource(R.string.t_browse_download), PhosphorRegular.DownloadSimple, { menu = false; actions.transferTo(TransferIntent.Download, selected) }, enabled = !none)
-                } else {
-                    MenuItem(stringResource(R.string.t_transfer_upload), PhosphorRegular.UploadSimple, { menu = false; actions.transferTo(TransferIntent.Upload, selected) }, enabled = !none)
-                }
-                val reveal = actions.reveal
-                if (reveal != null && hasPhotos(selected)) {
-                    MenuItem(stringResource(R.string.t_reveal_edit), PhosphorRegular.SlidersHorizontal, { menu = false; reveal(selected) })
-                }
-                if (hasPhotos(selected)) {
-                    MenuItem(stringResource(R.string.xmp_export), PhosphorRegular.FileText, { menu = false; actions.exportXmp(selected) })
-                }
-                HorizontalDivider(color = HfpsTheme.colors.hairline)
-                MenuItem(stringResource(R.string.t_browse_select_all), PhosphorRegular.CheckSquare, { menu = false; onSelectAll() })
-                if (readOnlyReason != null) ReadOnlyNote(readOnlyReason)
-            }
+        val reveal = actions.reveal
+        if (reveal != null && hasPhotos(selected)) {
+            MenuItem(stringResource(R.string.t_reveal_edit), PhosphorRegular.SlidersHorizontal, { close(); reveal(selected) })
         }
+        if (hasPhotos(selected)) {
+            MenuItem(stringResource(R.string.xmp_export), PhosphorRegular.FileText, { close(); actions.exportXmp(selected) })
+        }
+        if (readOnlyReason != null) ReadOnlyNote(readOnlyReason)
     }
 }
 
@@ -813,6 +812,9 @@ private fun ReadOnlyNote(reason: String) {
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).width(240.dp),
     )
 }
+
+/** The folder's rows start after the trail and the toolbar. */
+private const val FIRST_ROW = 2
 
 // --- Rows ---------------------------------------------------------------------------------------------------------------
 
@@ -851,7 +853,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.folderContent(
 ) {
     val entries = state.listing.entries
     val error = state.listing.error
-    if (!state.inSelection && entries != null && entries.isNotEmpty()) {
+    // Also while selecting: were it to go, the rows would jump under the finger that just selected one.
+    if (entries != null && entries.isNotEmpty()) {
         item(key = "toolbar", contentType = "toolbar") {
             Toolbar(state, viewModel, readOnlyReason, onNewFolder, onNewTextFile)
         }
@@ -1023,10 +1026,9 @@ private fun FileRow(
         Modifier
             .fillMaxWidth()
             .background(if (selected) HfpsTheme.colors.primary.copy(alpha = 0.08f) else androidx.compose.ui.graphics.Color.Transparent)
-            .combinedClickable(
-                onClick = { if (selectionMode) onToggle() else actions.open(entry) },
-                onLongClick = onLongPress,
-            )
+            .clickable { if (selectionMode) onToggle() else actions.open(entry) }
+            // The touch's long press is the list's (dragToSelect); this one is for accessibility services.
+            .semantics { onLongClick { onLongPress(); true } }
             .defaultMinSize(minHeight = 64.dp)
             .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
             .testTag("row-" + entry.name),

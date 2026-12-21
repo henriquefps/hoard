@@ -1,5 +1,11 @@
 package dev.hfps.hoard.app
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.performTouchInput
+import dev.hfps.hoard.app.ui.browse.BrowseViewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.test.assertIsDisplayed
@@ -105,6 +111,40 @@ class FilesTabTest {
         compose.onNodeWithText("Read-only", substring = true).assertExists()
     }
 
+    @Test fun theSelectionsActionsAreAtTheBottomWithTheRestInMore() {
+        Shots.setQualifiers("+$PHONE")
+        compose.setContent {
+            FixedNowTheme(darkTheme = false) { TabbedLayout(Tab.Files, {}) { Samples2b.Browse(Samples2b.folder(selected = setOf("Photos/DSC0001.JPG"), readOnly = true)) } }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Gallery").assertDoesNotExist()
+        compose.onNodeWithTag("selection-copy").assertIsEnabled()
+        compose.onNodeWithTag("selection-share").assertIsEnabled()
+        compose.onNodeWithTag("selection-move").assertIsNotEnabled()
+        compose.onNodeWithTag("selection-delete").assertIsNotEnabled()
+        compose.onNodeWithTag("action-more").performClick()
+        listOf("Copy to…", "Move to…", "Download", "Export XMP").forEach { compose.onNodeWithText(it).assertExists() }
+    }
+
+    @Test fun aLongPressAndDragSelectsRowsWithoutMovingThem() {
+        Shots.setQualifiers("+$PHONE")
+        var vm: BrowseViewModel? = null
+        compose.setContent { FixedNowTheme(darkTheme = false) { Samples2b.Browse(Samples2b.folder()) { vm = it } } }
+        fun rows(vararg names: String) = names.map { compose.onNodeWithTag("row-$it").getBoundsInRoot() }
+        val (from, to) = rows("Lisboa", "DSC0001.ARW")
+        val list = compose.onNodeWithTag("browse-list")
+        val origin = list.getBoundsInRoot()
+        list.performTouchInput {
+            down(Offset(centerX, ((from.top + from.bottom) / 2 - origin.top).toPx()))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            move()
+            moveTo(Offset(centerX, ((to.top + to.bottom) / 2 - origin.top).toPx()))
+            up()
+        }
+        compose.waitForIdle()
+        assertThat(vm!!.selected).containsExactly("Photos/Lisboa", "Photos/Raw", "Photos/long.jpg", "Photos/backup.zip", "Photos/clip.mp4", "Photos/DSC0001.ARW")
+    }
+
     @Test fun sharesShowAccessAndTheOnesAddedByName() {
         compose.setContent { FixedNowTheme(darkTheme = false) { Samples2b.Browse(Samples2b.shares) } }
         compose.onNodeWithText("Media files").assertIsDisplayed()
@@ -181,8 +221,17 @@ class FilesTabTest {
     }
     @Test fun browseTabletLightPt() = shoot("browse_tablet_light_pt", "pt-rBR-$TABLET", dark = false, content = tabbedFolder)
 
-    @Test fun browseSelectionPhoneDark() = shoot("browse_selection_phone_dark", PHONE, dark = true) {
+    private val selecting: @Composable () -> Unit = {
         TabbedLayout(Tab.Files, {}) { Samples2b.Browse(Samples2b.folder(selected = setOf("Photos/DSC0001.JPG", "Photos/DSC0001.ARW"))) }
+    }
+
+    @Test fun browseSelectionPhoneDark() = shoot("browse_selection_phone_dark", PHONE, dark = true, content = selecting)
+    @Test fun browseSelectionPhonePt() = shoot("browse_selection_phone_pt", "pt-rBR-$PHONE", dark = false, content = selecting)
+    @Test fun browseSelectionTabletLight() = shoot("browse_selection_tablet_light", TABLET, dark = false, content = selecting)
+    @Test fun browseSelectionTabletPt() = shoot("browse_selection_tablet_pt", "pt-rBR-$TABLET", dark = true, content = selecting)
+    @Test fun browseSelectionPhonePtFont200() {
+        org.robolectric.RuntimeEnvironment.setFontScale(2f)
+        shoot("browse_selection_phone_pt_font200", "pt-rBR-$PHONE", dark = false, content = selecting)
     }
 
     @Test fun browseReadOnlyPhoneLight() = shoot("browse_read_only_phone_light", PHONE, dark = false) {

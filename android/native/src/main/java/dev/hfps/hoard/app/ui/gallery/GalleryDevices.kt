@@ -63,7 +63,6 @@ fun DevicesSheet(devices: List<BackupDevice>, selected: Where?, onPick: (Where) 
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("gallery-devices"),
         title = stringResource(R.string.gallery_devices),
-        subtitle = stringResource(R.string.gallery_devices_intro),
     ) {
         DevicesContent(devices, selected, onPick = {
             onPick(it)

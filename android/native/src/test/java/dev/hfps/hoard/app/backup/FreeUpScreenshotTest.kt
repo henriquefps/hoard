@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.backup
 
+import dev.hfps.hoard.app.Samples2b
 import dev.hfps.hoard.app.Shots
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -52,7 +53,7 @@ class FreeUpScreenshotTest {
 
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
         Shots.setQualifiers("+$qualifiers")
-        compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
+        compose.setContent { FixedNowTheme(darkTheme = dark) { Samples2b.Toasts { content() } } }
         compose.onRoot().captureRoboImage(Shots.path(name))
     }
 

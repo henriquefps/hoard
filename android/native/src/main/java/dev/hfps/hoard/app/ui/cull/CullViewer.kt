@@ -115,6 +115,7 @@ import dev.hfps.hoard.app.cull.withFlag
 import dev.hfps.hoard.app.cull.withRating
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.MenuItem
+import dev.hfps.hoard.app.ui.common.MessagePill
 import dev.hfps.hoard.app.ui.common.formatNumber
 import dev.hfps.hoard.app.ui.common.locale
 import dev.hfps.hoard.designsystem.components.Eyebrow
@@ -342,6 +343,7 @@ fun CullViewer(
             best = isBest,
             burst = burstOfCurrent,
             suggestion = suggestion,
+            place = extras?.place?.invoke(current),
             view = view,
             image = source.first,
             zoom = source.second,
@@ -483,6 +485,7 @@ fun CullViewer(
                                 extra = extras?.topActions?.let { actions -> { actions(current) } },
                             )
                         }
+                        MessagePill(if (chrome) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
                         if (chrome && !(details && !wide)) {
                             InfoChips(current, analysis, view.flags[current.id], isBest, if (burstMode != null) null else burstOfCurrent, view, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { details = true }
                         }
@@ -757,6 +760,8 @@ fun ShotDetails(
     best: Boolean,
     burst: BurstPosition?,
     suggestion: Suggestion?,
+    /** Where the shot is (the Gallery with a server). */
+    place: String?,
     view: CullView,
     image: ScreenImage?,
     zoom: ZoomInfo?,
@@ -863,6 +868,7 @@ fun ShotDetails(
                 stringResource(R.string.t_cull_details_file),
                 if (metadata?.width != null && metadata.height != null) "${metadata.width} × ${metadata.height} · ${stringResource(kindText(shot.kind))}" else stringResource(kindText(shot.kind)),
             )
+            if (place != null) DetailRow(stringResource(R.string.gallery_filter_source), place)
             if (burst != null) DetailRow(stringResource(R.string.t_cull_details_burst), stringResource(R.string.t_cull_details_burst_value, (burst.index + 1).toString(), burst.size.toString()))
             if (image != null) {
                 DetailRow(
@@ -900,4 +906,6 @@ class ViewerExtras(
     val overlay: (@Composable BoxScope.(Shot) -> Unit)? = null,
     /** When it changes, the shot's image is loaded again (Edited / Original). */
     val imageKey: ((Shot) -> Any?)? = null,
+    /** Where the shot is, for its details. */
+    val place: (@Composable (Shot) -> String?)? = null,
 )

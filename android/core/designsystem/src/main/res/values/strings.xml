@@ -2,4 +2,7 @@
 <resources>
     <!-- :core:designsystem strings. Every string has its pt-BR twin in values-pt-rBR/strings.xml. -->
     <string name="hfps_back">Back</string>
+    <string name="hfps_more">More</string>
+    <string name="hfps_selection_clear">Clear the selection</string>
+    <string name="hfps_select_all">Select all</string>
 </resources>

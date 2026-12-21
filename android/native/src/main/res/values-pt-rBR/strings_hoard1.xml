@@ -21,7 +21,6 @@
     <string name="t_browse_added_by_name">Adicionado pelo nome</string>
     <string name="t_browse_clear_filters">Limpar busca e filtro</string>
     <string name="t_browse_clear_search">Limpar busca</string>
-    <string name="t_browse_clear_selection">Cancelar seleção</string>
     <string name="t_browse_copy_failed">Não foi possível copiar o caminho</string>
     <string name="t_browse_copy_path">Copiar caminho</string>
     <string name="t_browse_delete_body">Ele é excluído na máquina, não vai para uma lixeira.</string>
@@ -88,7 +87,6 @@
     <string name="t_browse_restricted_short">Sem acesso</string>
     <string name="t_browse_search">Buscar nesta pasta</string>
     <string name="t_browse_select">Selecionar %1$s</string>  <!-- args: 1=name -->
-    <string name="t_browse_select_all">Selecionar tudo</string>
     <string name="t_browse_select_mode">Selecionar</string>
     <string name="t_browse_selection">Seleção</string>
     <string name="t_browse_share_name">Nome do compartilhamento</string>

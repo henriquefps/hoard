@@ -41,7 +41,9 @@ it does not. What he reported, and what the code does today:
 - `HfpsMediaScaffold`: top bar, then content edge to edge on `background`. Used by the Gallery and the culling grid.
 - `HfpsActionBar`: a bottom bar of up to four labelled actions (icon over a 12 sp label) and "More", on `background`
   with a hairline. While something is selected it **replaces** the navigation bar; the top bar shows ✕, the count
-  (and size when known) and Select all.
+  (and size when known) and Select all (an icon with large fonts). Next to a rail, the rail stays and the bar goes under
+  the content. All labels of a bottom bar have one size, which goes down with large fonts (never under 12 dp) before a
+  word is broken.
 - **Drag to select**: one shared modifier in the app's common UI over a pure, JVM-tested model.
   - Long press selects the item; without lifting, dragging extends a contiguous range from it to the finger, in
     display order. Going back shrinks the range. What was selected before the drag stays as it was.
@@ -49,15 +51,20 @@ it does not. What he reported, and what the code does today:
     selected one). A vertical drag still scrolls.
   - Near the top and bottom edges the list scrolls by itself, faster the closer to the edge, and keeps extending.
   - One haptic tick per item that enters the range. Pinch, the fast scroller and pull to refresh keep working.
+  - Nothing above the list appears or leaves when a selection starts, so the photos stay under the finger.
   - Used by the Gallery, the culling grid (B) and the Files list.
+- Files actions in the action bar: Copy, Move, Share, Delete, and the rest in More.
 - Messages: the host asks the current screen where a message may go. Default: directly above whatever bar is really at
-  the bottom (measured, no constants). Full-screen viewers place it **under the top bar** as a compact one-line pill
-  with its action, 2.5 s, replaced (never queued) by the next one. Touches outside the pill reach what is behind it.
+  the bottom (measured, no constants); a screen marks a bar of its own that messages must clear. Full-screen viewers
+  place it **under the top bar** as a compact one-line pill with its action, 2.5 s, replaced (never queued) by the
+  next one. Touches outside the pill reach what is behind it.
 - Gallery top bar: search, filter, ⋯ (Devices, Go to a month, Compress videos, Trash, Settings).
-- Gallery cell marks, when paired: nothing for a photo that is on the phone and on the server; a cloud for server
-  only; a struck cloud for phone only. Backup waiting / uploading / paused / failed, "deleted from the phone" and
-  compressing stay, and replace the source mark. Unpaired: no source mark. A pair or RAW says "RAW". The content
-  description still says all of it. Selected cells: check in the top-left corner and an inset photo, no centre check.
+- Gallery cell marks, when paired: the only source mark is a struck cloud, for a photo that is not on the server. No
+  mark means it is on the server, also on the phone or not; the content description, the viewer's details ("Where")
+  and the filter say which. Backup waiting / uploading / paused / failed, "deleted from the phone" and compressing
+  stay, and replace the source mark; one mark at a time, a failure first. "Compressed" and "freed from the phone" have
+  no mark of their own. Unpaired: no source mark. A pair or RAW says "RAW". The content description says all of it.
+  Selected cells: check in the top-left corner and an inset photo, no centre check.
 - Gallery actions in the action bar: Save to device, Compress, Trash, as they apply.
 
 ### B. Culling

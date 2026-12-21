@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -105,7 +104,6 @@ class GalleryDevicesScreenTest {
     private fun devicesSheet(content: @Composable () -> Unit): @Composable () -> Unit = {
         dev.hfps.hoard.app.SheetFrame(
             androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.gallery_devices),
-            androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.gallery_devices_intro),
         ) { content() }
     }
 
@@ -147,8 +145,8 @@ class GalleryDevicesScreenTest {
         settle()
         // Every 4th camera shot and the WhatsApp image were deleted on the phone (the grid composes only what is on screen).
         assertThat(compose.onAllNodesWithTag("badge-off-phone", useUnmergedTree = true).fetchSemanticsNodes()).isNotEmpty()
-        compose.onAllNodesWithTag("badge-both", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithTag("gallery-where").assertExists()
+        compose.onNodeWithTag("gallery-more").performClick()
         compose.onNodeWithTag("gallery-devices-open").performClick()
         compose.onNodeWithTag("gallery-where-clear").performClick()
         assertThat(devicesOpened).isTrue()

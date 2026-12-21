@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="hfps_back">Voltar</string>
+    <string name="hfps_more">Mais</string>
+    <string name="hfps_selection_clear">Limpar a seleção</string>
+    <string name="hfps_select_all">Selecionar tudo</string>
 </resources>

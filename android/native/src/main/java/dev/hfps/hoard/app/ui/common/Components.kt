@@ -24,9 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +33,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,37 +67,10 @@ import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-// --- Toasts ---------------------------------------------------------------------------------------------------------
-
-/** Hoard 1's sonner toasts as snackbars: one host in the shell, reached from any screen. */
-class Toaster(val host: SnackbarHostState, private val scope: CoroutineScope) {
-    fun show(message: String, action: String? = null, long: Boolean = false, onAction: (() -> Unit)? = null) {
-        scope.launch {
-            host.currentSnackbarData?.dismiss()
-            val result = host.showSnackbar(
-                message = message,
-                actionLabel = action,
-                withDismissAction = action == null,
-                duration = if (long || action != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (result == SnackbarResult.ActionPerformed) onAction?.invoke()
-        }
-    }
-}
-
-val LocalToaster = staticCompositionLocalOf<Toaster> { error("No Toaster") }
-
-@Composable
-fun rememberToaster(host: SnackbarHostState): Toaster {
-    val scope = rememberCoroutineScope()
-    return remember(host, scope) { Toaster(host, scope) }
-}
 
 // --- Route line -----------------------------------------------------------------------------------------------------
 

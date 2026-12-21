@@ -1,5 +1,15 @@
 package dev.hfps.hoard.designsystem
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import dev.hfps.hoard.designsystem.icons.PhosphorFill
+import dev.hfps.hoard.designsystem.components.HfpsAction
+import dev.hfps.hoard.designsystem.components.HfpsActionBar
+import dev.hfps.hoard.designsystem.components.HfpsDestination
+import dev.hfps.hoard.designsystem.components.HfpsMediaScaffold
+import dev.hfps.hoard.designsystem.components.HfpsNavigationBar
+import dev.hfps.hoard.designsystem.components.HfpsSelectionBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -61,6 +71,12 @@ class DesignSystemScreenshotTest {
 
     @Test fun groupedDark() = shoot("grouped_dark", dark = true) { Grouped() }
 
+    @Test fun barsLight() = shoot("bars_light", dark = false) { Bars() }
+
+    @Test fun barsDark() = shoot("bars_dark", dark = true) { Bars() }
+
+    @Test fun barsLightFontScale200() = shoot("bars_light_font200", dark = false, fontScale = 2f) { Bars() }
+
     private fun shoot(name: String, dark: Boolean, fontScale: Float = 1f, sample: @Composable () -> Unit = { Sample() }) {
         composeRule.setContent {
             HfpsTheme(darkTheme = dark) {
@@ -99,6 +115,30 @@ private fun Sample() {
                 DestructiveButton(text = "Delete", onClick = {}, icon = PhosphorRegular.Trash)
             }
         }
+    }
+}
+
+/** The media shell while selecting, over the navigation bar it replaces. */
+@Composable
+private fun Bars() {
+    Column {
+        HfpsMediaScaffold(
+            topBar = { HfpsSelectionBar("3 selected", onClear = {}, onSelectAll = {}, detail = "48 MB") },
+            modifier = Modifier.weight(1f),
+        ) { Box(Modifier.fillMaxSize().background(HfpsTheme.colors.muted)) }
+        HfpsActionBar(
+            listOf(
+                HfpsAction("Copy", PhosphorRegular.Copy, {}),
+                HfpsAction("Move", PhosphorRegular.FolderSimple, {}, enabled = false),
+                HfpsAction("Save to this device", PhosphorRegular.DownloadSimple, {}),
+                HfpsAction("Trash", PhosphorRegular.Trash, {}, destructive = true),
+            ),
+        ) {}
+        HfpsNavigationBar(
+            listOf(HfpsDestination("Gallery", PhosphorRegular.Images, PhosphorFill.Images), HfpsDestination("Files", PhosphorRegular.Folders, PhosphorFill.Folders)),
+            selected = 0,
+            onSelect = {},
+        )
     }
 }
 

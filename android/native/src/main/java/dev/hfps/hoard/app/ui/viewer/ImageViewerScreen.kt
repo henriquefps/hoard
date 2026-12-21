@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -76,6 +78,7 @@ import dev.hfps.hoard.app.route.errorCodeOf
 import dev.hfps.hoard.app.ui.browse.findActivity
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.MenuItem
+import dev.hfps.hoard.app.ui.common.MessagePill
 import dev.hfps.hoard.app.ui.common.errorTitle
 import dev.hfps.hoard.app.ui.common.openErrorText
 import dev.hfps.hoard.app.ui.reveal.rememberReveal
@@ -158,53 +161,56 @@ fun ImageViewerScreen(locationId: String, share: String?, path: String, onBack: 
                 }
             }
             val current = list.getOrNull(pager.currentPage)
-            AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
-                Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onBack) { Icon(PhosphorRegular.ArrowLeft, stringResource(R.string.t_common_back), tint = Color.White) }
-                        Column(Modifier.weight(1f)) {
-                            Text(current?.name.orEmpty(), color = Color.White, style = HfpsTheme.typography.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (current != null && current.size > 0) {
-                                Text(
-                                    "${pager.currentPage + 1} / ${list.size} · " + formatBytes(current.size) + " · " + dev.hfps.hoard.app.ui.common.relativeDate(context, current.modifiedAt),
-                                    color = Color.White.copy(alpha = 0.7f),
-                                    style = HfpsTheme.typography.ui,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                        if (current != null) {
-                            IconButton({
-                                val activity = context.findActivity() ?: return@IconButton
-                                scope.launch {
-                                    runCatching { actions.share(activity, location, listOf(current.path)) }
-                                        .onFailure { toaster.show(res.getString(openErrorText(errorCodeOf(it)))) }
+            Column(Modifier.fillMaxWidth()) {
+                AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
+                    Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.55f)).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onBack) { Icon(PhosphorRegular.ArrowLeft, stringResource(R.string.t_common_back), tint = Color.White) }
+                            Column(Modifier.weight(1f)) {
+                                Text(current?.name.orEmpty(), color = Color.White, style = HfpsTheme.typography.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (current != null && current.size > 0) {
+                                    Text(
+                                        "${pager.currentPage + 1} / ${list.size} · " + formatBytes(current.size) + " · " + dev.hfps.hoard.app.ui.common.relativeDate(context, current.modifiedAt),
+                                        color = Color.White.copy(alpha = 0.7f),
+                                        style = HfpsTheme.typography.ui,
+                                        maxLines = 1,
+                                    )
                                 }
-                            }) { Icon(PhosphorRegular.ShareNetwork, stringResource(R.string.t_transfer_share), tint = Color.White) }
-                            var menu by remember { mutableStateOf(false) }
-                            Box {
-                                IconButton({ menu = true }) { Icon(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), tint = Color.White) }
-                                DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
-                                    MenuItem(stringResource(R.string.t_browse_open_with), PhosphorRegular.ArrowSquareOut, {
-                                        menu = false
-                                        val activity = context.findActivity() ?: return@MenuItem
-                                        scope.launch {
-                                            runCatching { actions.open(activity, location, current, chooser = true) }
-                                                .onFailure { toaster.show(res.getString(openErrorText(errorCodeOf(it)))) }
-                                        }
-                                    })
-                                    if (reveal.available) {
-                                        MenuItem(stringResource(R.string.t_reveal_edit), PhosphorRegular.SlidersHorizontal, {
+                            }
+                            if (current != null) {
+                                IconButton({
+                                    val activity = context.findActivity() ?: return@IconButton
+                                    scope.launch {
+                                        runCatching { actions.share(activity, location, listOf(current.path)) }
+                                            .onFailure { toaster.show(res.getString(openErrorText(errorCodeOf(it)))) }
+                                    }
+                                }) { Icon(PhosphorRegular.ShareNetwork, stringResource(R.string.t_transfer_share), tint = Color.White) }
+                                var menu by remember { mutableStateOf(false) }
+                                Box {
+                                    IconButton({ menu = true }) { Icon(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), tint = Color.White) }
+                                    DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
+                                        MenuItem(stringResource(R.string.t_browse_open_with), PhosphorRegular.ArrowSquareOut, {
                                             menu = false
-                                            val paths = revealSelection(listOf(current), list)
-                                            reveal.edit(location, folder, paths, folder.substringAfterLast('/').ifEmpty { location.name }, current.path)
+                                            val activity = context.findActivity() ?: return@MenuItem
+                                            scope.launch {
+                                                runCatching { actions.open(activity, location, current, chooser = true) }
+                                                    .onFailure { toaster.show(res.getString(openErrorText(errorCodeOf(it)))) }
+                                            }
                                         })
+                                        if (reveal.available) {
+                                            MenuItem(stringResource(R.string.t_reveal_edit), PhosphorRegular.SlidersHorizontal, {
+                                                menu = false
+                                                val paths = revealSelection(listOf(current), list)
+                                                reveal.edit(location, folder, paths, folder.substringAfterLast('/').ifEmpty { location.name }, current.path)
+                                            })
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
+                MessagePill(if (chrome) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
             }
         }
     }

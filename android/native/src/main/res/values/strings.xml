@@ -137,6 +137,7 @@
     <string name="gallery_badge_device">On this phone</string>
     <string name="gallery_badge_server">On the server</string>
     <string name="gallery_badge_both">Backed up: on this phone and on the server</string>
+    <string name="gallery_badge_video">Video</string>
     <string name="gallery_badge_raw">RAW</string>
     <string name="gallery_badge_motion">Motion photo</string>
     <string name="gallery_badge_edited">Edited in Reveal</string>
@@ -417,9 +418,7 @@
         <item quantity="one">%1$s selected</item>
         <item quantity="other">%1$s selected</item>
     </plurals>
-    <string name="gallery_select_all">Select all</string>
-    <string name="gallery_selection_clear">Clear the selection</string>
-    <string name="gallery_move_to_trash">Move to trash</string>
+    <string name="gallery_action_compress">Compress</string>
     <plurals name="gallery_trash_unmapped">
         <item quantity="one">%1$s server photo is left out: Hoard does not know its share yet. Open its folder in Files once.</item>
         <item quantity="other">%1$s server photos are left out: Hoard does not know their share yet. Open their folder in Files once.</item>
@@ -665,7 +664,6 @@
     <string name="compress_title">Compress videos</string>
     <string name="compress_settings_summary">Shrink videos on the photo server\'s GPU</string>
     <string name="compress_action">Compress videos</string>
-    <string name="compress_action_selection">Compress videos</string>
     <string name="compress_action_folder">Compress videos in this folder</string>
     <string name="compress_action_backup">Compress videos of this backup</string>
     <string name="compress_target_nas">Library videos: the server replaces the files in the library.</string>
@@ -1092,7 +1090,5 @@
     <string name="transfers_clear_body">Removes finished, failed and cancelled transfers from this list. Files stay where they are.</string>
     <string name="trash_empty_group">Empty</string>
     <string name="trash_empty_hint">Deletes everything in the trash for good, on every place Hoard reaches now.</string>
-    <string name="gallery_filters_intro">Show only the photos that match; each choice applies at once.</string>
-    <string name="gallery_devices_intro">Pick a phone, a drive or a folder to see its backup in the Gallery. Nothing is downloaded.</string>
     <string name="backup_intro">What this phone backs up to the photo server, and when.</string>
 </resources>
