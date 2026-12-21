@@ -17,6 +17,16 @@ import dev.hfps.hoard.data.legacy.ImportFailure
 import dev.hfps.hoard.data.legacy.ImportProgress
 import dev.hfps.hoard.designsystem.theme.HfpsPalette
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.hfps.hoard.app.ui.files.PhotoFolder
+import dev.hfps.hoard.app.ui.files.PhotoFolderSheet
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +52,7 @@ class ShellScreenshotTest {
     }
 
     private val files: @Composable () -> Unit = {
-        TabbedLayout(selected = Tab.Files, onSelect = {}) { FilesScreen(Samples.files, onOpenSettings = {}) }
+        TabbedLayout(selected = Tab.Files, onSelect = {}) { FilesScreen(Samples.files, onOpenSettings = {}, onOpenTrash = {}) }
     }
 
     @Test fun filesPhoneLight() = shoot("files_phone_light", PHONE, dark = false, content = files)
@@ -52,9 +62,43 @@ class ShellScreenshotTest {
     @Test fun filesTabletLight() = shoot("files_tablet_light", TABLET, dark = false, content = files)
     @Test fun filesTabletDark() = shoot("files_tablet_dark", TABLET, dark = true, content = files)
 
+    /** ADR 0026 C: ⋯ › Reorder on the favourites. */
+    private fun shootReorder(name: String, qualifiers: String, dark: Boolean) {
+        Shots.setQualifiers("+pt-rBR-$qualifiers")
+        compose.setContent { FixedNowTheme(darkTheme = dark) { files() } }
+        compose.onNodeWithTag("files-list").performScrollToNode(hasText("Lisboa"))
+        compose.onNodeWithContentDescription("Ações de Lisboa").performClick()
+        compose.onNodeWithText("Reordenar").performClick()
+        // The menu fades out in its own window.
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        compose.onNodeWithText("Concluído").assertExists()
+        compose.onRoot().captureRoboImage(Shots.path(name))
+    }
+
+    @Test fun reorderPhoneLight() = shootReorder("files_reorder_phone_light", PHONE, dark = false)
+    @Test fun reorderPhoneDark() = shootReorder("files_reorder_phone_dark", PHONE, dark = true)
+    @Test fun reorderTabletLight() = shootReorder("files_reorder_tablet_light", TABLET, dark = false)
+    @Test fun reorderTabletDark() = shootReorder("files_reorder_tablet_dark", TABLET, dark = true)
+
+    private val folders = listOf(PhotoFolder("DCIM/101MSDCF", 36, "2"), PhotoFolder("DCIM/100MSDCF", 1204, "1"))
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun shootFolders(name: String, qualifiers: String, dark: Boolean) {
+        Shots.setQualifiers("+$qualifiers")
+        compose.setContent { FixedNowTheme(darkTheme = dark) { PhotoFolderSheet(folders, {}, {}) } }
+        captureScreenRoboImage(Shots.path(name))
+    }
+
+    @Test fun photoFoldersPhoneLight() = shootFolders("files_photo_folders_phone_light", "pt-rBR-$PHONE", dark = false)
+    @Test fun photoFoldersTabletDark() = shootFolders("files_photo_folders_tablet_dark", "pt-rBR-$TABLET", dark = true)
+
+    @Test fun filesPhoneLightPt() = shoot("files_phone_light_pt", "pt-rBR-$PHONE", dark = false, content = files)
+    @Test fun filesTabletDarkPt() = shoot("files_tablet_dark_pt", "pt-rBR-$TABLET", dark = true, content = files)
+
     @Test fun filesEmptyPhoneLight() = shoot("files_empty_phone_light", PHONE, dark = false) {
         TabbedLayout(selected = Tab.Files, onSelect = {}) {
-            FilesScreen(Samples.files.copy(machines = emptyList(), removable = emptyList(), favorites = emptyList()), {})
+            FilesScreen(Samples.files.copy(machines = emptyList(), removable = emptyList(), favorites = emptyList(), resume = null), {})
         }
     }
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -49,8 +50,9 @@ enum class RowTone { Normal, Action, Danger }
  * A row of an [HfpsGroup]: an optional leading [icon] (Phosphor regular, 20dp, muted) or custom [leading] content
  * [leadingWidth] wide, the [title] with an optional muted [subtitle] (one line saying what it does), the current
  * [value] (muted, at the end) and the [mark]. A navigation row: icon, title, value, [RowMark.Screen]. The whole row
- * is the target when [onClick] is set; [trailing] adds controls after the value (icon buttons). The title wraps, never
- * cut: at large font sizes a label must stay readable.
+ * is the target when [onClick] is set; [trailing] adds controls after the value (icon buttons), [supporting] content
+ * under the subtitle (a status line, a bar, a button). The title wraps, never cut: at large font sizes a label must stay
+ * readable.
  */
 @Composable
 fun HfpsListRow(
@@ -67,6 +69,7 @@ fun HfpsListRow(
     leading: (@Composable () -> Unit)? = null,
     leadingWidth: Dp = RowIconSize,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    supporting: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = HfpsTheme.colors
     val lead = leading ?: icon?.let {
@@ -91,6 +94,7 @@ fun HfpsListRow(
         leading = lead,
         leadingWidth = leadingWidth,
         titleWeight = if (tone == RowTone.Action) FontWeight.Medium else null,
+        supporting = supporting,
     ) {
         if (value != null) {
             Text(
@@ -168,6 +172,7 @@ internal fun RowFrame(
     leading: (@Composable () -> Unit)? = null,
     leadingWidth: Dp = RowIconSize,
     titleWeight: FontWeight? = null,
+    supporting: (@Composable ColumnScope.() -> Unit)? = null,
     end: @Composable RowScope.() -> Unit,
 ) {
     val inset = if (leading != null) RowPadding + leadingWidth + RowGap else RowPadding
@@ -190,6 +195,7 @@ internal fun RowFrame(
             if (subtitle != null) {
                 Text(subtitle, style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 1.dp))
             }
+            supporting?.invoke(this)
         }
         end()
     }

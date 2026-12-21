@@ -22,12 +22,23 @@
     <string name="files_volume_usb">Pendrive</string>
     <string name="files_volume_sd">Cartão SD</string>
     <string name="files_volume_other">Unidade</string>
-    <string name="files_volume_free">%1$s livres de %2$s</string>
+    <string name="files_volume_free">%1$s livres</string>
     <string name="files_volume_read_only">Somente leitura</string>
     <string name="files_volume_unavailable">Indisponível</string>
     <string name="files_volume_unknown">Unidade %1$s</string>
     <string name="files_favorites">Favoritos</string>
     <string name="files_root">Raiz</string>
+    <string name="files_reorder_item">Reordenar %1$s</string>
+    <string name="files_select_photos">Selecionar fotos</string>
+    <string name="files_no_photos">Nenhuma foto em “%1$s”</string>
+    <plurals name="files_photos">
+        <item quantity="one">%1$s foto</item>
+        <item quantity="many">%1$s fotos</item>
+        <item quantity="other">%1$s fotos</item>
+    </plurals>
+    <string name="files_resume">Continuar seleção</string>
+    <string name="files_resume_progress">%1$s · %2$s de %3$s</string>
+    <string name="files_resume_dismiss">Dispensar</string>
 
     <string name="import_title">Boas-vindas ao Hoard 2</string>
     <string name="import_running_text">Trazendo suas máquinas, favoritos e decisões de seleção do Hoard 1…</string>

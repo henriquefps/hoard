@@ -276,12 +276,23 @@ interface TransferDao {
     suspend fun clearFinished(): Int
 }
 
+/** A culling session with how many of its shots are picked or rejected. */
+data class CullSessionProgress(@Embedded val session: CullSessionEntity, val marked: Int)
+
 @Dao
 abstract class CullDao {
     // --- Sessions (queries.ts getCullSession / touchCullSession) ---
 
     @Query("SELECT * FROM cull_sessions WHERE location_id = :locationId AND share = :share AND path = :path")
     abstract suspend fun session(locationId: String, share: String, path: String): CullSessionEntity?
+
+    /** The culling in progress visited last: some shots picked or rejected, some not yet ("Continue selecting", ADR 0026). */
+    @Query(
+        """SELECT s.*, (SELECT COUNT(*) FROM cull_decisions d
+             WHERE d.location_id = s.location_id AND d.share = s.share AND d.path = s.path AND d.flag IS NOT NULL) AS marked
+           FROM cull_sessions s WHERE marked > 0 AND marked < s.shot_count ORDER BY s.last_visited_at DESC LIMIT 1""",
+    )
+    abstract fun observeUnfinished(): Flow<CullSessionProgress?>
 
     @Upsert
     abstract suspend fun putSession(session: CullSessionEntity)

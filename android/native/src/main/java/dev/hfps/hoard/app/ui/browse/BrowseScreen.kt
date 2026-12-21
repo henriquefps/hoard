@@ -119,7 +119,9 @@ import dev.hfps.hoard.app.ui.transfers.DestinationPicker
 import dev.hfps.hoard.app.ui.transfers.TransferIntent
 import dev.hfps.hoard.app.ui.transfers.rememberStartTransfer
 import dev.hfps.hoard.app.ui.reveal.rememberReveal
+import dev.hfps.hoard.app.ui.files.FavoriteRenameDialog
 import dev.hfps.hoard.app.ui.files.XmpExportRequest
+import dev.hfps.hoard.app.ui.files.favoriteAdded
 import dev.hfps.hoard.app.ui.files.rememberXmpExport
 import dev.hfps.hoard.designsystem.components.FileNameText
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
@@ -331,7 +333,7 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
         share = ::shareOut,
         reveal = if (reveal.available) ::editInReveal else null,
         exportXmp = ::exportXmp,
-        favorite = { e -> scope.launch { viewModel.addFavorite(e.path, e.name); toaster.show(res.getString(R.string.t_favorites_added, e.name)) } },
+        favorite = { e -> scope.launch { viewModel.addFavorite(e.path, e.name)?.let { toaster.favoriteAdded(res, it) } } },
         copyPath = { copyPath(it.path) },
         rename = { dialog = BrowseDialog.Rename(it) },
         select = { viewModel.startSelection(it) },
@@ -340,6 +342,7 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
 
     HfpsScaffold(
         header = header,
+        framed = false,
         topBar = {
             if (state.inSelection) {
                 SelectionBar(
@@ -386,8 +389,13 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
                             active = pinned,
                             onClick = {
                                 scope.launch {
-                                    val now = viewModel.toggleFavorite(state.title)
-                                    toaster.show(res.getString(if (now) R.string.t_favorites_added else R.string.t_favorites_removed, state.title))
+                                    val current = state.favorite
+                                    if (current == null) {
+                                        viewModel.addFavorite(state.path, state.title)?.let { toaster.favoriteAdded(res, it) }
+                                    } else {
+                                        viewModel.removeFavorite(current)
+                                        toaster.show(res.getString(R.string.t_favorites_removed, current.label))
+                                    }
                                 }
                             },
                         )
@@ -531,6 +539,7 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
     }
     reveal.Dialogs()
     xmpExport.Dialogs()
+    FavoriteRenameDialog((context.applicationContext as dev.hfps.hoard.app.HoardApplication).container.database.favorites())
 }
 
 /** "Copy path" of a share row: the share's root. */
@@ -550,8 +559,7 @@ private fun rowActionsShare(
 ) = ShareActions(
     favorite = { name ->
         scope.launch {
-            viewModel.addFavorite("", name, shareName = name)
-            toaster.show(context.getString(R.string.t_favorites_added, name))
+            viewModel.addFavorite("", name, shareName = name)?.let { toaster.favoriteAdded(context.resources, it) }
         }
     },
     copyPath = { name ->

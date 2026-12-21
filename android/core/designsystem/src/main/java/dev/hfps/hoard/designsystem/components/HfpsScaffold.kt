@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -39,12 +40,15 @@ import kotlin.math.roundToInt
  *
  * With a [header] state the top bar collapses while the card's content scrolls down and comes back as soon as it
  * scrolls up (quick return, Hoard 1.9.1's compact-header rule: the content gets the space).
+ *
+ * Not [framed]: no card, the content goes edge to edge on `background` (a long list, like a folder).
  */
 @Composable
 fun HfpsScaffold(
     topBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     header: CollapsingHeaderState? = null,
+    framed: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Column(
@@ -75,11 +79,11 @@ fun HfpsScaffold(
                 .weight(1f)
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
-            shape = HfpsTheme.shapes.card,
-            color = HfpsTheme.colors.card,
-            contentColor = HfpsTheme.colors.cardForeground,
-            border = BorderStroke(1.dp, HfpsTheme.colors.hairline),
+                .then(if (framed) Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp) else Modifier),
+            shape = if (framed) HfpsTheme.shapes.card else RectangleShape,
+            color = if (framed) HfpsTheme.colors.card else HfpsTheme.colors.background,
+            contentColor = if (framed) HfpsTheme.colors.cardForeground else HfpsTheme.colors.foreground,
+            border = if (framed) BorderStroke(1.dp, HfpsTheme.colors.hairline) else null,
         ) {
             Box(content = content)
         }

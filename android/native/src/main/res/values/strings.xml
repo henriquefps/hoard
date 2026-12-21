@@ -23,12 +23,22 @@
     <string name="files_volume_usb">USB drive</string>
     <string name="files_volume_sd">SD card</string>
     <string name="files_volume_other">Drive</string>
-    <string name="files_volume_free">%1$s free of %2$s</string>
+    <string name="files_volume_free">%1$s free</string>
     <string name="files_volume_read_only">Read-only</string>
     <string name="files_volume_unavailable">Not available</string>
     <string name="files_volume_unknown">Drive %1$s</string>
     <string name="files_favorites">Favorites</string>
     <string name="files_root">Root</string>
+    <string name="files_reorder_item">Reorder %1$s</string>
+    <string name="files_select_photos">Select photos</string>
+    <string name="files_no_photos">No photos on “%1$s”</string>
+    <plurals name="files_photos">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
+    <string name="files_resume">Continue selecting</string>
+    <string name="files_resume_progress">%1$s · %2$s of %3$s</string>
+    <string name="files_resume_dismiss">Dismiss</string>
 
     <string name="import_title">Welcome to Hoard 2</string>
     <string name="import_running_text">Bringing over your machines, favorites and culling decisions from Hoard 1…</string>

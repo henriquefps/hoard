@@ -128,6 +128,10 @@ class AppSettings(private val store: SettingsStore) {
     suspend fun setStorageIntroSeen(value: Boolean) = store.putJson(STORAGE_INTRO_SEEN, value.toString())
     suspend fun setRevealStreamNoteSeen(value: Boolean) = store.putJson(REVEAL_STREAM_NOTE_SEEN, value.toString())
 
+    /** Files' "Continue selecting" row dismissed: the last visit of the culling session it showed (ADR 0026). */
+    val resumeDismissedAt: Flow<String?> = store.observeString(CULL_RESUME_DISMISSED)
+    suspend fun setResumeDismissedAt(visitedAt: String) = store.putString(CULL_RESUME_DISMISSED, visitedAt)
+
     companion object {
         const val SHOW_HIDDEN = "showHiddenFiles"
         const val DEFAULT_SORT = "defaultSort"
@@ -143,6 +147,7 @@ class AppSettings(private val store: SettingsStore) {
         const val CULL_BLUR = "cullBlurSensitivity"
         const val CULL_EYES = "cullEyesSensitivity"
         const val CULL_BURST_GAP = "cullBurstGapMs"
+        const val CULL_RESUME_DISMISSED = "cullResumeDismissedAt"
         const val TRASH_AUTO_EMPTY = "trashAutoEmptyDays"
         const val TRASH_MEDIA_ASKED = "trashMediaManagementAsked"
 

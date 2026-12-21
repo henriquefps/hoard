@@ -56,24 +56,24 @@ class ShellBehaviourTest {
     @Test fun filesListsMachinesVolumesAndFavorites() {
         var settings = 0
         compose.setContent { HfpsTheme(darkTheme = false) { FilesScreen(Samples.files, onOpenSettings = { settings++ }) } }
-        compose.onNodeWithText("NAS").assertIsDisplayed()
-        compose.onNodeWithText("192.168.1.10 and 2 more addresses").assertIsDisplayed()
-        compose.onNodeWithText("No address").assertIsDisplayed()
         compose.onNodeWithText("Internal storage").assertIsDisplayed()
         compose.onNodeWithText("SanDisk SD card").assertIsDisplayed()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Lisboa"))
         compose.onNodeWithText("NAS · photos · 2026/Lisboa").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Settings").performClick()
+        listOf("NAS", "192.168.1.10 and 2 more addresses", "No address").forEach {
+            compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+        }
+        compose.onNodeWithContentDescription("More actions").performClick()
+        compose.onNodeWithText("Settings").performClick()
         assertThat(settings).isEqualTo(1)
     }
 
     @Test fun anEmptyFilesTabSaysWhy() {
         compose.setContent {
             HfpsTheme(darkTheme = false) {
-                FilesScreen(Samples.files.copy(machines = emptyList(), removable = emptyList(), favorites = emptyList()), {})
+                FilesScreen(Samples.files.copy(machines = emptyList(), removable = emptyList(), favorites = emptyList(), resume = null), {})
             }
         }
-        compose.onNodeWithText("Plug in a USB drive or an SD card reader and it shows up here.").assertIsDisplayed()
         compose.onAllNodesWithText("Favorites").assertCountEquals(0)
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Add your first machine"))
         compose.onNodeWithText("Add your first machine").assertIsDisplayed()

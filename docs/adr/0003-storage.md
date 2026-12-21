@@ -107,6 +107,7 @@ phase 2c they are also mirrored into `settings` (`themeMode`, `palette`, `langua
 - **`trash_roots`** (`location_id`, `share`, `root_path` primary key; `last_listed`, `server_folder_id`): every folder
   holding a `.hoard-trash` that Hoard trashed into or found; auto-empty visits each reachable one.
 - Settings: `trashAutoEmptyDays` (JSON number, one of 7, 30, 90 or 0 = off; 30 when unset or invalid).
+- Settings: `cullResumeDismissedAt` (JSON string, the `last_visited_at` of the culling session whose "Continue selecting" row was dismissed; ADR 0026).
 
 ## Consequences
 

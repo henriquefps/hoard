@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -39,6 +40,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -59,27 +63,26 @@ import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsTile
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
+import dev.hfps.hoard.designsystem.theme.HfpsTileColor
 import kotlinx.coroutines.launch
 import dev.hfps.hoard.designsystem.components.HfpsGroup
 import dev.hfps.hoard.designsystem.components.HfpsListRow
 import dev.hfps.hoard.designsystem.components.RowTone
 
-/** Machine colours (`machines.color`), Hoard 1's list. */
-val MACHINE_COLORS = listOf("blue", "violet", "rose", "green", "amber", "teal", "slate")
-
-fun machineColor(id: String?): Color = when (id) {
-    "violet" -> Color(0xFF7C5CD6)
-    "rose" -> Color(0xFFD6457A)
-    "green" -> Color(0xFF2E9E5B)
-    "amber" -> Color(0xFFD98E04)
-    "teal" -> Color(0xFF14958F)
-    "slate" -> Color(0xFF64748B)
-    else -> Color(0xFF3B6FE0)
+private fun colorName(color: HfpsTileColor): Int = when (color) {
+    HfpsTileColor.Blue -> R.string.t_machines_colors_blue
+    HfpsTileColor.Violet -> R.string.t_machines_colors_violet
+    HfpsTileColor.Rose -> R.string.t_machines_colors_rose
+    HfpsTileColor.Green -> R.string.t_machines_colors_green
+    HfpsTileColor.Amber -> R.string.t_machines_colors_amber
+    HfpsTileColor.Teal -> R.string.t_machines_colors_teal
+    HfpsTileColor.Slate -> R.string.t_machines_colors_slate
 }
 
 fun machineIconName(id: String): Int = when (id) {
@@ -133,35 +136,43 @@ fun MachineFormScreen(viewModel: MachineFormViewModel, state: MachineFormState, 
                 if (state.isNew) Discovery(state, viewModel)
 
                 Section(stringResource(R.string.t_machines_form_machine)) {
-                    Field(
-                        value = draft.name,
-                        onChange = { v -> viewModel.update { it.copy(name = v) } },
-                        label = stringResource(R.string.t_machines_form_name),
-                        placeholder = stringResource(R.string.t_machines_form_name_placeholder),
-                        error = state.errors.name?.let { stringResource(R.string.t_machines_form_errors_name) },
-                        tag = "machine-name",
-                    )
+                    val color = HfpsTileColor.of(draft.color)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        // The machine as the lists will show it; level with the field, under its label's space.
+                        HfpsTile(machineIcon(draft.icon), Modifier.padding(top = 12.dp).testTag("machine-tile"), color, size = 48.dp)
+                        Field(
+                            value = draft.name,
+                            onChange = { v -> viewModel.update { it.copy(name = v) } },
+                            label = stringResource(R.string.t_machines_form_name),
+                            placeholder = stringResource(R.string.t_machines_form_name_placeholder),
+                            error = state.errors.name?.let { stringResource(R.string.t_machines_form_errors_name) },
+                            tag = "machine-name",
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Text(stringResource(R.string.t_machines_form_icon), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MACHINE_ICONS.forEach { id ->
                             val selected = draft.icon == id
                             Box(
                                 Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
-                                    .background(if (selected) machineColor(draft.color).copy(alpha = 0.15f) else HfpsTheme.colors.muted)
-                                    .border(if (selected) 2.dp else 0.dp, if (selected) machineColor(draft.color) else Color.Transparent, RoundedCornerShape(10.dp))
+                                    .background(if (selected) color.copy(alpha = HfpsTileColor.TINT) else HfpsTheme.colors.muted)
+                                    .border(if (selected) 2.dp else 0.dp, if (selected) color else Color.Transparent, RoundedCornerShape(10.dp))
                                     .clickable { viewModel.update { it.copy(icon = id) } },
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(machineIcon(id), stringResource(machineIconName(id)), Modifier.size(22.dp), tint = if (selected) machineColor(draft.color) else HfpsTheme.colors.mutedForeground) }
+                            ) { Icon(machineIcon(id), stringResource(machineIconName(id)), Modifier.size(22.dp), tint = if (selected) color else HfpsTheme.colors.mutedForeground) }
                         }
                     }
                     Text(stringResource(R.string.t_machines_form_color), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        MACHINE_COLORS.forEach { id ->
-                            val selected = draft.color == id
+                        HfpsTileColor.entries.forEach { option ->
+                            val selected = draft.color == option.id
+                            val name = stringResource(colorName(option))
                             Box(
-                                Modifier.size(32.dp).clip(CircleShape).background(machineColor(id))
+                                Modifier.size(32.dp).clip(CircleShape).background(HfpsTileColor.of(option.id))
                                     .border(if (selected) 3.dp else 0.dp, HfpsTheme.colors.foreground, CircleShape)
-                                    .clickable { viewModel.update { it.copy(color = id) } },
+                                    .selectable(selected, role = Role.RadioButton) { viewModel.update { it.copy(color = option.id) } }
+                                    .semantics { contentDescription = name },
                             )
                         }
                     }

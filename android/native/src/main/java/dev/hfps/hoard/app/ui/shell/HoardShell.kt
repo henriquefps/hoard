@@ -74,13 +74,14 @@ import dev.hfps.hoard.app.ui.browse.BrowseScreen
 import dev.hfps.hoard.app.ui.browse.BrowseViewModel
 import dev.hfps.hoard.app.ui.common.ConfirmDialog
 import dev.hfps.hoard.app.ui.common.LocalToaster
-import dev.hfps.hoard.app.ui.common.NameDialog
 import dev.hfps.hoard.app.ui.common.rememberToaster
-import dev.hfps.hoard.app.ui.files.FavoriteItem
+import dev.hfps.hoard.app.ui.files.FavoriteRename
+import dev.hfps.hoard.app.ui.files.FavoriteRenameDialog
 import dev.hfps.hoard.app.ui.files.FilesActions
 import dev.hfps.hoard.app.ui.files.FilesScreen
 import dev.hfps.hoard.app.ui.files.FilesViewModel
 import dev.hfps.hoard.app.ui.files.MachineItem
+import dev.hfps.hoard.app.ui.files.rememberSelectPhotos
 import dev.hfps.hoard.app.ui.gallery.GalleryScreen
 import dev.hfps.hoard.app.ui.machines.MachineFormScreen
 import dev.hfps.hoard.app.ui.machines.MachineFormViewModel
@@ -410,7 +411,6 @@ private fun FilesTab(
     val scope = rememberCoroutineScope()
     val toaster = LocalToaster.current
     val state by files.state.collectAsStateWithLifecycle()
-    var renaming by remember { mutableStateOf<FavoriteItem?>(null) }
     var deleting by remember { mutableStateOf<MachineItem?>(null) }
     var granting by remember { mutableStateOf<String?>(null) }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
@@ -451,8 +451,11 @@ private fun FilesTab(
         context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
         openLocation("vol-$uuid", null, "")
     }
+    fun openCull(locationId: String, share: String?, path: String) = navController.navigate(CullRoute(locationId, share, path)) { launchSingleTop = true }
+    val selectPhotos = rememberSelectPhotos(container) { id, path -> openCull(id, null, path) }
     FilesScreen(
         state = state,
+        readingDrive = selectPhotos.reading,
         onOpenSettings = { navController.navigate(SettingsRoute) },
         onOpenTrash = { navController.navigate(TrashRoute) { launchSingleTop = true } },
         actions = FilesActions(
@@ -465,7 +468,7 @@ private fun FilesTab(
             deleteMachine = { deleting = it },
             transfers = openTransfers,
             storageAccess = { navController.navigate(StorageAccessRoute) },
-            renameFavorite = { renaming = it },
+            renameFavorite = { FavoriteRename.request.value = FavoriteRename(it.id, it.label) },
             removeFavorite = { f ->
                 scope.launch {
                     container.database.favorites().remove(f.id)
@@ -488,6 +491,9 @@ private fun FilesTab(
                     container.database.favorites().reorder(ids)
                 }
             },
+            selectPhotos = selectPhotos::open,
+            resume = { openCull(it.locationId, it.share.ifEmpty { null }, it.path) },
+            dismissResume = { scope.launch { container.appSettings.setResumeDismissedAt(it.visitedAt) } },
             grantVolume = { volume ->
                 val uuid = volume.uuid ?: return@FilesActions
                 val storage = container.volumeRegistry.storageVolume(uuid)
@@ -505,20 +511,7 @@ private fun FilesTab(
             },
         ),
     )
-    renaming?.let { favorite ->
-        NameDialog(
-            title = stringResource(R.string.t_favorites_rename),
-            label = stringResource(R.string.t_favorites_label),
-            initialValue = favorite.label,
-            submitLabel = stringResource(R.string.t_common_save),
-            onDismiss = { renaming = null },
-            validate = { if (it.isBlank()) res.getString(R.string.t_favorites_label_required) else null },
-            onSubmit = { label ->
-                container.database.favorites().rename(favorite.id, label)
-                null
-            },
-        )
-    }
+    FavoriteRenameDialog(container.database.favorites())
     deleting?.let { machine ->
         ConfirmDialog(
             title = stringResource(R.string.t_machines_delete_title, machine.name),
