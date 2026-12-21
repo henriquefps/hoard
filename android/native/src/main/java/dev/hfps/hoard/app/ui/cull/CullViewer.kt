@@ -343,6 +343,7 @@ fun CullViewer(
             best = isBest,
             burst = burstOfCurrent,
             suggestion = suggestion,
+            place = extras?.place?.invoke(current),
             view = view,
             image = source.first,
             zoom = source.second,
@@ -759,6 +760,8 @@ fun ShotDetails(
     best: Boolean,
     burst: BurstPosition?,
     suggestion: Suggestion?,
+    /** Where the shot is (the Gallery with a server). */
+    place: String?,
     view: CullView,
     image: ScreenImage?,
     zoom: ZoomInfo?,
@@ -865,6 +868,7 @@ fun ShotDetails(
                 stringResource(R.string.t_cull_details_file),
                 if (metadata?.width != null && metadata.height != null) "${metadata.width} × ${metadata.height} · ${stringResource(kindText(shot.kind))}" else stringResource(kindText(shot.kind)),
             )
+            if (place != null) DetailRow(stringResource(R.string.gallery_filter_source), place)
             if (burst != null) DetailRow(stringResource(R.string.t_cull_details_burst), stringResource(R.string.t_cull_details_burst_value, (burst.index + 1).toString(), burst.size.toString()))
             if (image != null) {
                 DetailRow(
@@ -902,4 +906,6 @@ class ViewerExtras(
     val overlay: (@Composable BoxScope.(Shot) -> Unit)? = null,
     /** When it changes, the shot's image is loaded again (Edited / Original). */
     val imageKey: ((Shot) -> Any?)? = null,
+    /** Where the shot is, for its details. */
+    val place: (@Composable (Shot) -> String?)? = null,
 )

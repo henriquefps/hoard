@@ -1,5 +1,8 @@
 package dev.hfps.hoard.app.cull
 
+import dev.hfps.hoard.app.ui.cull.ViewerStart
+import dev.hfps.hoard.app.ui.cull.ViewerExtras
+import dev.hfps.hoard.app.ui.cull.CullViewer
 import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.foundation.background
@@ -165,6 +168,34 @@ class CullScreenTest {
         show(FakeCullBackend(tmp.newFolder())) { it.decide(listOf("dsc00001")) { d, _ -> d.withFlag(Flag.Pick) } }
         compose.onNodeWithTag("cull-finish").performClick()
         compose.onNodeWithText("Export XMP of decided shots").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the Gallery's details say where the shot is`() {
+        Shots.setQualifiers("+${ShellScreenshotTest.TABLET}")
+        val vm = vm(analysed())
+        settle()
+        val view = vm.view.value
+        compose.setContent {
+            FixedNowTheme(darkTheme = true) {
+                Samples2b.Toasts {
+                    CullViewer(
+                        vm = vm,
+                        view = view,
+                        images = vm.images(1280),
+                        steps = viewerSteps(view.visible.map { it.id }, view.bursts, view.members, collapse = false),
+                        start = ViewerStart(0),
+                        onEditInReveal = null,
+                        onAccept = { _, _ -> 0 },
+                        onClose = {},
+                        extras = ViewerExtras(place = { "On the server" }),
+                    )
+                }
+            }
+        }
+        settle()
+        compose.onNodeWithText("Where").assertExists()
+        compose.onNodeWithText("On the server").assertExists()
     }
 
     // --- Goldens ---------------------------------------------------------------------------------------------------

@@ -59,11 +59,12 @@ it does not. What he reported, and what the code does today:
   place it **under the top bar** as a compact one-line pill with its action, 2.5 s, replaced (never queued) by the
   next one. Touches outside the pill reach what is behind it.
 - Gallery top bar: search, filter, ⋯ (Devices, Go to a month, Compress videos, Trash, Settings).
-- Gallery cell marks, when paired: nothing for a photo that is on the phone and on the server; a cloud for server
-  only; a struck cloud for phone only. Backup waiting / uploading / paused / failed, "deleted from the phone" and
-  compressing stay, and replace the source mark; one mark at a time, a failure first. "Compressed" and "freed from the
-  phone" have no mark of their own. Unpaired: no source mark. A pair or RAW says "RAW". The content
-  description still says all of it. Selected cells: check in the top-left corner and an inset photo, no centre check.
+- Gallery cell marks, when paired: the only source mark is a struck cloud, for a photo that is not on the server. No
+  mark means it is on the server, also on the phone or not; the content description, the viewer's details ("Where")
+  and the filter say which. Backup waiting / uploading / paused / failed, "deleted from the phone" and compressing
+  stay, and replace the source mark; one mark at a time, a failure first. "Compressed" and "freed from the phone" have
+  no mark of their own. Unpaired: no source mark. A pair or RAW says "RAW". The content description says all of it.
+  Selected cells: check in the top-left corner and an inset photo, no centre check.
 - Gallery actions in the action bar: Save to device, Compress, Trash, as they apply.
 
 ### B. Culling

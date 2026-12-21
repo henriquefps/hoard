@@ -799,8 +799,8 @@ fun cellDescription(entry: GalleryEntry, texts: CellTexts, offPhone: OffPhone?, 
 ).joinToString(", ")
 
 /**
- * Where the shot is, or what is happening to it: one mark, the most pressing first (ADR 0026 A). Nothing for a shot on
- * the phone and on the server, and without a server no cloud at all.
+ * What is happening to the shot, the most pressing first, or a struck cloud when it is not on the server (ADR 0026 A):
+ * one mark at most, so with a server no mark means the shot is on it. Without a server, no source mark.
  */
 @Composable
 private fun StateMark(entry: GalleryEntry, offPhone: OffPhone?, compress: CompressBadge?, paired: Boolean) {
@@ -812,9 +812,7 @@ private fun StateMark(entry: GalleryEntry, offPhone: OffPhone?, compress: Compre
         backup == BackupBadge.Uploading -> Badge(PhosphorRegular.UploadSimple, tag = "badge-backup-uploading")
         backup == BackupBadge.Waiting -> Badge(PhosphorRegular.UploadSimple, tint = HfpsMedia.onScrimMuted, tag = "badge-backup-waiting")
         backup == BackupBadge.Paused -> Badge(PhosphorRegular.ClockCounterClockwise, tint = HfpsMedia.onScrimMuted, tag = "badge-backup-paused")
-        !paired || entry.source == Source.Both -> Unit
-        entry.source == Source.Server -> Badge(PhosphorRegular.Cloud, tag = "badge-server")
-        else -> Badge(PhosphorRegular.CloudSlash, tag = "badge-device")
+        paired && entry.source == Source.Device -> Badge(PhosphorRegular.CloudSlash, tag = "badge-device")
     }
 }
 

@@ -191,9 +191,9 @@ class GalleryScreenTest {
         var opened: String? = null
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(), FakeThumbs, onOpen = { opened = it }) } }
         settle()
-        // The pair on the phone and the server shows once, with no mark: that is the normal state. It is still said.
-        compose.onAllNodesWithTag("badge-server", useUnmergedTree = true).assertCountEquals(4)
+        // Only the five phone-only shots have a source mark: on the server is the normal state. The description says it.
         compose.onAllNodesWithTag("badge-device", useUnmergedTree = true).assertCountEquals(5)
+        compose.onNodeWithContentDescription("DSC01001.JPG, On the server, Rejected").assertExists()
         compose.onNodeWithContentDescription("DSC01000.ARW, Backed up: on this phone and on the server, RAW + JPEG, 4 ★, Picked").assertExists()
         compose.onAllNodesWithTag("badge-pair", useUnmergedTree = true).assertCountEquals(2)
         compose.onAllNodesWithTag("badge-video", useUnmergedTree = true).assertCountEquals(2)
@@ -215,7 +215,7 @@ class GalleryScreenTest {
         Shots.setQualifiers("+${ShellScreenshotTest.TABLET}")
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(account = null), FakeThumbs) } }
         settle()
-        for (tag in listOf("badge-server", "badge-device")) compose.onAllNodesWithTag(tag, useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("badge-device", useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
