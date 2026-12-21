@@ -1,5 +1,7 @@
 package dev.hfps.hoard.app.compress
 
+import dev.hfps.hoard.app.SheetFrame
+import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.PHONE
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.TABLET
@@ -65,17 +68,14 @@ class PhoneCompressScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        captureScreenRoboImage(Shots.path(name))
     }
 
     @Composable
-    private fun Sheet(content: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().background(HfpsTheme.colors.card, HfpsTheme.shapes.card).padding(top = 24.dp)) { content() }
-        }
-    }
+    private fun Sheet(title: String? = null, subtitle: String? = null, content: @Composable () -> Unit) =
+        SheetFrame(title ?: androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.compress_title), subtitle) { content() }
 
     private val profiles = listOf(Compress.PROFILE_SAME, Compress.PROFILE_SMALLER)
     private val estimate = EstimateSummary(

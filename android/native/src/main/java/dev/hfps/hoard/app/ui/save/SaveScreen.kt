@@ -36,7 +36,7 @@ import dev.hfps.hoard.app.ui.transfers.DestinationPicker
 import dev.hfps.hoard.app.ui.transfers.TransferIntent
 import dev.hfps.hoard.app.ui.transfers.rememberStartTransfer
 import dev.hfps.hoard.designsystem.components.GhostButton
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
+import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -100,7 +100,7 @@ fun SaveScreen(onBack: () -> Unit, onTransfers: () -> Unit) {
                                 Text(if (item.size >= 0) bytes(item.size) else stringResource(R.string.t_save_unknown_size), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
                             }
                         }
-                        HfpsRowDivider(Modifier.padding(start = 68.dp))
+                        ListDivider(Modifier.padding(start = 68.dp))
                     }
                 }
                 Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

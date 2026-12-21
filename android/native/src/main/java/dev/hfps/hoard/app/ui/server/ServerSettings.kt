@@ -40,11 +40,8 @@ import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.fieldColors
 import dev.hfps.hoard.app.ui.common.formatRelativeTime
 import dev.hfps.hoard.app.ui.common.locale
-import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
-import dev.hfps.hoard.designsystem.components.HfpsSelect
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -58,6 +55,16 @@ import dev.hfps.hoard.server.sync.GallerySyncWorker
 import dev.hfps.hoard.server.sync.PairingException
 import dev.hfps.hoard.server.sync.SyncEngine
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.app.ui.settings.ChoiceGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsIconButton
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
+import dev.hfps.hoard.designsystem.components.RowMark
+import dev.hfps.hoard.designsystem.components.RowTone
+import dev.hfps.hoard.designsystem.components.HfpsGroupedScaffold
+import dev.hfps.hoard.designsystem.components.HfpsIntro
+import dev.hfps.hoard.designsystem.components.HfpsFootnote
+import dev.hfps.hoard.designsystem.components.RowPadding
 
 
 /** Settings key of the preview cache limit, in MiB (ADR 0021). */
@@ -85,37 +92,21 @@ fun ServerSettingsSection(container: AppContainer, onPair: () -> Unit, onCompres
         if (account != null) device = runCatching { repo.sync.deviceView() }.getOrNull()
     }
 
-    Eyebrow(stringResource(R.string.server_section), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-    Text(stringResource(R.string.server_section_hint), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp))
     val a = account
     if (a == null) {
-        HfpsListRow(
-            title = stringResource(R.string.server_pair),
-            subtitle = stringResource(R.string.server_pair_subtitle),
-            icon = PhosphorRegular.QrCode,
-            onClick = onPair,
-            modifier = Modifier.testTag("server-pair"),
-        )
+        HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.server_pair),
+                subtitle = stringResource(R.string.server_pair_subtitle),
+                icon = PhosphorRegular.QrCode,
+                mark = RowMark.Screen,
+                onClick = onPair,
+                modifier = Modifier.testTag("server-pair"),
+            )
+        }
         return
     }
-    SecondaryButton(
-        stringResource(R.string.server_sync_now),
-        { scope.launch { repo.syncNow() } },
-        enabled = !status.running,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("server-sync-now"),
-    )
     val plain = a.url.startsWith("http://")
-    HfpsListRow(
-        title = stringResource(R.string.server_paired, a.serverName ?: "hoard-server"),
-        subtitle = stringResource(R.string.server_paired_subtitle, a.serverVersion ?: "?", a.url) +
-            if (plain) "\n" + stringResource(R.string.server_plain_http) else "",
-        icon = if (plain) PhosphorRegular.Warning else PhosphorRegular.LockSimple,
-        iconTint = if (plain) HfpsTheme.colors.destructive else HfpsTheme.colors.mutedForeground,
-        modifier = Modifier.testTag("server-paired"),
-        subtitleMaxLines = Int.MAX_VALUE,
-        trailing = { GhostButton(stringResource(R.string.server_address_change), { changeAddress = true }, modifier = Modifier.testTag("server-address")) },
-    )
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
     val now = System.currentTimeMillis()
     val lines = listOfNotNull(
         a.lastSyncAt?.let { stringResource(R.string.server_status_synced, formatRelativeTime(it, now, locale())) } ?: stringResource(R.string.server_status_never),
@@ -130,32 +121,48 @@ fun ServerSettingsSection(container: AppContainer, onPair: () -> Unit, onCompres
         // The pull went on; refused decisions wait for their backoff (ADR 0021 "Sync passes").
         status.pushError?.let { stringResource(R.string.server_status_push_refused, it) },
     )
-    HfpsListRow(
-        title = stringResource(R.string.server_status),
-        subtitle = lines.joinToString("\n"),
-        icon = if (a.lastError != null) PhosphorRegular.WarningCircle else PhosphorRegular.CheckCircle,
-        modifier = Modifier.testTag("server-status"),
-        subtitleMaxLines = Int.MAX_VALUE,
-    )
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
     val group = device?.physicalDevice?.devices.orEmpty().filter { it.id != a.deviceId }
-    HfpsListRow(
-        title = stringResource(R.string.server_this_phone),
-        subtitle = if (group.isEmpty()) stringResource(R.string.server_this_phone_alone) else stringResource(R.string.server_this_phone_group, group.joinToString { it.app ?: it.name ?: "?" }),
-        icon = PhosphorRegular.DeviceMobile,
-    )
-    // Compress videos (ADR 0025): only when the server has the feature.
-    dev.hfps.hoard.app.ui.compress.CompressSettingsRow(container, onCompress)
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
+    HfpsGroup {
+        HfpsListRow(
+            title = stringResource(R.string.server_paired, a.serverName ?: "hoard-server"),
+            subtitle = stringResource(R.string.server_paired_subtitle, a.serverVersion ?: "?", a.url) +
+                if (plain) "\n" + stringResource(R.string.server_plain_http) else "",
+            icon = if (plain) PhosphorRegular.Warning else null,
+            iconTint = HfpsTheme.colors.destructive,
+            modifier = Modifier.testTag("server-paired"),
+            trailing = { GhostButton(stringResource(R.string.server_address_change), { changeAddress = true }, modifier = Modifier.testTag("server-address")) },
+        )
+        HfpsListRow(
+            title = stringResource(R.string.server_status),
+            subtitle = lines.joinToString("\n"),
+            icon = if (a.lastError != null) PhosphorRegular.WarningCircle else null,
+            iconTint = HfpsTheme.colors.warning,
+            modifier = Modifier.testTag("server-status"),
+        )
+        HfpsListRow(
+            title = stringResource(R.string.server_sync_now),
+            icon = PhosphorRegular.ArrowsClockwise,
+            tone = if (status.running) RowTone.Normal else RowTone.Action,
+            onClick = if (status.running) null else ({ scope.launch { repo.syncNow() } }),
+            modifier = Modifier.testTag("server-sync-now"),
+        )
+        HfpsListRow(
+            title = stringResource(R.string.server_this_phone),
+            subtitle = if (group.isEmpty()) stringResource(R.string.server_this_phone_alone) else stringResource(R.string.server_this_phone_group, group.joinToString { it.app ?: it.name ?: "?" }),
+        )
+        // Compress videos (ADR 0025): only when the server has the feature.
+        dev.hfps.hoard.app.ui.compress.CompressSettingsRow(container, onCompress)
+    }
     MappedFolders(container)
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
-    HfpsListRow(
-        title = stringResource(R.string.server_unpair),
-        icon = PhosphorRegular.LinkBreak,
-        iconTint = HfpsTheme.colors.destructive,
-        onClick = { unpair = true },
-        modifier = Modifier.testTag("server-unpair"),
-    )
+    HfpsGroup(title = stringResource(R.string.server_pairing), footnote = stringResource(R.string.server_unpair_hint)) {
+        HfpsListRow(
+            title = stringResource(R.string.server_unpair),
+            icon = PhosphorRegular.LinkBreak,
+            tone = RowTone.Danger,
+            onClick = { unpair = true },
+            modifier = Modifier.testTag("server-unpair"),
+        )
+    }
 
     if (unpair) {
         ConfirmDialog(
@@ -178,6 +185,7 @@ fun ServerSettingsSection(container: AppContainer, onPair: () -> Unit, onCompres
         var failed by remember { mutableStateOf(false) }
         HoardDialog(
             title = stringResource(R.string.server_address_change),
+            subtitle = stringResource(R.string.server_address_hint),
             onDismiss = { changeAddress = false },
             confirm = {
                 PrimaryButton(stringResource(R.string.server_address_save), {
@@ -186,12 +194,11 @@ fun ServerSettingsSection(container: AppContainer, onPair: () -> Unit, onCompres
                     }
                 })
             },
-            dismiss = { GhostButton(stringResource(android.R.string.cancel), { changeAddress = false }) },
+            dismiss = { SecondaryButton(stringResource(android.R.string.cancel), { changeAddress = false }) },
         ) {
-            Text(stringResource(R.string.server_address_hint), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
             OutlinedTextField(url, { url = it; failed = false }, singleLine = true, isError = failed,
                 supportingText = if (failed) ({ Text(stringResource(R.string.server_address_failed)) }) else null,
-                colors = fieldColors(), modifier = Modifier.fillMaxWidth().padding(top = 8.dp).testTag("server-address-field"))
+                colors = fieldColors(), modifier = Modifier.fillMaxWidth().testTag("server-address-field"))
         }
     }
 }
@@ -217,34 +224,35 @@ fun GalleryCacheSection(container: AppContainer) {
     }
     LaunchedEffect(limit) { repo.previews.maxBytes = limit }
 
-    HfpsListRow(
-        title = stringResource(R.string.server_cache),
-        subtitle = stringResource(R.string.server_cache_subtitle, Formatter.formatShortFileSize(context, cacheBytes), Formatter.formatShortFileSize(context, limit)),
-        icon = PhosphorRegular.Database,
-        modifier = Modifier.testTag("server-cache"),
-        subtitleMaxLines = Int.MAX_VALUE,
-        trailing = {
-            GhostButton(stringResource(R.string.server_cache_clear), {
+    HfpsGroup(title = stringResource(R.string.server_cache)) {
+        HfpsListRow(
+            title = stringResource(R.string.server_cache_used),
+            value = stringResource(R.string.server_cache_subtitle, Formatter.formatShortFileSize(context, cacheBytes), Formatter.formatShortFileSize(context, limit)),
+            modifier = Modifier.testTag("server-cache"),
+        )
+        HfpsListRow(
+            title = stringResource(R.string.server_cache_clear),
+            icon = PhosphorRegular.Broom,
+            tone = RowTone.Action,
+            onClick = {
                 scope.launch {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.previews.clear() }
                     repo.thumbs.clear()
                     cacheBytes = 0
                     toaster.show(res.getString(R.string.server_cache_cleared))
                 }
-            })
-        },
-    )
-    HfpsSelect(
+            },
+        )
+    }
+    ChoiceGroup(
+        title = stringResource(R.string.server_cache_limit),
         options = CACHE_CHOICES,
         selected = limit shr 20,
-        optionLabel = { mb -> Formatter.formatShortFileSize(context, mb shl 20) },
+        label = { mb -> Formatter.formatShortFileSize(context, mb shl 20) },
         onSelect = { mb -> scope.launch { container.settingsStore.putString(CACHE_LIMIT_KEY, mb.toString()) } },
-        label = stringResource(R.string.server_cache_limit),
-        modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).testTag("server-cache-limit"),
+        modifier = Modifier.testTag("server-cache-limit"),
     )
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
     OfflineStorage(container)
-    HfpsRowDivider(Modifier.padding(top = 8.dp))
 }
 
 /**
@@ -257,26 +265,27 @@ fun PhoneFoldersSection(container: AppContainer) {
     val folders by repo.db.device().observeFolders().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var addFolder by remember { mutableStateOf(false) }
-    HfpsListRow(
-        title = stringResource(R.string.server_device_folders),
-        subtitle = stringResource(R.string.server_device_folders_subtitle),
-        icon = PhosphorRegular.FolderSimple,
-        modifier = Modifier.testTag("server-device-folders"),
-    )
-    folders.forEach { f ->
+    HfpsGroup(title = stringResource(R.string.server_device_folders), footnote = stringResource(R.string.server_device_folders_subtitle)) {
+        folders.forEach { f ->
+            HfpsListRow(
+                title = f.path,
+                trailing = {
+                    HfpsIconButton(
+                        PhosphorRegular.X,
+                        contentDescription = stringResource(R.string.server_device_folder_remove, f.path),
+                        onClick = { scope.launch { repo.deviceIndex.removeFolder(f.path) } },
+                    )
+                },
+            )
+        }
         HfpsListRow(
-            title = f.path,
-            icon = PhosphorRegular.X,
-            onClick = { scope.launch { repo.deviceIndex.removeFolder(f.path) } },
-            modifier = Modifier.padding(start = 38.dp),
+            title = stringResource(R.string.server_device_folder_add),
+            icon = PhosphorRegular.Plus,
+            tone = RowTone.Action,
+            onClick = { addFolder = true },
+            modifier = Modifier.testTag("server-device-folder-add"),
         )
     }
-    GhostButton(
-        stringResource(R.string.server_device_folder_add),
-        { addFolder = true },
-        icon = PhosphorRegular.Plus,
-        modifier = Modifier.padding(start = 46.dp).testTag("server-device-folder-add"),
-    )
     if (addFolder) {
         var path by remember { mutableStateOf("/storage/emulated/0/") }
         HoardDialog(
@@ -288,7 +297,7 @@ fun PhoneFoldersSection(container: AppContainer) {
                     addFolder = false
                 }, enabled = path.trim().length > 1)
             },
-            dismiss = { GhostButton(stringResource(android.R.string.cancel), { addFolder = false }) },
+            dismiss = { SecondaryButton(stringResource(android.R.string.cancel), { addFolder = false }) },
         ) {
             OutlinedTextField(path, { path = it }, singleLine = true, label = { Text(stringResource(R.string.server_device_folder_add_hint)) }, colors = fieldColors(), modifier = Modifier.fillMaxWidth())
         }
@@ -344,19 +353,28 @@ fun PairScreen(container: AppContainer, onBack: () -> Unit) {
         }
     }
 
-    HfpsScaffold(topBar = { HfpsTopBar(stringResource(R.string.pair_title), onBack = onBack) }) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 560.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.pair_intro), style = HfpsTheme.typography.body, color = HfpsTheme.colors.foreground)
-                if (QrScanner.available(context)) {
-                    PrimaryButton(stringResource(R.string.pair_scan), {
+    HfpsGroupedScaffold(
+        topBar = { HfpsTopBar(stringResource(R.string.pair_title), onBack = onBack) },
+        intro = stringResource(R.string.pair_intro),
+    ) {
+        if (QrScanner.available(context)) {
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.pair_scan),
+                    icon = PhosphorRegular.QrCode,
+                    tone = RowTone.Action,
+                    onClick = if (busy) null else ({
                         QrScanner.scan(context, onResult = { text -> link = text; pair(text) }, onFailure = { error = R.string.pair_error_code })
-                    }, enabled = !busy, icon = PhosphorRegular.QrCode, modifier = Modifier.fillMaxWidth().testTag("pair-scan"))
-                }
+                    }),
+                    modifier = Modifier.testTag("pair-scan"),
+                )
+            }
+        }
+        HfpsGroup(title = stringResource(R.string.pair_link)) {
+            Column(Modifier.padding(start = RowPadding, end = RowPadding, top = 8.dp, bottom = 8.dp)) {
                 OutlinedTextField(
                     value = link,
                     onValueChange = { link = it; error = null },
-                    label = { Text(stringResource(R.string.pair_link)) },
                     placeholder = { Text(stringResource(R.string.pair_link_hint)) },
                     singleLine = false,
                     minLines = 2,
@@ -366,7 +384,7 @@ fun PairScreen(container: AppContainer, onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().testTag("pair-link"),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
-                    GhostButton(stringResource(R.string.pair_paste), {
+                    SecondaryButton(stringResource(R.string.pair_paste), {
                         val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
                         clip?.getItemAt(0)?.coerceToText(context)?.toString()?.let { link = it.trim() }
                     })
@@ -396,26 +414,25 @@ fun ClaimDialog(candidates: List<Candidate>, onAnswer: (String?) -> Unit) {
         confirm = {
             if (single != null) PrimaryButton(stringResource(R.string.claim_same), { onAnswer(single.physicalDeviceId) }, modifier = Modifier.testTag("claim-same"))
         },
-        dismiss = { GhostButton(stringResource(if (single != null) R.string.claim_other else R.string.claim_none), { onAnswer(null) }, modifier = Modifier.testTag("claim-other")) },
+        dismiss = { SecondaryButton(stringResource(if (single != null) R.string.claim_other else R.string.claim_none), { onAnswer(null) }, modifier = Modifier.testTag("claim-other")) },
     ) {
-      // Dialogs are windows of their own: expose their test tags too (debug E2E).
-      Column(Modifier.semantics { testTagsAsResourceId = true }) {
         if (single != null) {
             val app = single.devices.firstOrNull()?.app?.replaceFirstChar { it.uppercase() } ?: "Reveal"
-            Text(stringResource(R.string.claim_one, app, single.name ?: single.devices.firstOrNull()?.model ?: "?"), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
+            HfpsIntro(stringResource(R.string.claim_one, app, single.name ?: single.devices.firstOrNull()?.model ?: "?"))
+            HfpsFootnote(stringResource(R.string.claim_why))
         } else {
-            Text(stringResource(R.string.claim_many), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
-            candidates.forEach { c ->
-                HfpsListRow(
-                    title = c.name ?: "?",
-                    subtitle = c.devices.joinToString { listOfNotNull(it.app, it.model).joinToString(" · ") },
-                    icon = PhosphorRegular.DeviceMobile,
-                    onClick = { onAnswer(c.physicalDeviceId) },
-                )
+            HfpsIntro(stringResource(R.string.claim_many))
+            HfpsGroup(footnote = stringResource(R.string.claim_why)) {
+                candidates.forEach { c ->
+                    HfpsListRow(
+                        title = c.name ?: "?",
+                        subtitle = c.devices.joinToString { listOfNotNull(it.app, it.model).joinToString(" · ") },
+                        icon = PhosphorRegular.DeviceMobile,
+                        onClick = { onAnswer(c.physicalDeviceId) },
+                    )
+                }
             }
         }
-        Text(stringResource(R.string.claim_why), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 8.dp))
-      }
     }
 }
 
@@ -429,24 +446,23 @@ private fun MappedFolders(container: AppContainer) {
     val mappings by links.paths.observe().collectAsState(initial = emptyList())
     val machines by container.database.machines().observeAll().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
-    HfpsListRow(
+    HfpsGroup(
         title = stringResource(R.string.server_mapped_folders),
-        subtitle = stringResource(if (mappings.isEmpty()) R.string.server_mapped_folders_none else R.string.server_mapped_folders_hint),
-        icon = PhosphorRegular.LinkSimple,
+        footnote = if (mappings.isEmpty()) null else stringResource(R.string.server_mapped_folders_hint),
         modifier = Modifier.testTag("server-mapped-folders"),
-        subtitleMaxLines = Int.MAX_VALUE,
-    )
-    mappings.forEach { m ->
-        val machine = machines.firstOrNull { it.machine.id == m.machineId }?.machine?.name ?: m.machineId
-        val smb = listOf(m.share, m.smbPrefix).filter { it.isNotEmpty() }.joinToString("/")
-        val nas = listOfNotNull(m.folderName ?: m.folderId.take(8), m.serverPrefix.takeIf { it.isNotEmpty() }).joinToString("/")
-        HfpsListRow(
-            title = stringResource(R.string.server_mapped_folder, machine, smb),
-            subtitle = stringResource(R.string.server_mapped_folder_server, nas),
-            icon = PhosphorRegular.FolderSimple,
-            modifier = Modifier.padding(start = 38.dp).testTag("server-mapping"),
-            trailing = { GhostButton(stringResource(R.string.server_mapped_folder_forget), { scope.launch { links.paths.forget(m) } }, modifier = Modifier.testTag("server-mapping-forget")) },
-        )
+    ) {
+        if (mappings.isEmpty()) HfpsListRow(title = stringResource(R.string.server_mapped_folders_none))
+        mappings.forEach { m ->
+            val machine = machines.firstOrNull { it.machine.id == m.machineId }?.machine?.name ?: m.machineId
+            val smb = listOf(m.share, m.smbPrefix).filter { it.isNotEmpty() }.joinToString("/")
+            val nas = listOfNotNull(m.folderName ?: m.folderId.take(8), m.serverPrefix.takeIf { it.isNotEmpty() }).joinToString("/")
+            HfpsListRow(
+                title = stringResource(R.string.server_mapped_folder, machine, smb),
+                subtitle = stringResource(R.string.server_mapped_folder_server, nas),
+                modifier = Modifier.testTag("server-mapping"),
+                trailing = { GhostButton(stringResource(R.string.server_mapped_folder_forget), { scope.launch { links.paths.forget(m) } }, modifier = Modifier.testTag("server-mapping-forget")) },
+            )
+        }
     }
 }
 
@@ -474,56 +490,59 @@ private fun OfflineStorage(container: AppContainer) {
     LaunchedEffect(budget) { repo.originals.maxBytes = budget }
     fun reschedule() = scope.launch { repo.scheduleOfflineThumbs() }
 
-    HfpsListRow(
+    val g = dev.hfps.hoard.app.gallery.GalleryRepository
+    HfpsGroup(
         title = stringResource(R.string.server_offline_thumbs),
-        subtitle = stringResource(R.string.server_offline_thumbs_subtitle, thumbs.first, items, Formatter.formatShortFileSize(context, thumbs.second)),
-        icon = PhosphorRegular.Images,
+        footnote = stringResource(R.string.server_offline_thumbs_subtitle, thumbs.first, items, Formatter.formatShortFileSize(context, thumbs.second)),
         modifier = Modifier.testTag("server-offline-thumbs"),
-        subtitleMaxLines = Int.MAX_VALUE,
-        trailing = {
-            GhostButton(stringResource(R.string.server_cache_clear), {
+    ) {
+        HfpsSwitchRow(stringResource(R.string.server_offline_thumbs_on), thumbsOn != "off", {
+            scope.launch {
+                store.putString(g.KEY_OFFLINE_THUMBS, if (thumbsOn != "off") "off" else "on")
+                reschedule()
+            }
+        })
+        HfpsSwitchRow(stringResource(R.string.server_offline_thumbs_charging), charging == "on", {
+            scope.launch {
+                store.putString(g.KEY_THUMBS_CHARGING, if (charging == "on") "off" else "on")
+                reschedule()
+            }
+        })
+        HfpsListRow(
+            title = stringResource(R.string.server_cache_clear),
+            icon = PhosphorRegular.Broom,
+            tone = RowTone.Action,
+            onClick = {
                 scope.launch {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.offlineThumbs.clear() }
                     repo.thumbs.clear()
                     refresh++
                 }
-            })
-        },
-    )
-    Column(Modifier.padding(start = 54.dp, end = 16.dp)) {
-        dev.hfps.hoard.designsystem.components.HfpsCheckRow(stringResource(R.string.server_offline_thumbs_on), thumbsOn != "off", {
-            scope.launch {
-                store.putString(dev.hfps.hoard.app.gallery.GalleryRepository.KEY_OFFLINE_THUMBS, if (thumbsOn != "off") "off" else "on")
-                reschedule()
-            }
-        })
-        dev.hfps.hoard.designsystem.components.HfpsCheckRow(stringResource(R.string.server_offline_thumbs_charging), charging == "on", {
-            scope.launch {
-                store.putString(dev.hfps.hoard.app.gallery.GalleryRepository.KEY_THUMBS_CHARGING, if (charging == "on") "off" else "on")
-                reschedule()
-            }
-        })
+            },
+        )
     }
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
-    HfpsListRow(
+    HfpsGroup(
         title = stringResource(R.string.server_originals),
-        subtitle = stringResource(R.string.server_originals_subtitle, Formatter.formatShortFileSize(context, originals), Formatter.formatShortFileSize(context, budget)),
-        icon = PhosphorRegular.HardDrive,
-        subtitleMaxLines = Int.MAX_VALUE,
-        trailing = {
-            GhostButton(stringResource(R.string.server_cache_clear), {
+        footnote = stringResource(R.string.server_originals_subtitle, Formatter.formatShortFileSize(context, originals), Formatter.formatShortFileSize(context, budget)),
+    ) {
+        HfpsListRow(
+            title = stringResource(R.string.server_cache_clear),
+            icon = PhosphorRegular.Broom,
+            tone = RowTone.Action,
+            onClick = {
                 scope.launch {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.originals.clear() }
                     refresh++
                 }
-            })
-        },
-    )
-    HfpsSelect(
+            },
+        )
+    }
+    ChoiceGroup(
+        title = stringResource(R.string.server_originals_limit),
         options = ORIGINAL_CHOICES,
         selected = budget shr 20,
-        optionLabel = { mb -> Formatter.formatShortFileSize(context, mb shl 20) },
-        onSelect = { mb -> scope.launch { store.putString(dev.hfps.hoard.app.gallery.GalleryRepository.KEY_ORIGINALS_MB, mb.toString()) } },
-        modifier = Modifier.padding(horizontal = 16.dp).testTag("server-originals-budget"),
+        label = { mb -> Formatter.formatShortFileSize(context, mb shl 20) },
+        onSelect = { mb -> scope.launch { store.putString(g.KEY_ORIGINALS_MB, mb.toString()) } },
+        modifier = Modifier.testTag("server-originals-budget"),
     )
 }

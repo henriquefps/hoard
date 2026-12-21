@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Switch
@@ -44,10 +42,7 @@ import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
-import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.server.api.Compress
@@ -61,6 +56,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import dev.hfps.hoard.designsystem.components.RowMark
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroupedScaffold
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
+import dev.hfps.hoard.designsystem.components.RowPadding
 
 /** What Settings › Compress videos shows (stateless, for goldens). */
 data class CompressSettingsUi(
@@ -181,8 +181,9 @@ fun CompressSettingsContent(
     onKeep: () -> Unit = {},
     onReplaceNow: () -> Unit = {},
 ) {
-    HfpsScaffold(
-        header = rememberCollapsingHeaderState(),
+    HfpsGroupedScaffold(
+        modifier = Modifier.testTag("compress-settings"),
+        intro = stringResource(R.string.compress_settings_intro),
         topBar = {
             HfpsTopBar(title = stringResource(R.string.compress_title), onBack = onBack) {
                 HfpsIconButton(PhosphorRegular.ArrowsClockwise, stringResource(R.string.t_browse_refresh), onRefresh, enabled = !ui.loading)
@@ -190,60 +191,37 @@ fun CompressSettingsContent(
             }
         },
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("compress-settings")) {
-                if (ui.loading && ui.overview == null) item("loading") { LinearProgressIndicator(Modifier.fillMaxWidth(), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted) }
-                if (ui.phone.ready > 0) {
-                    item("ready") { ReplaceReadyBanner(ui.phone.ready, onAllow, Modifier.padding(horizontal = 12.dp, vertical = 4.dp), enabled = !ui.phone.asking) }
-                }
-                item("status") { StatusBlock(ui) }
-                ui.overview?.spaceWait?.let { w -> item("space-wait") { SpaceWaitBanner(w, onOpenTrash) } }
-                if (ui.phone.visible) item("phone") { PhoneCompressSection(ui.phone, onAllow, onKeep, onReplaceNow) }
-                val o = ui.overview
-                if (o != null) {
-                    if (o.running.isNotEmpty()) {
-                        item("running-h") { Header(stringResource(R.string.compress_running_title)) }
-                        items(o.running, key = { "run-" + it.id }) { job ->
-                            Column(Modifier.background(HfpsTheme.colors.card)) {
-                                if (job != o.running.first()) HfpsRowDivider(Modifier.padding(start = 16.dp))
-                                RunningJob(job, o.spaceWaits[job.id], onPause, onCancel)
-                            }
-                        }
-                    }
-                    item("auto-h") { Header(stringResource(R.string.compress_auto_folders_title)) }
-                    if (o.automatic.isEmpty()) {
-                        item("auto-none") { Hint(stringResource(R.string.compress_auto_none)) }
-                    } else {
-                        items(o.automatic, key = { "auto-" + it.id }) { job ->
-                            Column(Modifier.background(HfpsTheme.colors.card)) {
-                                if (job != o.automatic.first()) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                                HfpsListRow(
-                                    title = job.name?.ifEmpty { null } ?: CompressTargets.folderLabel(job) ?: job.id,
-                                    subtitle = jobLine(job, o.spaceWaits[job.id]),
-                                    icon = PhosphorRegular.FolderSimple,
-                                    modifier = Modifier.testTag("compress-auto-row"),
-                                    trailing = { Switch(true, { onAutoOff(job) }, colors = SwitchDefaults.colors(checkedTrackColor = HfpsTheme.colors.primary)) },
-                                )
-                            }
-                        }
-                    }
-                    item("history-h") { Header(stringResource(R.string.compress_history_title)) }
-                    if (o.history.isEmpty() && o.running.isEmpty() && o.automatic.isEmpty()) {
-                        item("none") { Hint(stringResource(R.string.compress_no_jobs)) }
-                    }
-                    items(o.history, key = { "h-" + it.id }) { job ->
-                        Column(Modifier.background(HfpsTheme.colors.card)) {
-                            if (job != o.history.first()) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                            HfpsListRow(
-                                title = jobTitle(job),
-                                subtitle = jobLine(job, o.spaceWaits[job.id]),
-                                icon = if (job.state == CompressJob.STATE_CANCELLED) PhosphorRegular.XCircle else PhosphorRegular.CheckCircle,
-                                modifier = Modifier.testTag("compress-history-row"),
-                            )
-                        }
-                    }
-                    item("restore-hint") { Hint(stringResource(R.string.compress_restore_desc)) }
-                }
+        if (ui.loading && ui.overview == null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 16.dp), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted)
+        if (ui.phone.ready > 0) ReplaceReadyBanner(ui.phone.ready, onAllow, Modifier.padding(top = 16.dp), enabled = !ui.phone.asking)
+        StatusBlock(ui)
+        ui.overview?.spaceWait?.let { w -> SpaceWaitBanner(w, onOpenTrash) }
+        if (ui.phone.visible) PhoneCompressSection(ui.phone, onAllow, onKeep, onReplaceNow)
+        val o = ui.overview ?: return@HfpsGroupedScaffold
+        if (o.running.isNotEmpty()) {
+            HfpsGroup(title = stringResource(R.string.compress_running_title)) {
+                o.running.forEach { job -> RunningJob(job, o.spaceWaits[job.id], onPause, onCancel) }
+            }
+        }
+        HfpsGroup(title = stringResource(R.string.compress_auto_folders_title)) {
+            if (o.automatic.isEmpty()) HfpsListRow(title = stringResource(R.string.compress_auto_none))
+            o.automatic.forEach { job ->
+                HfpsSwitchRow(
+                    title = job.name?.ifEmpty { null } ?: CompressTargets.folderLabel(job) ?: job.id,
+                    subtitle = jobLine(job, o.spaceWaits[job.id]),
+                    checked = true,
+                    onCheckedChange = { onAutoOff(job) },
+                    modifier = Modifier.testTag("compress-auto-row"),
+                )
+            }
+        }
+        HfpsGroup(title = stringResource(R.string.compress_history_title), footnote = stringResource(R.string.compress_restore_desc)) {
+            if (o.history.isEmpty() && o.running.isEmpty() && o.automatic.isEmpty()) HfpsListRow(title = stringResource(R.string.compress_no_jobs))
+            o.history.forEach { job ->
+                HfpsListRow(
+                    title = jobTitle(job),
+                    subtitle = jobLine(job, o.spaceWaits[job.id]),
+                    modifier = Modifier.testTag("compress-history-row"),
+                )
             }
         }
     }
@@ -251,7 +229,7 @@ fun CompressSettingsContent(
 
 @Composable
 private fun StatusBlock(ui: CompressSettingsUi) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = RowPadding, end = RowPadding, top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         when (val n = ui.nas) {
             is CompressOffer.Unavailable -> {
                 // With this phone's own replace working, the library's reason is said as the library's (ADR 0025 A2).
@@ -264,31 +242,16 @@ private fun StatusBlock(ui: CompressSettingsUi) {
         ui.info?.attention?.stalled?.takeIf { it > 0 }?.let { n ->
             Text(pluralStringResource(R.plurals.compress_attention, n, formatNumber(n, locale())), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.warning)
         }
-        ui.overview?.let { o ->
-            Text(
-                stringResource(R.string.compress_totals, bytes(o.saved), bytes(o.inTrash)),
-                style = HfpsTheme.typography.body,
-                color = HfpsTheme.colors.foreground,
-                modifier = Modifier.testTag("compress-totals"),
-            )
-        }
-        ui.info?.gpu?.let { Text(stringResource(R.string.compress_gpu, it), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground) }
-        ui.info?.let { i ->
-            Text(stringResource(if (i.offerAv1) R.string.compress_av1_offered else R.string.compress_av1_hidden), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-            Text(stringResource(R.string.compress_night_window), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-        }
         if (ui.failed) Text(stringResource(R.string.compress_load_failed), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.destructive)
     }
-}
-
-@Composable
-private fun Header(text: String) {
-    Eyebrow(text, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-}
-
-@Composable
-private fun Hint(text: String) {
-    Text(text, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    if (ui.overview == null && ui.info == null) return
+    val notes = ui.info?.let { i -> stringResource(if (i.offerAv1) R.string.compress_av1_offered else R.string.compress_av1_hidden) + "\n" + stringResource(R.string.compress_night_window) }
+    HfpsGroup(title = stringResource(R.string.compress_summary), footnote = notes) {
+        ui.overview?.let { o ->
+            HfpsListRow(title = stringResource(R.string.compress_totals, bytes(o.saved), bytes(o.inTrash)), modifier = Modifier.testTag("compress-totals"))
+        }
+        ui.info?.gpu?.let { HfpsListRow(title = stringResource(R.string.compress_gpu, it)) }
+    }
 }
 
 @Composable
@@ -304,7 +267,7 @@ private fun jobTitle(job: CompressJob): String {
 @Composable
 private fun SpaceWaitBanner(wait: SpaceWait, onOpenTrash: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).background(HfpsTheme.colors.card).padding(12.dp).testTag("compress-space-wait"),
+        Modifier.fillMaxWidth().padding(top = 16.dp).background(HfpsTheme.colors.card, HfpsTheme.shapes.group).padding(12.dp).testTag("compress-space-wait"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -355,7 +318,7 @@ private fun jobLine(job: CompressJob, wait: SpaceWait? = null): String {
 @Composable
 private fun RunningJob(job: CompressJob, wait: SpaceWait?, onPause: (CompressJob) -> Unit, onCancel: (CompressJob) -> Unit) {
     val total = (job.progress.done + job.progress.toDo).coerceAtLeast(1)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).testTag("compress-running-row")) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 10.dp).testTag("compress-running-row")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(PhosphorRegular.ArrowsIn, null, Modifier.size(20.dp), tint = HfpsTheme.colors.primary)
             Column(Modifier.weight(1f)) {
@@ -384,13 +347,12 @@ private fun RunningJob(job: CompressJob, wait: SpaceWait?, onPause: (CompressJob
 fun CompressSettingsRow(container: AppContainer, onOpen: () -> Unit) {
     val visible by container.compress.settingsVisible.collectAsState()
     if (!visible) return
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
     HfpsListRow(
         title = stringResource(R.string.compress_title),
         subtitle = stringResource(R.string.compress_settings_summary),
         icon = PhosphorRegular.ArrowsIn,
+        mark = RowMark.Screen,
         onClick = onOpen,
         modifier = Modifier.testTag("settings-compress"),
-        subtitleMaxLines = Int.MAX_VALUE,
     )
 }

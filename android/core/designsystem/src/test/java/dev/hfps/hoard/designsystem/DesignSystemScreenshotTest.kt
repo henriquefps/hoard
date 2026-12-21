@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -14,15 +15,21 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.hfps.hoard.designsystem.components.DestructiveButton
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsChip
+import dev.hfps.hoard.designsystem.components.HfpsChoiceRow
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroupedScaffold
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
+import dev.hfps.hoard.designsystem.components.RowMark
+import dev.hfps.hoard.designsystem.components.RowTone
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
@@ -50,10 +57,14 @@ class DesignSystemScreenshotTest {
 
     @Test fun lightFontScale200() = shoot("light_font200", dark = false, fontScale = 2f)
 
-    private fun shoot(name: String, dark: Boolean, fontScale: Float = 1f) {
+    @Test fun groupedLight() = shoot("grouped_light", dark = false) { Grouped() }
+
+    @Test fun groupedDark() = shoot("grouped_dark", dark = true) { Grouped() }
+
+    private fun shoot(name: String, dark: Boolean, fontScale: Float = 1f, sample: @Composable () -> Unit = { Sample() }) {
         composeRule.setContent {
             HfpsTheme(darkTheme = dark) {
-                Scaled(fontScale) { Sample() }
+                Scaled(fontScale) { sample() }
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/designsystem/phone_$name.png")
@@ -64,16 +75,13 @@ class DesignSystemScreenshotTest {
 private fun Sample() {
     HfpsScaffold(
         topBar = {
-            HfpsTopBar(title = "Settings", onBack = {}) {
+            HfpsTopBar(title = "Gallery", onBack = {}) {
                 HfpsIconButton(PhosphorRegular.MagnifyingGlass, contentDescription = "Search", onClick = {})
             }
         },
     ) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Eyebrow("Account", Modifier.padding(horizontal = 16.dp))
-            HfpsListRow(title = "Storage", subtitle = "1.2 GB of 4 GB", icon = PhosphorRegular.Gear, onClick = {})
-            HfpsRowDivider()
-            HfpsListRow(title = "About", onClick = {})
+            Eyebrow("Controls", Modifier.padding(horizontal = 16.dp))
             FlowRow(
                 Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -88,7 +96,32 @@ private fun Sample() {
                 PrimaryButton(text = "Save", onClick = {})
                 SecondaryButton(text = "Share", onClick = {})
                 GhostButton(text = "Cancel", onClick = {})
+                DestructiveButton(text = "Delete", onClick = {}, icon = PhosphorRegular.Trash)
             }
+        }
+    }
+}
+
+@Composable
+private fun Grouped() {
+    HfpsGroupedScaffold(
+        topBar = { HfpsTopBar(title = "Notifications", onBack = {}) },
+        intro = "What this phone is told about while you are away.",
+    ) {
+        HfpsGroup(title = "Preferences") {
+            HfpsListRow(title = "Appearance", icon = PhosphorRegular.CircleHalf, value = "Dark", mark = RowMark.Screen, onClick = {})
+            HfpsListRow(title = "Language", icon = PhosphorRegular.Translate, value = "English", mark = RowMark.External, onClick = {})
+        }
+        HfpsGroup(title = "Notify me when", footnote = "A card notifies once when it enters one of these states.") {
+            HfpsSwitchRow(title = "Needs you", subtitle = "A permission or a question waits for you.", checked = true, onCheckedChange = {})
+            HfpsSwitchRow(title = "Finished", subtitle = "A chat finished with a message you have not read.", checked = false, onCheckedChange = {})
+        }
+        HfpsGroup(title = "Theme", cardModifier = Modifier.selectableGroup()) {
+            HfpsChoiceRow(label = "System", detail = "Follows the phone", selected = true, onSelect = {})
+            HfpsChoiceRow(label = "Light", detail = "Always light", selected = false, onSelect = {})
+        }
+        HfpsGroup(title = "Saved data", footnote = "Removes what this phone keeps. Settings are not touched.") {
+            HfpsListRow(title = "Clear saved data", icon = PhosphorRegular.Trash, tone = RowTone.Danger, onClick = {})
         }
     }
 }

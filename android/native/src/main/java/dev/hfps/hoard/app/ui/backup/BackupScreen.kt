@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
@@ -55,12 +54,9 @@ import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsChip
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
-import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.server.backup.AddRootResult
@@ -76,6 +72,16 @@ import dev.hfps.hoard.server.backup.FreeUpRules
 import dev.hfps.hoard.app.backup.PhoneFreeUp
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.designsystem.components.RowMark
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsIntro
+import dev.hfps.hoard.designsystem.components.HfpsLazyGroupedScaffold
+import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
+import dev.hfps.hoard.designsystem.components.hfpsGroup
+import dev.hfps.hoard.designsystem.components.hfpsGroupItems
+import dev.hfps.hoard.designsystem.components.RowIconSize
+import dev.hfps.hoard.designsystem.components.RowPadding
+import dev.hfps.hoard.designsystem.components.RowTone
 
 /** Whether the backup can be used here: paired with a server that has it. */
 enum class BackupAvailability { Ready, NotPaired, OldServer }
@@ -249,65 +255,55 @@ fun BackupContent(
     onThisPhone: () -> Unit = {},
     onRestartedSeen: () -> Unit = {},
 ) {
-    HfpsScaffold(
-        header = rememberCollapsingHeaderState(),
+    val foldersTitle = stringResource(R.string.backup_folders)
+    HfpsLazyGroupedScaffold(
         topBar = { HfpsTopBar(title = stringResource(R.string.backup_title), onBack = onBack) },
+        intro = stringResource(R.string.backup_intro),
+        listModifier = Modifier.testTag("backup-list"),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("backup-list")) {
-                if (ui.availability != BackupAvailability.Ready) {
-                    item("unavailable") {
-                        Text(
-                            stringResource(if (ui.availability == BackupAvailability.NotPaired) R.string.backup_unavailable_pair else R.string.backup_unavailable_old),
-                            style = HfpsTheme.typography.body,
-                            color = HfpsTheme.colors.mutedForeground,
-                            modifier = Modifier.padding(16.dp).testTag("backup-unavailable"),
-                        )
-                    }
-                    return@LazyColumn
+        if (ui.availability != BackupAvailability.Ready) {
+            item("unavailable") {
+                HfpsGroup {
+                    HfpsListRow(
+                        title = stringResource(if (ui.availability == BackupAvailability.NotPaired) R.string.backup_unavailable_pair else R.string.backup_unavailable_old),
+                        modifier = Modifier.testTag("backup-unavailable"),
+                    )
                 }
-                // The notice is part of the first item: a new item above it would appear off-screen (the list keeps
-                // its first visible item in place while the screen is open).
-                item("summary") {
-                    Column {
-                        if (ui.restarted) Restarted(onRestartedSeen)
-                        Summary(ui, onNow)
-                    }
-                }
-                if (ui.revealNotGrouped) item("reveal") { RevealNotGrouped(onThisPhone) }
-                item("folders-head") {
-                    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp)) {
-                        Eyebrow(stringResource(R.string.backup_folders))
-                        Text(stringResource(R.string.backup_folders_hint), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-                    }
-                }
-                items(ui.folders, key = { it.key }) { row ->
-                    Column(Modifier.background(HfpsTheme.colors.card)) {
-                        if (row != ui.folders.first()) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                        FolderItem(row, ui.now, ui.wait, busy = row.key in ui.busy, onToggle = onToggle, onOpen = onOpenFolder)
-                    }
-                }
-                item("add") {
-                    Column(Modifier.background(HfpsTheme.colors.card)) {
-                        if (ui.folders.isNotEmpty()) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                        HfpsListRow(title = stringResource(R.string.backup_add_folder), icon = PhosphorRegular.FolderPlus, onClick = onAddFolder, modifier = Modifier.testTag("backup-add"))
-                    }
-                }
-                item("raw") {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(if (ui.allFiles) R.string.backup_raw_on else R.string.backup_raw_hint),
-                            style = HfpsTheme.typography.ui,
-                            color = HfpsTheme.colors.mutedForeground,
-                            modifier = Modifier.weight(1f).testTag("backup-raw"),
-                        )
-                        if (!ui.allFiles) SecondaryButton(stringResource(R.string.backup_raw_allow), onAllFiles, modifier = Modifier.padding(start = 12.dp))
-                    }
-                }
-                item("rules") { Rules(ui.rules, onRules) }
-                if (ui.freeUpSupported && ui.folders.any { it.on }) item("freeup") { FreeUpSection(ui, onFreeUp, onFreeUpRules) }
+            }
+            return@HfpsLazyGroupedScaffold
+        }
+        // The notice is part of the first item: a new item above it would appear off-screen (the list keeps
+        // its first visible item in place while the screen is open).
+        item("summary") {
+            Column {
+                if (ui.restarted) Restarted(onRestartedSeen)
+                Summary(ui, onNow)
             }
         }
+        if (ui.revealNotGrouped) item("reveal") { RevealNotGrouped(onThisPhone) }
+        item("folders") {
+            HfpsGroup(title = foldersTitle, footnote = stringResource(R.string.backup_folders_hint)) {
+                ui.folders.forEach { row -> FolderItem(row, ui.now, ui.wait, busy = row.key in ui.busy, onToggle = onToggle, onOpen = onOpenFolder) }
+                HfpsListRow(
+                    title = stringResource(R.string.backup_add_folder),
+                    icon = PhosphorRegular.FolderPlus,
+                    tone = RowTone.Action,
+                    onClick = onAddFolder,
+                    modifier = Modifier.testTag("backup-add"),
+                )
+            }
+        }
+        item("raw") {
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(if (ui.allFiles) R.string.backup_raw_on else R.string.backup_raw_hint),
+                    modifier = Modifier.testTag("backup-raw"),
+                    trailing = if (ui.allFiles) null else ({ SecondaryButton(stringResource(R.string.backup_raw_allow), onAllFiles) }),
+                )
+            }
+        }
+        item("rules") { Rules(ui.rules, onRules) }
+        if (ui.freeUpSupported && ui.folders.any { it.on }) item("freeup") { FreeUpSection(ui, onFreeUp, onFreeUpRules) }
     }
 }
 
@@ -315,7 +311,7 @@ fun BackupContent(
 private fun Summary(ui: BackupUi, onNow: () -> Unit) {
     val total = BackupFolders.total(ui.folders)
     val on = ui.folders.count { it.on }
-    Column(Modifier.fillMaxWidth().background(HfpsTheme.colors.card).padding(16.dp).testTag("backup-summary"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).background(HfpsTheme.colors.card, HfpsTheme.shapes.group).padding(RowPadding).testTag("backup-summary"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             if (on == 0) stringResource(R.string.backup_settings_off) else summaryText(on, total),
             style = HfpsTheme.typography.body,
@@ -404,12 +400,12 @@ private fun FolderItem(row: FolderRow, now: Long, wait: BackupWait?, busy: Boole
     val problems = (row.status?.failed ?: 0) + (row.status?.refused ?: 0) > 0
     Row(
         Modifier.fillMaxWidth().let { m -> if (row.rootId != null) m.clickable { onOpen(row.rootId) } else m }
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .padding(horizontal = RowPadding, vertical = 10.dp)
             .testTag("backup-folder"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, Modifier.size(22.dp), tint = if (problems) HfpsTheme.colors.warning else if (row.on) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground)
+        Icon(icon, null, Modifier.size(RowIconSize), tint = if (problems) HfpsTheme.colors.warning else if (row.on) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground)
         Column(Modifier.weight(1f)) {
             Text(folderTitle(row), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
             Text(row.folder.ifEmpty { "/" }, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
@@ -427,16 +423,10 @@ private fun FolderItem(row: FolderRow, now: Long, wait: BackupWait?, busy: Boole
 
 @Composable
 private fun Rules(rules: BackupRules, onRules: (BackupRules) -> Unit) {
-    Column(Modifier.testTag("backup-rules")) {
-        Eyebrow(stringResource(R.string.backup_rules), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-        Column(Modifier.background(HfpsTheme.colors.card)) {
-            RuleRow(R.string.backup_rule_unmetered, PhosphorRegular.WifiHigh, rules.photosUnmetered, "backup-rule-unmetered") { onRules(rules.copy(photosUnmetered = it)) }
-            HfpsRowDivider(Modifier.padding(start = 54.dp))
-            RuleRow(R.string.backup_rule_charging, PhosphorRegular.Lightning, rules.photosCharging, "backup-rule-charging") { onRules(rules.copy(photosCharging = it)) }
-            HfpsRowDivider(Modifier.padding(start = 54.dp))
-            RuleRow(R.string.backup_rule_videos, PhosphorRegular.VideoCamera, rules.videosCharging, "backup-rule-videos") { onRules(rules.copy(videosCharging = it)) }
-        }
-        Text(stringResource(R.string.backup_rule_battery), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(16.dp))
+    HfpsGroup(title = stringResource(R.string.backup_rules), footnote = stringResource(R.string.backup_rule_battery), modifier = Modifier.testTag("backup-rules")) {
+        RuleRow(R.string.backup_rule_unmetered, rules.photosUnmetered, "backup-rule-unmetered") { onRules(rules.copy(photosUnmetered = it)) }
+        RuleRow(R.string.backup_rule_charging, rules.photosCharging, "backup-rule-charging") { onRules(rules.copy(photosCharging = it)) }
+        RuleRow(R.string.backup_rule_videos, rules.videosCharging, "backup-rule-videos") { onRules(rules.copy(videosCharging = it)) }
     }
 }
 
@@ -444,7 +434,7 @@ private fun Rules(rules: BackupRules, onRules: (BackupRules) -> Unit) {
 @Composable
 private fun Restarted(onSeen: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).background(HfpsTheme.colors.card).padding(12.dp).testTag("backup-restarted"),
+        Modifier.fillMaxWidth().padding(top = 16.dp).background(HfpsTheme.colors.card, HfpsTheme.shapes.group).padding(12.dp).testTag("backup-restarted"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -458,7 +448,7 @@ private fun Restarted(onSeen: () -> Unit) {
 @Composable
 private fun RevealNotGrouped(onThisPhone: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).background(HfpsTheme.colors.card).padding(12.dp).testTag("backup-reveal-not-grouped"),
+        Modifier.fillMaxWidth().padding(top = 16.dp).background(HfpsTheme.colors.card, HfpsTheme.shapes.group).padding(12.dp).testTag("backup-reveal-not-grouped"),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -472,39 +462,32 @@ private fun RevealNotGrouped(onThisPhone: () -> Unit) {
 @Composable
 private fun FreeUpSection(ui: BackupUi, onFreeUp: () -> Unit, onRules: (FreeUpRules) -> Unit) {
     val l = locale()
-    Column(Modifier.testTag("backup-freeup")) {
-        Eyebrow(stringResource(R.string.freeup_title), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-        Column(Modifier.background(HfpsTheme.colors.card)) {
-            HfpsListRow(
-                title = stringResource(R.string.freeup_open),
-                subtitle = if (ui.freed.files > 0) {
-                    pluralStringResource(R.plurals.freeup_freed_so_far, ui.freed.files, bytes(ui.freed.bytes), formatNumber(ui.freed.files, l))
-                } else {
-                    stringResource(R.string.freeup_open_hint)
-                },
-                icon = PhosphorRegular.Broom,
-                onClick = onFreeUp,
-                modifier = Modifier.testTag("backup-freeup-open"),
-            )
-            HfpsRowDivider(Modifier.padding(start = 54.dp))
-            RuleRow(R.string.freeup_rule_recent, PhosphorRegular.CalendarBlank, ui.freeUpRules.keepRecent, "freeup-rule-recent") { onRules(ui.freeUpRules.copy(keepRecent = it)) }
-            HfpsRowDivider(Modifier.padding(start = 54.dp))
-            RuleRow(R.string.freeup_rule_favourites, PhosphorRegular.Star, ui.freeUpRules.keepFavourites, "freeup-rule-favourites") { onRules(ui.freeUpRules.copy(keepFavourites = it)) }
-        }
-        // Not right after a purge (Amendment (2.9.1)): the files freed before it are on neither the phone nor the server.
-        if (!ui.restarted) Text(stringResource(R.string.freeup_rules_hint), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(16.dp))
+    // Not right after a purge (Amendment (2.9.1)): the files freed before it are on neither the phone nor the server.
+    HfpsGroup(
+        title = stringResource(R.string.freeup_title),
+        footnote = if (ui.restarted) null else stringResource(R.string.freeup_rules_hint),
+        modifier = Modifier.testTag("backup-freeup"),
+    ) {
+        HfpsListRow(
+            title = stringResource(R.string.freeup_open),
+            subtitle = if (ui.freed.files > 0) {
+                pluralStringResource(R.plurals.freeup_freed_so_far, ui.freed.files, bytes(ui.freed.bytes), formatNumber(ui.freed.files, l))
+            } else {
+                stringResource(R.string.freeup_open_hint)
+            },
+            icon = PhosphorRegular.Broom,
+            mark = RowMark.Screen,
+            onClick = onFreeUp,
+            modifier = Modifier.testTag("backup-freeup-open"),
+        )
+        RuleRow(R.string.freeup_rule_recent, ui.freeUpRules.keepRecent, "freeup-rule-recent") { onRules(ui.freeUpRules.copy(keepRecent = it)) }
+        RuleRow(R.string.freeup_rule_favourites, ui.freeUpRules.keepFavourites, "freeup-rule-favourites") { onRules(ui.freeUpRules.copy(keepFavourites = it)) }
     }
 }
 
 @Composable
-private fun RuleRow(title: Int, icon: ImageVector, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
-    HfpsListRow(
-        title = stringResource(title),
-        icon = icon,
-        onClick = { onChange(!on) },
-        modifier = Modifier.testTag(tag),
-        trailing = { Switch(on, onChange, colors = SwitchDefaults.colors(checkedTrackColor = HfpsTheme.colors.primary)) },
-    )
+private fun RuleRow(title: Int, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+    HfpsSwitchRow(title = stringResource(title), checked = on, onCheckedChange = onChange, modifier = Modifier.testTag(tag))
 }
 
 // --- A folder's files ------------------------------------------------------------------------------------------------
@@ -553,53 +536,44 @@ fun BackupFilesContent(
     onCompress: (() -> Unit)? = null,
     onCompressAuto: (() -> Unit)? = null,
 ) {
-    HfpsScaffold(header = rememberCollapsingHeaderState(), topBar = { HfpsTopBar(title = title, onBack = onBack) }) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            val shown = files.filter(filter::accepts)
-            LazyColumn(Modifier.widthIn(max = 840.dp).fillMaxSize().testTag("backup-files")) {
-                if (onCompress != null || onCompressAuto != null) {
-                    item("compress") {
-                        Column(Modifier.padding(top = 8.dp).background(HfpsTheme.colors.card)) {
-                            onCompress?.let {
-                                HfpsListRow(stringResource(R.string.compress_action_folder), icon = PhosphorRegular.ArrowsIn, onClick = it, modifier = Modifier.testTag("backup-compress"))
-                            }
-                            onCompressAuto?.let {
-                                if (onCompress != null) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                                HfpsListRow(stringResource(R.string.compress_auto_title), subtitle = stringResource(R.string.compress_auto_phone_desc), icon = PhosphorRegular.ArrowsClockwise, onClick = it, modifier = Modifier.testTag("backup-compress-auto"))
-                            }
-                        }
-                    }
+    val shown = files.filter(filter::accepts)
+    val actionsTitle = stringResource(R.string.compress_title)
+    HfpsLazyGroupedScaffold(topBar = { HfpsTopBar(title = title, onBack = onBack) }, listModifier = Modifier.testTag("backup-files")) {
+        if (onCompress != null || onCompressAuto != null) {
+            hfpsGroup("compress", title = actionsTitle) {
+                onCompress?.let {
+                    HfpsListRow(stringResource(R.string.compress_action_folder), icon = PhosphorRegular.ArrowsIn, mark = RowMark.Screen, onClick = it, modifier = Modifier.testTag("backup-compress"))
                 }
-                item("filters") {
-                    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (f in FileFilter.entries) {
-                            val label = when (f) {
-                                FileFilter.All -> R.string.backup_filter_all
-                                FileFilter.Open -> R.string.backup_filter_open
-                                FileFilter.Done -> R.string.backup_filter_done
-                                FileFilter.Problems -> R.string.backup_filter_problems
-                            }
-                            HfpsChip(stringResource(label) + " · " + formatNumber(files.count(f::accepts), locale()), f == filter, { onFilter(f) })
-                        }
-                    }
-                }
-                if (shown.isEmpty()) {
-                    item("empty") { Text(stringResource(R.string.backup_files_empty), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(16.dp)) }
-                }
-                items(shown, key = { it.path }) { f ->
-                    Column(Modifier.background(HfpsTheme.colors.card)) {
-                        if (f != shown.first()) HfpsRowDivider(Modifier.padding(start = 54.dp))
-                        val (icon, tint) = stateIcon(f.state)
-                        HfpsListRow(
-                            title = f.path.substringAfterLast('/'),
-                            subtitle = stateText(f) + " · " + bytes(f.size),
-                            icon = icon,
-                            iconTint = tint,
-                            modifier = Modifier.testTag("backup-file"),
-                        )
-                    }
+                onCompressAuto?.let {
+                    HfpsListRow(stringResource(R.string.compress_auto_title), subtitle = stringResource(R.string.compress_auto_phone_desc), icon = PhosphorRegular.ArrowsClockwise, mark = RowMark.Screen, onClick = it, modifier = Modifier.testTag("backup-compress-auto"))
                 }
             }
+        }
+        item("filters") {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (f in FileFilter.entries) {
+                    val label = when (f) {
+                        FileFilter.All -> R.string.backup_filter_all
+                        FileFilter.Open -> R.string.backup_filter_open
+                        FileFilter.Done -> R.string.backup_filter_done
+                        FileFilter.Problems -> R.string.backup_filter_problems
+                    }
+                    HfpsChip(stringResource(label) + " · " + formatNumber(files.count(f::accepts), locale()), f == filter, { onFilter(f) })
+                }
+            }
+        }
+        if (shown.isEmpty()) {
+            item("empty") { HfpsIntro(stringResource(R.string.backup_files_empty), Modifier.padding(top = 16.dp)) }
+        }
+        hfpsGroupItems(shown, key = { it.path }, dividerInset = RowPadding + RowIconSize + 12.dp) { f ->
+            val (icon, tint) = stateIcon(f.state)
+            HfpsListRow(
+                title = f.path.substringAfterLast('/'),
+                subtitle = stateText(f) + " · " + bytes(f.size),
+                icon = icon,
+                iconTint = tint,
+                modifier = Modifier.testTag("backup-file"),
+            )
         }
     }
 }
@@ -656,8 +630,8 @@ fun BackupSettingsRow(container: AppContainer, onOpen: () -> Unit) {
         title = stringResource(R.string.backup_title),
         subtitle = if (freed.files > 0) summary + "\n" + pluralStringResource(R.plurals.freeup_freed_so_far, freed.files, bytes(freed.bytes), formatNumber(freed.files, locale())) else summary,
         icon = PhosphorRegular.UploadSimple,
+        mark = RowMark.Screen,
         onClick = onOpen,
         modifier = Modifier.testTag("settings-backup"),
-        subtitleMaxLines = Int.MAX_VALUE,
     )
 }

@@ -74,6 +74,32 @@ fun SecondaryButton(
     )
 }
 
+/** Filled red button: the confirm of a destructive action ("Remove all"), with a trash icon. */
+@Composable
+fun DestructiveButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+) {
+    val c = HfpsTheme.colors
+    HfpsButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        icon = icon,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = c.destructive,
+            contentColor = if (c.isDark) c.background else Color.White,
+            disabledContainerColor = c.muted,
+            disabledContentColor = c.mutedForeground,
+        ),
+        border = null,
+    )
+}
+
 /** Text-only button for tertiary actions ("Cancel", "Reset"). */
 @Composable
 fun GhostButton(

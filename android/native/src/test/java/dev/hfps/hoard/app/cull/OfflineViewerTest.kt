@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.cull
 
+import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -93,7 +94,7 @@ class OfflineViewerTest {
     }
 
     private fun open(backend: CullBackend, cell: String) {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         val factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -116,7 +117,7 @@ class OfflineViewerTest {
         compose.onNodeWithTag("viewer-offline-hint").assertIsDisplayed()
         compose.onNodeWithText(failedText).assertDoesNotExist()
         assertThat(backend.finals).contains("dsc00012")
-        compose.onRoot().captureRoboImage("src/test/screenshots/gallery_viewer_offline_phone.png")
+        compose.onRoot().captureRoboImage(Shots.path("gallery_viewer_offline_phone"))
     }
 
     @Test
@@ -138,6 +139,6 @@ class OfflineViewerTest {
         open(backend, "dsc00012")
         compose.onNodeWithTag("viewer-offline-placeholder").assertIsDisplayed()
         compose.onNodeWithText(failedText).assertDoesNotExist()
-        compose.onRoot().captureRoboImage("src/test/screenshots/gallery_viewer_offline_none_phone.png")
+        compose.onRoot().captureRoboImage(Shots.path("gallery_viewer_offline_none_phone"))
     }
 }

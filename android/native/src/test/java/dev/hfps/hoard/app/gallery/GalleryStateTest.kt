@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.gallery
 
+import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.Text
@@ -68,7 +69,7 @@ class GalleryStateTest {
 
     @Test
     fun hidingTheTabBarKeepsTheScreensComposition() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         var selected by mutableStateOf<Tab?>(Tab.Gallery)
         val made = ArrayList<Any>()
         compose.setContent {
@@ -90,7 +91,7 @@ class GalleryStateTest {
 
     @Test
     fun theGridKeepsItsShotAcrossTheViewerAReloadAndANewProcess() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         val grid = LazyGridState()
         var anchor: GridAnchor? = null
         var layout by mutableStateOf(ui(GallerySamples.big(2000)))
@@ -128,7 +129,7 @@ class GalleryStateTest {
 
     @Test
     fun aNewProcessGoesBackToTheSavedShot() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         val layout = ui(GallerySamples.big(2000))
         val target = layout.layout!!.rows.first { it is GridRow.Cell && it.entry.itemId == "b900" }.id
         // What the ViewModel's SavedStateHandle gives back after process death; the grid state starts at 0.
@@ -149,7 +150,7 @@ class GalleryStateTest {
 
     @Test
     fun backFromTheViewerTheShotSwipedToIsOnScreen() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         val layout = ui(GallerySamples.big(2000))
         val grid = LazyGridState()
         var anchor: GridAnchor? = null
@@ -176,7 +177,7 @@ class GalleryStateTest {
     // --- The fast scroller ----------------------------------------------------------------------------------------
 
     private fun scroller(state: FastScrollerState): Pair<LazyGridState, GalleryUi> {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         val grid = LazyGridState()
         val ui = ui(GallerySamples.big(2000))
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui, FakeThumbs, grid = grid, scroller = state) } }
@@ -251,12 +252,12 @@ class GalleryStateTest {
     // --- Goldens --------------------------------------------------------------------------------------------------
 
     private fun shoot(name: String, state: FastScrollerState, scrollTo: Int = 600) {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         val grid = LazyGridState(scrollTo)
         val ui = ui(GallerySamples.big(2000))
         compose.setContent { FixedNowTheme(darkTheme = false) { TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(ui, FakeThumbs, grid = grid, scroller = state) } } }
         settle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     @Test fun scrollerShown() = shoot("gallery_scroller_shown_phone_light", FastScrollerState(visible = true, hideAfterMs = 0))

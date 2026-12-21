@@ -2,7 +2,6 @@ package dev.hfps.hoard.app.ui.viewer
 
 import dev.hfps.hoard.app.ui.common.HoardDialog
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.TextButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +101,8 @@ import androidx.compose.material3.DropdownMenu
 import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.designsystem.components.HfpsChip
 import org.json.JSONObject
+import dev.hfps.hoard.designsystem.components.DestructiveButton
+import dev.hfps.hoard.designsystem.components.PrimaryButton
 private sealed interface TextState {
     data object Loading : TextState
     data class Ready(val read: TextRead, val lineEnding: LineEnding) : TextState
@@ -531,19 +532,19 @@ fun TextViewerScreen(locationId: String, share: String?, path: String, startEdit
         SaveProblem.Conflict -> HoardDialog(
             title = stringResource(R.string.t_text_conflict_title, name),
             onDismiss = { problem = null },
-            confirm = { TextButton({ problem = null; save(force = true) }) { Text(stringResource(R.string.t_text_overwrite), color = HfpsTheme.colors.destructive) } },
+            confirm = { DestructiveButton(stringResource(R.string.t_text_overwrite), { problem = null; save(force = true) }) },
             dismiss = {
                 Row {
-                    TextButton({ problem = null; saveAsCopy() }) { Text(stringResource(R.string.t_text_save_copy), color = HfpsTheme.colors.primary) }
-                    TextButton({ problem = null; editing = false; reload++ }) { Text(stringResource(R.string.t_text_reload_theirs), color = HfpsTheme.colors.foreground) }
+                    PrimaryButton(stringResource(R.string.t_text_save_copy), { problem = null; saveAsCopy() })
+                    SecondaryButton(stringResource(R.string.t_text_reload_theirs), { problem = null; editing = false; reload++ })
                 }
             },
         ) { Text(stringResource(R.string.t_text_conflict_body, formatFullDate(context, read?.modifiedAt)), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground) }
         SaveProblem.Deleted -> HoardDialog(
             title = stringResource(R.string.t_text_deleted_title, name),
             onDismiss = { problem = null },
-            confirm = { TextButton({ problem = null; save(recreate = true) }) { Text(stringResource(R.string.t_text_save_again), color = HfpsTheme.colors.primary) } },
-            dismiss = { TextButton({ problem = null; saveAsCopy() }) { Text(stringResource(R.string.t_text_save_copy), color = HfpsTheme.colors.foreground) } },
+            confirm = { PrimaryButton(stringResource(R.string.t_text_save_again), { problem = null; save(recreate = true) }) },
+            dismiss = { SecondaryButton(stringResource(R.string.t_text_save_copy), { problem = null; saveAsCopy() }) },
         ) { Text(stringResource(R.string.t_text_deleted_body), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground) }
         null -> Unit
     }

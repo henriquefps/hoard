@@ -26,7 +26,7 @@ import dev.hfps.hoard.data.legacy.ImportFailure
 import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
+import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -105,7 +105,7 @@ private fun CountRows(counts: Map<String, Int>) {
     )
     Column {
         rows.forEachIndexed { index, (icon, plural, count) ->
-            if (index > 0) HfpsRowDivider(Modifier.padding(start = 54.dp))
+            if (index > 0) ListDivider(Modifier.padding(start = 54.dp))
             HfpsListRow(title = pluralStringResource(plural, count, count), icon = icon)
         }
     }

@@ -1,7 +1,9 @@
 package dev.hfps.hoard.app.settings
 
+import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
@@ -68,7 +70,6 @@ class SettingsScreensTest {
         themeMode = ThemeMode.System,
         palette = HfpsPalette.Blue,
         version = "2.9.0",
-        legacyImport = LegacyImportEntity("capacitor", "none", 1, 7, "{}", "2026-11-14T12:00:00.000Z"),
     )
 
     private fun settle() {
@@ -85,11 +86,11 @@ class SettingsScreensTest {
     }
 
     private fun shoot(name: String, dark: Boolean, ptBr: Boolean = true, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
-        if (ptBr) RuntimeEnvironment.setQualifiers("+pt-rBR")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        if (ptBr) Shots.setQualifiers("+pt-rBR")
         compose.setContent { FixedNowTheme(darkTheme = dark) { Samples2b.Toasts { content() } } }
         settle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     // --- The list ---
@@ -208,7 +209,7 @@ class SettingsScreensTest {
 
     @Test fun theHttpWarningAndTheSyncErrorAreShownInFull() {
         pair(https.copy(url = "http://192.168.1.20:3071", lastError = SyncEngine.ERROR_UNAUTHORIZED))
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         compose.setContent { FixedNowTheme(darkTheme = false) { Samples2b.Toasts { server() } } }
         settle()
         compose.onNodeWithText("plain HTTP", substring = true, ignoreCase = true).assertIsDisplayed()
@@ -236,12 +237,9 @@ class SettingsScreensTest {
                 AppearanceSettingsScreen(state, {}, { modes += it }, { palettes += it }, language = null, onLanguage = { languages += it })
             }
         }
-        compose.onNodeWithTag("settings-theme").performClick()
-        compose.onNodeWithText("Dark").performClick()
-        compose.onNodeWithTag("settings-palette").performClick()
-        compose.onNodeWithText("Olive").performClick()
-        compose.onNodeWithTag("settings-language").performClick()
-        compose.onNodeWithText("Português (Brasil)").performClick()
+        compose.onNodeWithText("Dark").performScrollTo().performClick()
+        compose.onNodeWithText("Olive").performScrollTo().performClick()
+        compose.onNodeWithText("Português (Brasil)").performScrollTo().performClick()
         assertThat(modes).containsExactly(ThemeMode.Dark)
         assertThat(palettes).containsExactly(HfpsPalette.Olive)
         assertThat(languages).containsExactly("pt-BR")

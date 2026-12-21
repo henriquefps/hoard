@@ -1,5 +1,7 @@
 package dev.hfps.hoard.app.trash
 
+import dev.hfps.hoard.app.ConfirmFrame
+import dev.hfps.hoard.app.Shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.PHONE
 import dev.hfps.hoard.app.ShellScreenshotTest.Companion.TABLET
@@ -41,9 +44,9 @@ class TrashScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     private fun shoot(name: String, qualifiers: String = PHONE, dark: Boolean = false, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        captureScreenRoboImage(Shots.path(name))
     }
 
     private fun ui(unreachable: Set<TrashPlace> = emptySet(), rows: List<dev.hfps.hoard.data.TrashEntryEntity> = TrashSamples.rows) =
@@ -55,13 +58,6 @@ class TrashScreenshotTest {
     @Test fun trashEmptyPhoneLight() = shoot("trash_empty_phone_light") { TrashContent(ui(rows = emptyList()).copy(autoDays = 0), onBack = {}) }
     @Test fun trashTabletDark() = shoot("trash_tablet_dark", TABLET, dark = true) { TrashContent(ui(), onBack = {}) }
 
-    /** The dialog's body as a card (an AlertDialog opens its own window, which the root capture does not include). */
-    @Composable
-    private fun Card(content: @Composable () -> Unit) {
-        Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background).padding(24.dp)) {
-            Column(Modifier.background(HfpsTheme.colors.card, HfpsTheme.shapes.card).padding(24.dp)) { content() }
-        }
-    }
 
     private val plan: TrashPlan get() {
         val listing = listOf(
@@ -74,10 +70,10 @@ class TrashScreenshotTest {
         return p.copy(refused = listOf(RefusedUnit(units.first(), TrashRefusal.SERVER_UNREACHABLE)))
     }
 
-    @Test fun trashConfirmPhoneLight() = shoot("trash_confirm_phone_light") { Card { TrashConfirmBody(plan, "NAS › photos › Imagens", 30) } }
-    @Test fun trashConfirmPhoneDark() = shoot("trash_confirm_phone_dark", dark = true) { Card { TrashConfirmBody(plan, "NAS › photos › Imagens", 0) } }
+    @Test fun trashConfirmPhoneLight() = shoot("trash_confirm_phone_light") { ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) { TrashConfirmBody(plan, "NAS › photos › Imagens", 30) } }
+    @Test fun trashConfirmPhoneDark() = shoot("trash_confirm_phone_dark", dark = true) { ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) { TrashConfirmBody(plan, "NAS › photos › Imagens", 0) } }
     @Test fun trashProgressPhoneLight() = shoot("trash_progress_phone_light") {
-        Card { TrashProgressBody(TrashProgress(42, 17, 126, 51, 1_200_000_000, 480_000_000, "DSC01051.ARW")) }
+        ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_running), null) { TrashProgressBody(TrashProgress(42, 17, 126, 51, 1_200_000_000, 480_000_000, "DSC01051.ARW")) }
     }
     @Test fun trashSettingsPhoneLight() = shoot("trash_settings_phone_light") {
         Box(Modifier.fillMaxSize().background(HfpsTheme.colors.background)) { Column { TrashSettingsContent(30, onDays = {}, onOpenTrash = {}) } }
@@ -96,25 +92,21 @@ class TrashScreenshotTest {
     )
 
     @Test fun trashPermanentFilesPhoneLight() = shoot("trash_permanent_files_phone_light") {
-        Card { dev.hfps.hoard.app.ui.trash.PermanentDeleteBody(phoneUnits(), "Phone", phone = true, reason = TrashRefusal.PHONE_TRASH_UNAVAILABLE, shots = false) }
+        ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_permanent_title, 2, "2"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_delete_permanently), destructive = true, dismiss = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_keep)) { dev.hfps.hoard.app.ui.trash.PermanentDeleteBody(phoneUnits(), "Phone", phone = true, reason = TrashRefusal.PHONE_TRASH_UNAVAILABLE, shots = false) }
     }
 
     @Test fun trashPermanentShotsPhoneDark() = shoot("trash_permanent_shots_phone_dark", dark = true) {
-        Card { dev.hfps.hoard.app.ui.trash.PermanentDeleteBody(plan.units.map { it.unit }, "NAS › rootro", phone = false, reason = TrashRefusal.ROOT_NOT_WRITABLE, shots = true) }
+        ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_permanent_title, 2, "2"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_delete_permanently), destructive = true, dismiss = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_keep)) { dev.hfps.hoard.app.ui.trash.PermanentDeleteBody(plan.units.map { it.unit }, "NAS › rootro", phone = false, reason = TrashRefusal.ROOT_NOT_WRITABLE, shots = true) }
     }
 
     @Test fun trashShortenPhoneLight() = shoot("trash_shorten_phone_light") {
-        Card { dev.hfps.hoard.app.ui.trash.ShortenBody(7, dev.hfps.hoard.app.trash.TrashService.AutoEmptyPreview(126, 1_240_000_000, 2, othersIncluded = true)) }
+        ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_shorten_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_shorten_apply), destructive = true) { dev.hfps.hoard.app.ui.trash.ShortenBody(7, dev.hfps.hoard.app.trash.TrashService.AutoEmptyPreview(126, 1_240_000_000, 2, othersIncluded = true)) }
     }
 
     @Test fun trashEmptyConfirmPhoneLight() = shoot("trash_empty_confirm_phone_light") {
         val unreachable = ui(setOf(TrashSamples.usb))
-        Card {
-            androidx.compose.material3.Text(
-                androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_delete_confirm_body, unreachable.reachableFiles, unreachable.reachableFiles.toString(), dev.hfps.hoard.app.ui.common.bytes(unreachable.reachableBytes)),
-                style = HfpsTheme.typography.body,
-                color = HfpsTheme.colors.mutedForeground,
-            )
+        ConfirmFrame(androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_confirm_title), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_empty_action), destructive = true) {
+            dev.hfps.hoard.designsystem.components.HfpsIntro(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_delete_confirm_body, unreachable.reachableFiles, unreachable.reachableFiles.toString(), dev.hfps.hoard.app.ui.common.bytes(unreachable.reachableBytes)))
             dev.hfps.hoard.app.ui.trash.EmptyUnreachableNote(unreachable)
         }
     }
@@ -138,7 +130,7 @@ class TrashScreenshotTest {
     @Test fun trashPhonePhoneLight() = shoot("trash_phone_entries_phone_light") { TrashContent(phoneUi(), onBack = {}) }
 
     @Test fun trashMediaAskPhoneLight() = shoot("trash_media_ask_phone_light") {
-        Card {
+        ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) {
             val files = listOf(TrashFile("DCIM/Camera/IMG_0001.JPG", 6_084, 1), TrashFile("DCIM/Camera/IMG_0001.xmp", 38, 1))
             val p = TrashPlanner.plan(TrashPlace("device"), TrashPlanner.units("DCIM/Camera", files, listOf("DCIM/Camera/IMG_0001.JPG"), wholeShots = false), RootChoice.Root(""), false)
             TrashConfirmBody(p, "Internal storage", 30)
@@ -148,7 +140,7 @@ class TrashScreenshotTest {
 
     @Test fun trashPermanentFolderPhoneLight() = shoot("trash_permanent_folder_phone_light") {
         val folder = TrashPlanner.units("DCIM", listOf(TrashFile("DCIM/OldStuff", 0, 1, isDirectory = true)), listOf("DCIM/OldStuff"))
-        Card { dev.hfps.hoard.app.ui.trash.PermanentDeleteBody(folder, "Internal storage", phone = true, reason = TrashRefusal.FOLDER_NOT_TRASHABLE, shots = false) }
+        ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_permanent_title, 2, "2"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_delete_permanently), destructive = true, dismiss = androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_keep)) { dev.hfps.hoard.app.ui.trash.PermanentDeleteBody(folder, "Internal storage", phone = true, reason = TrashRefusal.FOLDER_NOT_TRASHABLE, shots = false) }
     }
 
     @Test fun trashSettingsMediaAllowedPhoneDark() = shoot("trash_settings_media_allowed_phone_dark", dark = true) {
@@ -172,7 +164,7 @@ class TrashScreenshotTest {
     }
 
     @Test fun trashGalleryConfirmPhoneLight() = shoot("trash_gallery_confirm_phone_light") {
-        Card {
+        ConfirmFrame(androidx.compose.ui.res.pluralStringResource(dev.hfps.hoard.app.R.plurals.trash_confirm_title_items, 4, "4"), androidx.compose.ui.res.stringResource(dev.hfps.hoard.app.R.string.trash_confirm_action)) {
             TrashConfirmBody(plan.copy(refused = emptyList()), "Internal storage, NAS › photos › Imagens", 30)
             androidx.compose.material3.Text(
                 "1 server photo is left out: Hoard does not know its share yet. Open its folder in Files once.\n" +

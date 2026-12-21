@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.gallery
 
+import dev.hfps.hoard.app.Shots
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.hoard.app.Samples2b
 import dev.hfps.hoard.app.ShellScreenshotTest
@@ -91,10 +93,10 @@ class GalleryScreenTest {
     }
 
     private fun shoot(name: String, qualifiers: String, dark: Boolean, content: @Composable () -> Unit) {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         compose.setContent { FixedNowTheme(darkTheme = dark) { content() } }
         settle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        captureScreenRoboImage(Shots.path(name))
     }
 
     private fun grid(ui: GalleryUi): @Composable () -> Unit = { TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(ui, FakeThumbs) } }
@@ -160,7 +162,7 @@ class GalleryScreenTest {
 
     @Test
     fun badgesShowWhereAndWhatEachShotIs() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.TABLET}")
+        Shots.setQualifiers("+${ShellScreenshotTest.TABLET}")
         var opened: String? = null
         compose.setContent { FixedNowTheme(darkTheme = false) { GalleryContent(ui(), FakeThumbs, onOpen = { opened = it }) } }
         settle()

@@ -9,9 +9,7 @@ import dev.hfps.hoard.app.AppContainer
 import dev.hfps.hoard.app.BuildConfig
 import dev.hfps.hoard.app.ui.id
 import dev.hfps.hoard.app.ui.themeModeOf
-import dev.hfps.hoard.data.LegacyImportEntity
 import dev.hfps.hoard.data.SettingsStore
-import dev.hfps.hoard.data.legacy.CapacitorImporter
 import dev.hfps.hoard.designsystem.theme.HfpsPalette
 import dev.hfps.hoard.designsystem.theme.ThemeMode
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,8 +22,6 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.System,
     val palette: HfpsPalette = HfpsPalette.Blue,
     val version: String = BuildConfig.VERSION_NAME,
-    /** The Capacitor import's record; null while nothing was recorded (not run yet, or it failed). */
-    val legacyImport: LegacyImportEntity? = null,
 )
 
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
@@ -34,9 +30,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val state: StateFlow<SettingsUiState> = combine(
         settings.observeString(SettingsStore.THEME_MODE),
         settings.observeString(SettingsStore.PALETTE),
-        container.database.legacyImports().observe(CapacitorImporter.SOURCE),
-    ) { mode, palette, record ->
-        SettingsUiState(themeModeOf(mode), HfpsPalette.fromId(palette), legacyImport = record)
+    ) { mode, palette ->
+        SettingsUiState(themeModeOf(mode), HfpsPalette.fromId(palette))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
 
     fun setThemeMode(mode: ThemeMode) {

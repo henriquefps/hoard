@@ -123,7 +123,7 @@ import dev.hfps.hoard.app.ui.files.XmpExportRequest
 import dev.hfps.hoard.app.ui.files.rememberXmpExport
 import dev.hfps.hoard.designsystem.components.FileNameText
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
+import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.SecondaryButton
@@ -935,7 +935,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.sharesContent(
             }
             items(shares, key = { "share-" + it.name }) { share ->
                 ShareRow(share, location, nav, actions, readOnlyReasonText = null)
-                HfpsRowDivider(Modifier.padding(start = 68.dp))
+                ListDivider(Modifier.padding(start = 68.dp))
             }
             item(key = "open-by-name") {
                 Box(Modifier.padding(16.dp)) { SecondaryButton(stringResource(R.string.t_browse_open_share_by_name), onOpenByName, icon = PhosphorRegular.Plus) }

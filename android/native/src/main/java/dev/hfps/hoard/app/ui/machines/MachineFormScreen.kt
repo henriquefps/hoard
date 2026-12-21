@@ -65,6 +65,9 @@ import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsListRow
+import dev.hfps.hoard.designsystem.components.RowTone
 
 /** Machine colours (`machines.color`), Hoard 1's list. */
 val MACHINE_COLORS = listOf("blue", "violet", "rose", "green", "amber", "teal", "slate")
@@ -235,26 +238,23 @@ fun MachineFormScreen(viewModel: MachineFormViewModel, state: MachineFormState, 
                 }
 
                 if (!state.isNew) {
-                    Section(stringResource(R.string.t_machines_identity_title), stringResource(R.string.t_machines_identity_body)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(PhosphorRegular.Fingerprint, null, Modifier.size(20.dp), tint = HfpsTheme.colors.primary)
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    stringResource(if (state.pinnedGuid != null) R.string.t_machines_identity_pinned else R.string.t_machines_identity_not_pinned),
-                                    style = HfpsTheme.typography.body.copy(fontWeight = FontWeight.Medium),
-                                    color = HfpsTheme.colors.cardForeground,
-                                )
-                                Text(
-                                    state.pinnedGuid ?: stringResource(R.string.t_machines_identity_pins_on_connect),
-                                    style = HfpsTheme.typography.mono,
-                                    color = HfpsTheme.colors.mutedForeground,
-                                )
-                            }
-                            if (state.pinnedGuid != null) SecondaryButton(stringResource(R.string.t_machines_identity_repin), { repinning = true })
+                    HfpsGroup(title = stringResource(R.string.t_machines_identity_title), footnote = stringResource(R.string.t_machines_identity_body)) {
+                        HfpsListRow(
+                            title = stringResource(if (state.pinnedGuid != null) R.string.t_machines_identity_pinned else R.string.t_machines_identity_not_pinned),
+                            subtitle = state.pinnedGuid ?: stringResource(R.string.t_machines_identity_pins_on_connect),
+                        )
+                        if (state.pinnedGuid != null) {
+                            HfpsListRow(title = stringResource(R.string.t_machines_identity_repin), icon = PhosphorRegular.Fingerprint, tone = RowTone.Action, onClick = { repinning = true })
                         }
                     }
-                    Section(stringResource(R.string.t_machines_delete_section)) {
-                        SecondaryButton(stringResource(R.string.t_machines_delete_action), { deleting = true }, icon = PhosphorRegular.Trash)
+                    HfpsGroup(title = stringResource(R.string.t_machines_delete_section), footnote = stringResource(R.string.t_machines_delete_body)) {
+                        HfpsListRow(
+                            title = stringResource(R.string.t_machines_delete_action),
+                            icon = PhosphorRegular.Trash,
+                            tone = RowTone.Danger,
+                            onClick = { deleting = true },
+                            modifier = Modifier.testTag("machine-delete"),
+                        )
                     }
                 }
 

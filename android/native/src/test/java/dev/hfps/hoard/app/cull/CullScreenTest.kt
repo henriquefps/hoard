@@ -1,5 +1,6 @@
 package dev.hfps.hoard.app.cull
 
+import dev.hfps.hoard.app.Shots
 import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
@@ -87,7 +88,7 @@ class CullScreenTest {
     }
 
     private fun show(backend: FakeCullBackend, qualifiers: String = ShellScreenshotTest.PHONE, dark: Boolean = true, before: (CullViewModel) -> Unit = {}): CullViewModel {
-        RuntimeEnvironment.setQualifiers("+$qualifiers")
+        Shots.setQualifiers("+$qualifiers")
         val vm = vm(backend)
         settle()
         before(vm)
@@ -102,7 +103,7 @@ class CullScreenTest {
 
     private fun capture(name: String) {
         settle()
-        compose.onRoot().captureRoboImage("src/test/screenshots/$name.png")
+        compose.onRoot().captureRoboImage(Shots.path(name))
     }
 
     private fun analysed(): FakeCullBackend = FakeCullBackend(tmp.newFolder()).apply {
@@ -238,7 +239,7 @@ class CullScreenTest {
     }
 
     @Test fun settingsPhoneLight() {
-        RuntimeEnvironment.setQualifiers("+${ShellScreenshotTest.PHONE}")
+        Shots.setQualifiers("+${ShellScreenshotTest.PHONE}")
         compose.setContent { FixedNowTheme(darkTheme = false) { Samples2b.Toasts { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.background(HfpsTheme.colors.card).padding(16.dp)) { AssistSettingsFields(Samples2b.container) } } } }
         capture("cull_settings_phone_light")
     }

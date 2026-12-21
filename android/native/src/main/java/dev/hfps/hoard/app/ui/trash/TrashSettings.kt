@@ -1,9 +1,6 @@
 package dev.hfps.hoard.app.ui.trash
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -25,12 +22,14 @@ import androidx.compose.ui.unit.dp
 import dev.hfps.hoard.app.AppContainer
 import dev.hfps.hoard.app.R
 import dev.hfps.hoard.app.data.AppSettings
-import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.components.HfpsRowDivider
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.app.ui.settings.ChoiceGroup
+import dev.hfps.hoard.designsystem.components.HfpsGroup
+import dev.hfps.hoard.designsystem.components.HfpsFootnote
+import dev.hfps.hoard.designsystem.components.RowMark
 
 /** Settings › Trash (ADR 0023), bound to the app's settings. */
 @Composable
@@ -98,31 +97,20 @@ fun openMediaManagement(context: android.content.Context) {
 
 @Composable
 private fun MediaManagementRow(media: MediaManagement, onMedia: () -> Unit) {
-    androidx.compose.foundation.layout.Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("settings-media-management"),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.trash_settings_media), style = HfpsTheme.typography.body, color = HfpsTheme.colors.foreground)
-            Text(
-                stringResource(
-                    when (media) {
-                        MediaManagement.Allowed -> R.string.trash_settings_media_allowed
-                        MediaManagement.NotAllowed -> R.string.trash_settings_media_not_allowed
-                        MediaManagement.Unsupported -> R.string.trash_settings_media_unsupported
-                    },
-                ),
-                style = HfpsTheme.typography.ui,
-                color = HfpsTheme.colors.mutedForeground,
-            )
-        }
-        if (media != MediaManagement.Unsupported) {
-            dev.hfps.hoard.designsystem.components.SecondaryButton(
-                stringResource(if (media == MediaManagement.Allowed) R.string.trash_settings_media_change else R.string.trash_media_allow),
-                onMedia,
-            )
-        }
-    }
+    HfpsListRow(
+        title = stringResource(R.string.trash_settings_media),
+        subtitle = stringResource(
+            when (media) {
+                MediaManagement.Allowed -> R.string.trash_settings_media_allowed
+                MediaManagement.NotAllowed -> R.string.trash_settings_media_not_allowed
+                MediaManagement.Unsupported -> R.string.trash_settings_media_unsupported
+            },
+        ),
+        icon = PhosphorRegular.ShieldCheck,
+        mark = if (media == MediaManagement.Unsupported) null else RowMark.External,
+        onClick = if (media == MediaManagement.Unsupported) null else onMedia,
+        modifier = Modifier.testTag("settings-media-management"),
+    )
 }
 
 /** A new period deletes more than the current one: off → on, or fewer days. */
@@ -156,39 +144,26 @@ fun TrashSettingsContent(
     /** The photo server's auto-empty days when it lists `trash-actions` (null: no such server). */
     serverDays: Int? = null,
 ) {
-    Eyebrow(stringResource(R.string.trash_title), Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
-    HfpsListRow(
-        title = stringResource(R.string.trash_settings_open),
-        icon = PhosphorRegular.Trash,
-        onClick = onOpenTrash,
-        modifier = Modifier.testTag("settings-open-trash"),
-        trailing = { androidx.compose.material3.Icon(PhosphorRegular.CaretRight, null, Modifier.size(18.dp), tint = HfpsTheme.colors.mutedForeground) },
-    )
-    HfpsRowDivider(Modifier.padding(start = 54.dp))
-    dev.hfps.hoard.designsystem.components.HfpsSelect(
-        options = AppSettings.TRASH_AUTO_EMPTY_DAYS,
-        selected = days,
-        optionLabel = { option -> if (option == 0) stringResource(R.string.trash_settings_never) else stringResource(R.string.trash_settings_days, option) },
-        onSelect = onDays,
-        label = stringResource(R.string.trash_settings_auto),
-        enabled = !checking,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp).testTag("settings-trash-days"),
-    )
-    Text(
-        stringResource(if (serverDays != null) R.string.trash_settings_auto_hint_server else R.string.trash_settings_auto_hint),
-        style = HfpsTheme.typography.ui,
-        color = HfpsTheme.colors.mutedForeground,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-    )
-    if (serverDays != null) {
-        Text(
-            stringResource(R.string.trash_settings_server, serverDays),
-            style = HfpsTheme.typography.ui,
-            color = HfpsTheme.colors.mutedForeground,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("settings-trash-server"),
+    HfpsGroup {
+        HfpsListRow(
+            title = stringResource(R.string.trash_settings_open),
+            icon = PhosphorRegular.Trash,
+            mark = RowMark.Screen,
+            onClick = onOpenTrash,
+            modifier = Modifier.testTag("settings-open-trash"),
         )
     }
-    if (checking) Text(stringResource(R.string.trash_checking), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(horizontal = 16.dp))
-    MediaManagementRow(media, onMedia)
-    HfpsRowDivider(Modifier.padding(top = 8.dp))
+    ChoiceGroup(
+        title = stringResource(R.string.trash_settings_auto),
+        options = AppSettings.TRASH_AUTO_EMPTY_DAYS,
+        selected = days,
+        label = { option -> if (option == 0) stringResource(R.string.trash_settings_never) else stringResource(R.string.trash_settings_days, option) },
+        onSelect = onDays,
+        footnote = stringResource(if (serverDays != null) R.string.trash_settings_auto_hint_server else R.string.trash_settings_auto_hint),
+        enabled = !checking,
+        modifier = Modifier.testTag("settings-trash-days"),
+    )
+    if (serverDays != null) HfpsFootnote(stringResource(R.string.trash_settings_server, serverDays), Modifier.testTag("settings-trash-server"))
+    if (checking) HfpsFootnote(stringResource(R.string.trash_checking))
+    HfpsGroup(title = stringResource(R.string.trash_settings_media_group)) { MediaManagementRow(media, onMedia) }
 }

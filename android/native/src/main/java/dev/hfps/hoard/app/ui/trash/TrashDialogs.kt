@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -44,6 +43,9 @@ import dev.hfps.hoard.server.trash.MovePreview
 import dev.hfps.hoard.server.trash.MoveResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import dev.hfps.hoard.designsystem.components.DestructiveButton
+import dev.hfps.hoard.designsystem.components.SecondaryButton
+import dev.hfps.hoard.designsystem.components.PrimaryButton
 
 /** What a trash dialog moves: [paths] of [folder] in [location] (the trash adds each shot's other files and sidecars). */
 data class TrashRequest(val location: BrowseLocation, val folder: String, val paths: List<String>)
@@ -260,7 +262,7 @@ fun MoveToTrashDialog(
             title = stringResource(R.string.trash_title),
             onDismiss = onDismiss,
             confirm = {},
-            dismiss = { TextButton(onDismiss) { Text(stringResource(R.string.t_common_cancel), color = HfpsTheme.colors.foreground) } },
+            dismiss = { SecondaryButton(stringResource(R.string.t_common_cancel), onDismiss) },
         ) {
             Text(stringResource(R.string.trash_preparing), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
             Spacer(Modifier.height(12.dp))
@@ -269,7 +271,7 @@ fun MoveToTrashDialog(
         is Step.PrepareFailed -> HoardDialog(
             title = stringResource(R.string.trash_title),
             onDismiss = onDismiss,
-            confirm = { TextButton(onDismiss) { Text(stringResource(R.string.t_common_close), color = HfpsTheme.colors.primary) } },
+            confirm = { PrimaryButton(stringResource(R.string.t_common_close), onDismiss) },
         ) {
             Text(stringResource(s.message), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
         }
@@ -284,12 +286,10 @@ fun MoveToTrashDialog(
                 onDismiss = onDismiss,
                 confirm = {
                     if (count > 0) {
-                        TextButton({ run(s.plans, s.server) }, Modifier.testTag("trash-confirm")) {
-                            Text(stringResource(R.string.trash_confirm_action), color = HfpsTheme.colors.primary, style = HfpsTheme.typography.ui.copy(fontWeight = FontWeight.SemiBold))
-                        }
+                        PrimaryButton(stringResource(R.string.trash_confirm_action), { run(s.plans, s.server) }, modifier = Modifier.testTag("trash-confirm"))
                     }
                 },
-                dismiss = { TextButton(onDismiss) { Text(stringResource(if (count == 0) R.string.t_common_close else R.string.t_common_cancel), color = HfpsTheme.colors.foreground) } },
+                dismiss = { SecondaryButton(stringResource(if (count == 0) R.string.t_common_close else R.string.t_common_cancel), onDismiss) },
             ) {
                 if (plan.units.isNotEmpty() || plan.refused.isNotEmpty() || s.server == null) {
                     TrashConfirmBody(plan, s.plans.map { (r, p) -> trashWhere(r.location, p) }.distinct().joinToString(", "), autoDays)
@@ -303,7 +303,7 @@ fun MoveToTrashDialog(
             title = stringResource(R.string.trash_running),
             onDismiss = {},
             confirm = {},
-            dismiss = { TextButton({ container.trash.cancel(); container.trash.server.cancel() }) { Text(stringResource(R.string.t_common_cancel), color = HfpsTheme.colors.foreground) } },
+            dismiss = { SecondaryButton(stringResource(R.string.t_common_cancel), { container.trash.cancel(); container.trash.server.cancel() }) },
         ) {
             val serverProgress by container.trash.server.progress.collectAsState()
             val sp = serverProgress
@@ -314,8 +314,7 @@ fun MoveToTrashDialog(
             onDismiss = { if (!s.retrying) finish(s.trashed, emptyList()) },
             confirm = {
                 if (s.result.failed.isNotEmpty()) {
-                    TextButton(
-                        {
+                    PrimaryButton(stringResource(R.string.trash_server_retry), {
                             step = s.copy(retrying = true)
                             scope.launch {
                                 val again = s.result.merge(container.trash.server.move(s.result.retryable))
@@ -323,15 +322,10 @@ fun MoveToTrashDialog(
                                 val trashed = (s.trashed + movedUnits(s.serverUnits, again.moved)).distinct()
                                 step = Step.ServerDone(again, trashed, s.serverUnits)
                             }
-                        },
-                        enabled = !s.retrying,
-                        modifier = Modifier.testTag("trash-retry-failed"),
-                    ) {
-                        Text(stringResource(R.string.trash_server_retry), color = HfpsTheme.colors.primary, style = HfpsTheme.typography.ui.copy(fontWeight = FontWeight.SemiBold))
-                    }
+                        }, enabled = !s.retrying, modifier = Modifier.testTag("trash-retry-failed"))
                 }
             },
-            dismiss = { TextButton({ finish(s.trashed, emptyList()) }, enabled = !s.retrying) { Text(stringResource(R.string.t_common_close), color = HfpsTheme.colors.foreground) } },
+            dismiss = { SecondaryButton(stringResource(R.string.t_common_close), { finish(s.trashed, emptyList()) }, enabled = !s.retrying) },
         ) {
             if (s.retrying) LinearProgressIndicator(Modifier.fillMaxWidth(), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted)
             ServerResultBody(s.result, phoneSelected)
@@ -346,25 +340,17 @@ fun MoveToTrashDialog(
                 onDismiss = { if (!busy) finish(s.trashed, emptyList()) },
                 // Keep is the default (the confirm slot); deleting for good is the other choice, never the default.
                 confirm = {
-                    TextButton({ finish(s.trashed, emptyList()) }, enabled = !busy, modifier = Modifier.testTag("trash-keep")) {
-                        Text(stringResource(R.string.trash_keep), color = HfpsTheme.colors.primary, style = HfpsTheme.typography.ui.copy(fontWeight = FontWeight.SemiBold))
-                    }
+                    SecondaryButton(stringResource(R.string.trash_keep), { finish(s.trashed, emptyList()) }, enabled = !busy, modifier = Modifier.testTag("trash-keep"))
                 },
                 dismiss = {
-                    TextButton(
-                        {
+                    DestructiveButton(stringResource(R.string.trash_delete_permanently), {
                             busy = true
                             scope.launch {
                                 val deleted = s.units.flatMap { (r, units) -> container.trash.deletePermanently(r.location, units) }
                                 toaster.show(res.getQuantityString(R.plurals.trash_deleted_permanently, deleted.size, deleted.size.toString()))
                                 finish(s.trashed, deleted)
                             }
-                        },
-                        enabled = !busy,
-                        modifier = Modifier.testTag("trash-delete-permanently"),
-                    ) {
-                        Text(stringResource(R.string.trash_delete_permanently), color = HfpsTheme.colors.destructive)
-                    }
+                        }, enabled = !busy, modifier = Modifier.testTag("trash-delete-permanently"))
                 },
             ) {
                 PermanentDeleteBody(s.all, s.units.map { placeOf(it.first.location) }.distinct().joinToString(", "), first.kind == dev.hfps.hoard.app.files.LocationKind.Device, s.reason, shots)

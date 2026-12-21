@@ -74,10 +74,6 @@
     <string name="palette_graphite">Grafite</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_version">Versão</string>
-    <string name="settings_import">Dados do Hoard 1</string>
-    <string name="settings_import_done">Importados em %1$s</string>
-    <string name="settings_import_none">Nada para importar (instalação nova)</string>
-    <string name="settings_import_pending">Não importados</string>
     <string name="settings_licences">Licenças de código aberto</string>
     <string name="settings_licences_subtitle">O Hoard é software livre (AGPL-3.0)</string>
     <string name="licences_title">Licenças</string>
@@ -423,7 +419,6 @@
     <string name="trash_settings_media_allowed">Permitido: o Android não pergunta antes de cada envio para a lixeira, restauração ou exclusão.</string>
     <string name="trash_settings_media_not_allowed">Não permitido: o Android pede confirmação toda vez que o Hoard move fotos do celular para a lixeira dele.</string>
     <string name="trash_settings_media_unsupported">Precisa do Android 12 ou mais recente.</string>
-    <string name="trash_settings_media_change">Alterar</string>
     <string name="trash_expires">O Android os apaga em %1$s</string>
     <string name="trash_reason_folder">a lixeira do Android aceita arquivos, não pastas</string>
     <plurals name="trash_permanent_folders">
@@ -1159,4 +1154,33 @@
         <item quantity="other">%1$s itens de backup (%2$s) só podem ser apagados pela galeria web.</item>
     </plurals>
     <string name="trash_reason_server_trash_only">é uma foto do servidor de fotos: restaure ou apague pela tela Lixeira (passa pelo servidor de fotos)</string>
+
+    <!-- Grouped settings, lists and sheets -->
+    <string name="settings_intro">Como o Hoard trabalha com o servidor de fotos, este celular e os seus arquivos.</string>
+    <string name="settings_group_library">Fotos e armazenamento</string>
+    <string name="settings_group_app">Preferências</string>
+    <string name="settings_appearance_intro">A aparência do Hoard e o idioma em que ele fala com você.</string>
+    <string name="settings_about_intro">Esta cópia do Hoard e as licenças do que ela inclui.</string>
+    <string name="settings_licence_group">Licença</string>
+    <string name="cull_xmp_group">Arquivos XMP</string>
+    <string name="settings_backup_intro">O que este celular guarda no servidor de fotos, quais pastas dele aparecem na Galeria e o acesso do Hoard ao armazenamento.</string>
+    <string name="settings_storage_intro">O que o Hoard guarda neste celular para mostrar fotos mais rápido e entregá-las ao Reveal.</string>
+    <string name="settings_trash_intro">O que você apaga no Hoard espera na lixeira antes de sumir de vez.</string>
+    <string name="settings_browsing_intro">Como as pastas são listadas e o que uma cópia faz quando o arquivo já existe.</string>
+    <string name="server_pairing">Pareamento</string>
+    <string name="server_unpair_hint">O Hoard esquece este servidor e o que guardou dele. O servidor mantém tudo.</string>
+    <string name="server_cache_used">Em uso</string>
+    <string name="server_originals_limit">Espaço para originais guardados</string>
+    <string name="trash_settings_media_group">Lixeira do celular</string>
+    <string name="licences_intro">O software com que o Hoard é feito e a licença de cada um.</string>
+    <string name="compress_settings_intro">O servidor de fotos reduz vídeos na GPU; aqui ficam os trabalhos, as pastas que ele comprime sozinho e o que ele já fez.</string>
+    <string name="compress_summary">Resumo</string>
+    <string name="transfers_clear_group">Histórico</string>
+    <string name="transfers_clear_title">Limpar as transferências concluídas?</string>
+    <string name="transfers_clear_body">Tira desta lista as transferências concluídas, com falha e canceladas. Os arquivos ficam onde estão.</string>
+    <string name="trash_empty_group">Esvaziar</string>
+    <string name="trash_empty_hint">Apaga de vez tudo o que está na lixeira, em todo lugar que o Hoard alcança agora.</string>
+    <string name="gallery_filters_intro">Mostre só as fotos que combinam; cada escolha vale na hora.</string>
+    <string name="gallery_devices_intro">Escolha um celular, uma unidade ou uma pasta para ver o backup dele na Galeria. Nada é baixado.</string>
+    <string name="backup_intro">O que este celular guarda no servidor de fotos, e quando.</string>
 </resources>

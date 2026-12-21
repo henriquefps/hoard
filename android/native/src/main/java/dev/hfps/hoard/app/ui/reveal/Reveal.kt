@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -37,6 +36,7 @@ import dev.hfps.hoard.app.ui.common.HoardDialog
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.errorTitle
 import dev.hfps.hoard.app.ui.transfers.NotificationsPermission
+import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.smb.ErrorCode
 import dev.hfps.hoard.smb.share.RevealHandoff
@@ -45,6 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.hfps.hoard.designsystem.components.PrimaryButton
 
 /** Batches above this many files ask first (Reveal lists them all in one hand-off). */
 const val REVEAL_CONFIRM_ABOVE = 200
@@ -167,9 +168,7 @@ private fun RevealCopyDialog(progress: LiveTransfer, onCancel: () -> Unit) {
         title = stringResource(R.string.reveal_copy_title),
         onDismiss = {},
         confirm = {
-            TextButton(onCancel, modifier = Modifier.testTag("reveal-copy-cancel")) {
-                Text(stringResource(R.string.t_common_cancel), color = HfpsTheme.colors.primary)
-            }
+            SecondaryButton(stringResource(R.string.t_common_cancel), onCancel, modifier = Modifier.testTag("reveal-copy-cancel"))
         },
     ) {
         Text(stringResource(R.string.reveal_copy_body), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
