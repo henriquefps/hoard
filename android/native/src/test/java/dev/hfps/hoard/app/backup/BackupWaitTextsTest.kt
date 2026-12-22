@@ -29,6 +29,5 @@ class BackupWaitTextsTest {
         val pt = res("pt")
         assertThat(pt.getString(R.string.backup_restarted)).isEqualTo("O backup deste celular no servidor de fotos foi apagado; o Hoard está fazendo o backup de novo")
         assertThat(pt.getString(R.string.backup_status_waiting_full, "2,1 GB")).isEqualTo("Aguardando: o disco do servidor de fotos está cheio (2,1 GB livres)")
-        assertThat(pt.getQuantityString(R.plurals.compress_wait_count, 2, "2")).isEqualTo("2 aguardando espaço livre")
     }
 }

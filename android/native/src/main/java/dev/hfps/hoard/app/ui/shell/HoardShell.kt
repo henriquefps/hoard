@@ -318,6 +318,7 @@ fun HoardShell(container: AppContainer) {
                                     onBack = { navController.popBackStack() },
                                     onOpenFolder = { navController.navigate(BackupFolderRoute(it)) },
                                     onFreeUp = { navController.navigate(FreeUpRoute) { launchSingleTop = true } },
+                                    onThisPhone = { openPage(SettingsPage.Server) },
                                 )
                             }
                             composable<FreeUpRoute> { dev.hfps.hoard.app.ui.backup.FreeUpScreen(container, onBack = { navController.popBackStack() }) }

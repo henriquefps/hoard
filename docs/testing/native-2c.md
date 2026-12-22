@@ -179,3 +179,18 @@ differs and why; nothing is missing without a reason.
 - The language applied from an imported `language` row on a real upgrade (JVM-tested parsing; the mirror is new in this
   PR, so no Hoard 1 database has the row yet).
 - Reveal opening the photos: its debug build crashed in its own editor in 2b; this run only checks the hand-off.
+
+## A selection in culling: trash, Export XMP, Edit in Reveal (ADR 0026 B, 2026-12-21)
+
+`Pixel_API_36`, pt-BR, 12 synthetic JPEGs in `DCIM/100MSDCF` (06 to 09 a burst, 0.2 s apart), sidecars next to 02, 04, 07 and
+11. Selected: 02 (a pick), 04 (unmarked) and the stacked burst; More › Move to trash says "6 photos", "9 files (926 KB)".
+
+| | In the folder | In the phone's trash (`.trashed-…` files) |
+| --- | --- | --- |
+| Before | 01–12 `.JPG`; 02, 04, 07, 11 `.xmp` | — |
+| After Move to trash | 01, 03, 05, 10, 11, 12 `.JPG`; 11 `.xmp` | 02, 04, 06, 07, 08, 09 `.JPG`; 02, 04, 07 `.xmp` |
+| After Trash › DCIM/100MSDCF › Restore | as before: same names, sizes and times, 16 of 16 MD5 sums equal | — |
+
+- **Export XMP** on 02 (picked) and 05 (unmarked): "1 XMP file written": 02's, merged into the sidecar it had; 05 has no
+  decision, so nothing is written for it.
+- **Edit in Reveal** on the same two: Reveal's debug build opens with exactly those two, 02 as picked.

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -483,6 +484,7 @@ fun CullViewer(
                                 onSwipeDecide = { vm.setSwipeDecide(it) },
                                 onEditInReveal = onEditInReveal?.let { { it(current) } },
                                 extra = extras?.topActions?.let { actions -> { actions(current) } },
+                                menuItems = extras?.menuItems?.let { items -> { close -> items(current, close) } },
                             )
                         }
                         MessagePill(if (chrome) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))
@@ -562,6 +564,7 @@ private fun TopBar(
     onSwipeDecide: (Boolean) -> Unit,
     onEditInReveal: (() -> Unit)?,
     extra: (@Composable RowScope.() -> Unit)? = null,
+    menuItems: (@Composable ColumnScope.(() -> Unit) -> Unit)? = null,
 ) {
     Row(
         Modifier.fillMaxWidth().background(ViewerColors.scrim).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).height(56.dp).padding(horizontal = 4.dp),
@@ -588,6 +591,7 @@ private fun TopBar(
                 if (onCompare != null) MenuItem(stringResource(R.string.t_cull_compare_open), PhosphorRegular.Columns, { menu = false; onCompare() })
                 MenuItem(stringResource(R.string.t_cull_auto_advance), if (autoAdvance) PhosphorRegular.CheckSquare else PhosphorRegular.Square, { onAutoAdvance(!autoAdvance) })
                 MenuItem(stringResource(R.string.t_cull_viewer_swipe_decide), if (swipeDecide) PhosphorRegular.CheckSquare else PhosphorRegular.Square, { onSwipeDecide(!swipeDecide) })
+                menuItems?.invoke(this) { menu = false }
                 if (onEditInReveal != null) {
                     HorizontalDivider(color = HfpsTheme.colors.hairline)
                     MenuItem(stringResource(R.string.t_reveal_edit), PhosphorRegular.SlidersHorizontal, { menu = false; onEditInReveal() })
@@ -901,6 +905,8 @@ class ViewerExtras(
     val topActions: (@Composable RowScope.(Shot) -> Unit)? = null,
     /** Over the photo (a play button). */
     val overlay: (@Composable BoxScope.(Shot) -> Unit)? = null,
+    /** In ⋯, before Edit in Reveal (its items close the menu with the function they get). */
+    val menuItems: (@Composable ColumnScope.(Shot, () -> Unit) -> Unit)? = null,
     /** When it changes, the shot's image is loaded again (Edited / Original). */
     val imageKey: ((Shot) -> Any?)? = null,
     /** Where the shot is, for its details. */

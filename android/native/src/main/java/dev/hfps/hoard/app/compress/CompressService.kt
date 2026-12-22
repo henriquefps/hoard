@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.UUID
 
 /** One part of a compression: a target and what to take there (a Gallery selection may hold NAS and backup videos). */
@@ -112,6 +113,9 @@ class CompressService(
         combine(features, info) { f, i -> CompressGate.offer(f, i, target) }.stateIn(scope, SharingStarted.Eagerly, CompressOffer.Hidden)
 
     private val compressing = MutableStateFlow<Set<String>>(emptySet())
+
+    /** Item ids of the videos in an unfinished job. */
+    val busy: StateFlow<Set<String>> get() = compressing
 
     /** Item id → badge: outputs whose original is still in the trash, and videos in an unfinished job. */
     val badges: StateFlow<Map<String, CompressBadge>> = combine(
@@ -190,6 +194,32 @@ class CompressService(
             backup.takeIf { it.isNotEmpty() }?.let { CompressPart(Compress.TARGET_BACKUP, CompressSelect(itemIds = it), it.size) },
         )
         parts to (entries.count { it.kind == Kind.Video } - phone.size - nas.size - backup.size)
+    }
+
+    /**
+     * The largest videos left to compress, at most [LargestVideos.SHOWN] (ADR 0026 D): from the items the last sync
+     * brought. The server's estimate then says which of them it would skip (compressed by another tool, too little to
+     * save); without its answer they stay.
+     */
+    suspend fun largest(): List<LargeVideo> = withContext(Dispatchers.IO) {
+        val targets = listOf(Compress.TARGET_NAS to nasOffer, Compress.TARGET_BACKUP to backupOffer, Compress.TARGET_PHONE to phoneOffer)
+            .filter { it.second.value == CompressOffer.Ready }.map { it.first }.toSet()
+        if (targets.isEmpty()) return@withContext emptyList()
+        val items = gallery.db.items().observeRows().first().filter { it.kind == "video" }.mapNotNull { row ->
+            gallery.db.items().json(row.id)?.let { runCatching { ServerJson.decodeFromString(Item.serializer(), it) }.getOrNull() }?.let { it to row.folder }
+        }
+        val out = ArrayList<LargeVideo>()
+        for (chunk in LargestVideos.candidates(items, compressing.value, targets, gallery.db.account().get()?.physicalDeviceId).chunked(ESTIMATE_CHUNK).take(ESTIMATE_CHUNKS)) {
+            val skipped = try {
+                LargestVideos.parts(chunk).flatMap { pages(it, Compress.PROFILE_SAME) }.flatMap { it.items }.filter { it.decision == "skip" }.map { it.itemId }.toSet()
+            } catch (e: IOException) {
+                out += chunk
+                break
+            }
+            out += chunk.filter { it.id !in skipped }
+            if (out.size >= LargestVideos.SHOWN) break
+        }
+        out.take(LargestVideos.SHOWN)
     }
 
     /** A backed-up phone folder of this phone (Settings › Backup): its root, and a folder inside it ("" = the root). */
@@ -299,6 +329,8 @@ class CompressService(
     companion object {
         private const val TAG = "HoardCompress"
         const val MAX_PAGES = 40
+        private const val ESTIMATE_CHUNK = 50
+        private const val ESTIMATE_CHUNKS = 4
         const val MAX_WAITS = 15
         const val PENDING_WAIT_MS = 2_000L
     }

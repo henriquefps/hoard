@@ -86,18 +86,23 @@ fun <T> ChoiceRow(
 
 /** An access Android gives Hoard: "Allowed" or "Not allowed"; its sheet says what that means and opens Android's screen. */
 @Composable
-fun AccessRow(title: String, allowed: Boolean, explanation: String, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun AccessRow(title: String, allowed: Boolean, explanation: String, onOpen: () -> Unit, modifier: Modifier = Modifier) =
+    AccessRow(title, stringResource(if (allowed) R.string.settings_allowed else R.string.settings_not_allowed), explanation, onOpen, modifier)
+
+/** The same under another name: what the access changes here ([title], [value]); the sheet is the access's ([sheetTitle]). */
+@Composable
+fun AccessRow(title: String, value: String, explanation: String, onOpen: () -> Unit, modifier: Modifier = Modifier, sheetTitle: String = title) {
     var open by remember { mutableStateOf(false) }
     HfpsListRow(
         title = title,
-        value = stringResource(if (allowed) R.string.settings_allowed else R.string.settings_not_allowed),
+        value = value,
         mark = RowMark.Screen,
         onClick = { open = true },
         modifier = modifier,
     )
     if (open) {
         ConfirmDialog(
-            title = title,
+            title = sheetTitle,
             body = explanation,
             confirmLabel = stringResource(R.string.t_storage_access_open_settings),
             onDismiss = { open = false },

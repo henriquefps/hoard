@@ -61,6 +61,10 @@ import dev.hfps.hoard.app.gallery.Source
 import dev.hfps.hoard.app.route.errorCodeOf
 import dev.hfps.hoard.app.ui.browse.findActivity
 import dev.hfps.hoard.app.ui.common.LocalToaster
+import dev.hfps.hoard.app.ui.common.MenuItem
+import dev.hfps.hoard.app.ui.compress.CompressRequest
+import dev.hfps.hoard.app.ui.compress.CompressSheet
+import dev.hfps.hoard.server.compress.CompressOffer
 import dev.hfps.hoard.app.ui.common.errorTitle
 import dev.hfps.hoard.app.ui.cull.ViewerExtras
 import dev.hfps.hoard.app.ui.cull.ViewerStart
@@ -68,6 +72,7 @@ import dev.hfps.hoard.app.ui.cull.CullViewer
 import dev.hfps.hoard.app.ui.cull.accept
 import dev.hfps.hoard.app.ui.reveal.rememberReveal
 import dev.hfps.hoard.designsystem.icons.PhosphorFill
+import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsMedia
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.smb.ErrorCode
@@ -126,6 +131,11 @@ fun GalleryViewer(container: AppContainer, gallery: GalleryViewModel, open: Gall
 
     LaunchedEffect(vm) { vm.setStack(false) }
     var saving by remember { mutableStateOf<GalleryEntry?>(null) }
+    // A video the server knows and has not compressed (ADR 0026 D).
+    val badges by container.compress.badges.collectAsStateWithLifecycle()
+    val offers = listOf(container.compress.nasOffer, container.compress.backupOffer, container.compress.phoneOffer).map { it.collectAsStateWithLifecycle().value }
+    val compressible = { entry: GalleryEntry -> entry.isVideo && entry.itemId != null && entry.itemId !in badges && offers.any { it != CompressOffer.Hidden } }
+    var compressing by remember { mutableStateOf<CompressRequest?>(null) }
     val paired = container.gallery.account.collectAsState(initial = null).value != null
 
     val ready = view.core.status == CullStatus.Ready && view.core.metadataDone
@@ -208,6 +218,18 @@ fun GalleryViewer(container: AppContainer, gallery: GalleryViewModel, open: Gall
                 )
             }
         },
+        menuItems = { shot, close ->
+            val entry = byKey[shot.id]
+            if (entry != null && compressible(entry)) {
+                MenuItem(stringResource(R.string.gallery_action_compress), PhosphorRegular.ArrowsIn, {
+                    close()
+                    scope.launch {
+                        val (parts, left) = container.compress.partsOf(listOf(entry))
+                        compressing = CompressRequest(parts, left)
+                    }
+                }, modifier = Modifier.testTag("gallery-viewer-compress"))
+            }
+        },
         overlay = { shot -> PlayButton(byKey[shot.id], onPlay = { playing = it }) },
         place = { shot -> byKey[shot.id]?.takeIf { paired }?.let { stringResource(sourceText(it.source)) } },
         imageKey = { shot -> if (backend != null && shot.id in backend.showOriginal) "o$variant" else "e$variant" },
@@ -228,6 +250,7 @@ fun GalleryViewer(container: AppContainer, gallery: GalleryViewModel, open: Gall
         extras = extras,
     )
     reveal.Dialogs()
+    compressing?.let { CompressSheet(container, it, onDismiss = { compressing = null }) }
     saving?.let { entry -> SaveToDeviceSheet(container, listOf(entry), onDismiss = { saving = null }) }
     playing?.let { entry -> VideoPlayer(container, entry, onClose = { playing = null }) }
 }

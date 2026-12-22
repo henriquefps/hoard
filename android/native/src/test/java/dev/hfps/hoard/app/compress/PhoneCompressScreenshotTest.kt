@@ -49,6 +49,7 @@ import androidx.compose.ui.test.performClick
 import com.google.common.truth.Truth.assertThat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,11 +98,11 @@ class PhoneCompressScreenshotTest {
         Sheet { CompressSheetContent(CompressSheetState(Compress.TARGET_PHONE, profiles, loading = false), listOf(Compress.TARGET_PHONE), 0, 30, unavailable = CompressGate.REASON_PHONE_ALL_FILES) }
     }
 
-    // --- Settings › Compress videos › This phone ---
+    // --- Compress videos: what needs the owner, and this phone's part of "Now" ---
 
     private fun row(id: String, name: String, state: String, error: String? = null, from: Long = 1_480_000_000, to: Long = 210_000_000, updated: Long = 0, report: String = PhoneReport.REPLACED, abandon: String? = null, direction: String = Compress.DIRECTION_COMPRESS) =
         CompressPhoneEntity(
-            id = id, volume = "primary", path = "DCIM/Camera/$name", absolute = "/storage/emulated/0/DCIM/Camera/$name", direction = direction,
+            id = id, jobId = "p1", volume = "primary", path = "DCIM/Camera/$name", absolute = "/storage/emulated/0/DCIM/Camera/$name", direction = direction,
             sourceFingerprint = "v1:a", sourceSha256 = "a", sourceSize = from, targetFingerprint = "v1:b", targetSha256 = "b", targetSize = to,
             state = state, error = error, report = report, abandonReason = abandon, updatedAt = updated,
         )
@@ -137,6 +138,12 @@ class PhoneCompressScreenshotTest {
     @Test fun settingsTabletLight() = shoot("compress_phone_settings_tablet_light", TABLET) { CompressSettingsContent(settings, onBack = {}) }
     @Test fun settingsTabletDark() = shoot("compress_phone_settings_tablet_dark", TABLET, dark = true) { CompressSettingsContent(settings, onBack = {}) }
 
+    @Test fun settingsPhonePt() = shoot("compress_phone_settings_phone_pt", "pt-rBR-$PHONE") { CompressSettingsContent(settings, onBack = {}) }
+    @Test fun settingsPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        shoot("compress_phone_settings_phone_pt_font200", "pt-rBR-w390dp-h2000dp-xhdpi") { CompressSettingsContent(settings, onBack = {}) }
+    }
+
     @Test fun settingsNoAllFilesPhoneLight() = shoot("compress_phone_settings_no_all_files_phone_light") {
         CompressSettingsContent(
             settings.copy(overview = CompressOverview(emptyList(), emptyList(), emptyList()), phone = PhoneCompressUi(offer = CompressOffer.Unavailable(CompressGate.REASON_PHONE_ALL_FILES))),
@@ -160,18 +167,23 @@ class PhoneCompressScreenshotTest {
     }
 
     @Test
-    fun theSettingsBannerStartsTheConsentStepAndTheWarningFollowsAWrite() {
+    fun needsYouStartsTheConsentStepOnceAndTheWarningFollowsAWrite() {
         var allowed = 0
         var ui by androidx.compose.runtime.mutableStateOf(settings)
         compose.setContent { FixedNowTheme(darkTheme = false) { CompressSettingsContent(ui, onBack = {}, onAllow = { allowed++ }) } }
-        compose.onNodeWithText("3 compressed videos are ready to replace on this phone").assertExists()
-        compose.onNodeWithTag("compress-ready-continue").performClick()
+        compose.onNodeWithText("2 videos are ready. Replacing them frees 2.8 GB on this phone.").assertExists()
+        compose.onNodeWithText("1 original is ready to go back. It takes 622 MB more on this phone.").assertExists()
+        // The Gallery's banner for the same step is not repeated here.
+        compose.onNodeWithTag("compress-ready-banner").assertDoesNotExist()
+        compose.onNodeWithTag("compress-phone-allow").performClick()
         assertThat(allowed).isEqualTo(1)
+        compose.onNodeWithTag("compress-stage", useUnmergedTree = true).assertTextEquals("Downloading to this phone, 3 of 5")
         compose.onNodeWithTag("compress-phone-writing-warning").assertDoesNotExist()
         // A write in progress (or a started one waiting to be redone): the uninstall / clear storage warning.
         ui = settings.copy(phone = PhoneCompressUi(PhoneOverview.of(listOf(row("3", "PXL_1.mp4", PhoneState.WRITING).copy(writeStarted = true, nextAttemptAt = 9, error = PhoneError.SPACE))), offer = CompressOffer.Ready))
         compose.waitForIdle()
-        compose.onNodeWithTag("compress-ready-banner").assertDoesNotExist()
+        compose.onNodeWithTag("compress-phone-consent").assertDoesNotExist()
         compose.onNodeWithTag("compress-phone-writing-warning").assertExists()
+        compose.onNodeWithTag("compress-stage", useUnmergedTree = true).assertTextEquals("Waiting to try again: not enough free space on the phone")
     }
 }

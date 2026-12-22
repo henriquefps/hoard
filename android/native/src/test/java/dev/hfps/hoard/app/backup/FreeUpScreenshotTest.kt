@@ -129,7 +129,6 @@ class FreeUpScreenshotTest {
             listOf(BackupCountRow("r1", BackupState.STORED, null, 12_000, 52_000_000_000), BackupCountRow("r1", BackupState.QUEUED, null, 34, 428_800_000)),
         ),
         rules = BackupRules(),
-        now = now,
         freeUpSupported = true,
         freed = FreedTotal(4_210, 18_400_000_000),
         revealNotGrouped = true,
