@@ -56,7 +56,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
-import dev.hfps.hoard.designsystem.components.RowMark
 import dev.hfps.hoard.designsystem.components.HfpsGroup
 import dev.hfps.hoard.designsystem.components.HfpsGroupedScaffold
 import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
@@ -340,19 +339,4 @@ private fun RunningJob(job: CompressJob, wait: SpaceWait?, onPause: (CompressJob
             GhostButton(stringResource(R.string.compress_cancel), { onCancel(job) }, modifier = Modifier.testTag("compress-cancel"))
         }
     }
-}
-
-/** Settings › Photo server's "Compress videos" row: shown with the feature (or while the server reports compression). */
-@Composable
-fun CompressSettingsRow(container: AppContainer, onOpen: () -> Unit) {
-    val visible by container.compress.settingsVisible.collectAsState()
-    if (!visible) return
-    HfpsListRow(
-        title = stringResource(R.string.compress_title),
-        subtitle = stringResource(R.string.compress_settings_summary),
-        icon = PhosphorRegular.ArrowsIn,
-        mark = RowMark.Screen,
-        onClick = onOpen,
-        modifier = Modifier.testTag("settings-compress"),
-    )
 }

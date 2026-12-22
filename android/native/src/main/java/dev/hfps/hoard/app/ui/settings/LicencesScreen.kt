@@ -33,7 +33,7 @@ val LICENCES = listOf(
 
 @Composable
 fun LicencesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    SettingsPageScaffold(stringResource(R.string.licences_title), onBack, modifier, intro = stringResource(R.string.licences_intro)) {
+    SettingsPageScaffold(stringResource(R.string.licences_title), onBack, modifier) {
         HfpsGroup {
             LICENCES.forEach { licence ->
                 HfpsListRow(title = stringResource(licence.name), subtitle = stringResource(licence.licence))

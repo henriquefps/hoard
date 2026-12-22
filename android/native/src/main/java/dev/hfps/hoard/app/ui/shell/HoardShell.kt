@@ -66,7 +66,6 @@ import dev.hfps.hoard.app.transfers.PasteProblem
 import dev.hfps.hoard.app.transfers.TREE_LOCATION_ID
 import dev.hfps.hoard.app.transfers.pasteProblem
 import dev.hfps.hoard.app.ui.browse.BrowseNav
-import dev.hfps.hoard.app.ui.browse.findActivity
 import dev.hfps.hoard.app.ui.browse.BrowseScreen
 import dev.hfps.hoard.app.ui.browse.BrowseViewModel
 import dev.hfps.hoard.app.ui.common.BottomBarSlot
@@ -87,8 +86,9 @@ import dev.hfps.hoard.app.ui.machines.MachineFormScreen
 import dev.hfps.hoard.app.ui.machines.MachineFormViewModel
 import dev.hfps.hoard.app.ui.save.SaveScreen
 import dev.hfps.hoard.app.ui.settings.LicencesScreen
+import dev.hfps.hoard.app.ui.settings.SettingsHost
+import dev.hfps.hoard.app.ui.settings.SettingsNav
 import dev.hfps.hoard.app.ui.settings.SettingsPage
-import dev.hfps.hoard.app.ui.settings.SettingsScreen
 import dev.hfps.hoard.app.ui.settings.SettingsViewModel
 import dev.hfps.hoard.app.ui.storage.StorageAccessIntents
 import dev.hfps.hoard.app.ui.storage.StorageAccessScreen
@@ -145,12 +145,10 @@ fun HoardShell(container: AppContainer) {
     val snackbar = remember { SnackbarHostState() }
     val toaster = rememberToaster(snackbar)
     val actions = remember { FileActions(container) }
-    val context = LocalContext.current
     val res = androidx.compose.ui.platform.LocalResources.current
     val phoneName = stringResource(R.string.t_locations_internal)
     val driveName = stringResource(R.string.t_locations_drive)
     val openSave by ShellRequests.openSave.collectAsState()
-    val scope = rememberCoroutineScope()
     LaunchedEffect(openSave) {
         if (openSave) {
             ShellRequests.openSave.value = false
@@ -174,6 +172,17 @@ fun HoardShell(container: AppContainer) {
     val windowWidth = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() }
     fun openTransfers() {
         if (usesTransfersSheet(windowWidth)) transfersSheet = true else navController.navigate(TransfersRoute) { launchSingleTop = true }
+    }
+
+    fun openPage(page: SettingsPage) = navController.navigate(SettingsPageRoute(page.id)) { launchSingleTop = page.parent == null }
+    val settingsNav = remember {
+        SettingsNav(
+            pair = { navController.navigate(PairRoute) },
+            compress = { navController.navigate(CompressRoute) { launchSingleTop = true } },
+            backup = { navController.navigate(BackupRoute) { launchSingleTop = true } },
+            trash = { navController.navigate(TrashRoute) { launchSingleTop = true } },
+            licences = { navController.navigate(LicencesRoute) { launchSingleTop = true } },
+        )
     }
 
     CompositionLocalProvider(LocalToaster provides toaster) {
@@ -281,56 +290,18 @@ fun HoardShell(container: AppContainer) {
                                 })
                             }
                             composable<SettingsRoute> {
-                                SettingsScreen(
-                                    onBack = { navController.popBackStack() },
-                                    onOpen = { page -> navController.navigate(SettingsPageRoute(page.id)) { launchSingleTop = true } },
-                                )
+                                SettingsHost(container, settings, page = null, settingsNav, ::openPage, onBack = { navController.popBackStack() }, onClose = { navController.popBackStack() })
                             }
                             composable<SettingsPageRoute> { entry ->
-                                val back: () -> Unit = { navController.popBackStack() }
-                                when (SettingsPage.of(entry.toRoute<SettingsPageRoute>().page)) {
-                                    SettingsPage.Server -> dev.hfps.hoard.app.ui.settings.ServerSettingsScreen(
-                                        container,
-                                        onBack = back,
-                                        onPair = { navController.navigate(PairRoute) },
-                                        onCompress = { navController.navigate(CompressRoute) { launchSingleTop = true } },
-                                    )
-                                    SettingsPage.BackupFolders -> dev.hfps.hoard.app.ui.settings.BackupFoldersSettingsScreen(
-                                        container,
-                                        onBack = back,
-                                        onBackup = { navController.navigate(BackupRoute) },
-                                    )
-                                    SettingsPage.Storage -> dev.hfps.hoard.app.ui.settings.StorageSettingsScreen(container, onBack = back)
-                                    SettingsPage.Appearance -> {
-                                        val state by settings.state.collectAsStateWithLifecycle()
-                                        dev.hfps.hoard.app.ui.settings.AppearanceSettingsScreen(
-                                            state = state,
-                                            onBack = back,
-                                            onThemeMode = settings::setThemeMode,
-                                            onPalette = settings::setPalette,
-                                            language = remember { dev.hfps.hoard.app.data.AppLanguage.current(context) },
-                                            onLanguage = { tag ->
-                                                scope.launch { container.settingsStore.putString("language", tag ?: "") }
-                                                dev.hfps.hoard.app.data.AppLanguage.set(context.findActivityOrSelf(), tag)
-                                            },
-                                        )
-                                    }
-                                    SettingsPage.Browsing -> dev.hfps.hoard.app.ui.settings.BrowsingSettingsScreen(onBack = back)
-                                    SettingsPage.Trash -> dev.hfps.hoard.app.ui.settings.TrashSettingsScreen(
-                                        container,
-                                        onBack = back,
-                                        onOpenTrash = { navController.navigate(TrashRoute) { launchSingleTop = true } },
-                                    )
-                                    SettingsPage.Culling -> dev.hfps.hoard.app.ui.settings.CullingSettingsScreen(container, onBack = back)
-                                    SettingsPage.About -> {
-                                        val state by settings.state.collectAsStateWithLifecycle()
-                                        dev.hfps.hoard.app.ui.settings.AboutSettingsScreen(
-                                            state = state,
-                                            onBack = back,
-                                            onOpenLicences = { navController.navigate(LicencesRoute) },
-                                        )
-                                    }
-                                }
+                                SettingsHost(
+                                    container,
+                                    settings,
+                                    page = SettingsPage.of(entry.toRoute<SettingsPageRoute>().page),
+                                    settingsNav,
+                                    ::openPage,
+                                    onBack = { navController.popBackStack() },
+                                    onClose = { navController.popBackStack(SettingsRoute, inclusive = true) },
+                                )
                             }
                             composable<LicencesRoute> { LicencesScreen(onBack = { navController.popBackStack() }) }
                             composable<TrashRoute> { dev.hfps.hoard.app.ui.trash.TrashScreen(container, onBack = { navController.popBackStack() }) }
@@ -372,10 +343,7 @@ fun HoardShell(container: AppContainer) {
             }
         }
     }
-    @Suppress("UNUSED_EXPRESSION") context
 }
-
-private fun android.content.Context.findActivityOrSelf(): android.content.Context = findActivity() ?: this
 
 /**
  * A Settings screen opened from elsewhere (a deep link): Settings under it, so back returns to the Settings list

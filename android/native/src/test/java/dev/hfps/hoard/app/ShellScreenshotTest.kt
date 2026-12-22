@@ -10,7 +10,6 @@ import dev.hfps.hoard.app.ui.gallery.GalleryContent
 import dev.hfps.hoard.app.ui.gallery.GalleryUi
 import dev.hfps.hoard.app.ui.importer.ImportScreen
 import dev.hfps.hoard.app.ui.importer.ImportUiState
-import dev.hfps.hoard.app.ui.settings.SettingsScreen
 import dev.hfps.hoard.app.ui.shell.Tab
 import dev.hfps.hoard.app.ui.shell.TabbedLayout
 import dev.hfps.hoard.data.legacy.ImportFailure
@@ -109,13 +108,6 @@ class ShellScreenshotTest {
     @Test fun galleryLandscapeDark() = shoot("gallery_landscape_dark", LANDSCAPE, dark = true) {
         TabbedLayout(selected = Tab.Gallery, onSelect = {}) { GalleryContent(GalleryUi(dev.hfps.hoard.app.gallery.layout(emptyList(), false)), dev.hfps.hoard.app.gallery.FakeThumbs) }
     }
-
-    // Hoard 2.9.0: Settings is a list of its parts (each screen's goldens: settings/SettingsScreensTest).
-    private val settings: @Composable () -> Unit = { SettingsScreen(onBack = {}, onOpen = {}) }
-
-    @Test fun settingsPhoneLight() = shoot("settings_phone_light", PHONE, dark = false, content = settings)
-    @Test fun settingsPhoneDark() = shoot("settings_phone_dark", PHONE, dark = true, content = settings)
-    @Test fun settingsTabletLight() = shoot("settings_tablet_light", TABLET, dark = false, content = settings)
 
     @Test fun importRunningPhoneLight() = shoot("import_running_phone_light", PHONE, dark = false) {
         ImportScreen(ImportUiState.Running(ImportProgress("cull_decisions", 7, 11)), {}, {})

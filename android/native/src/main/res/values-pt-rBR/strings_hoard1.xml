@@ -307,7 +307,7 @@
     <string name="t_cull_viewer_rendering_raw" formatted="false">Revelando o RAW em 100%%…</string>
     <string name="t_cull_viewer_swipe_decide">Deslizar para cima e para baixo para escolher e descartar</string>
     <string name="t_cull_viewer_title">Vendo %1$s</string>  <!-- args: 1=name -->
-    <string name="t_cull_xmp_hidden">Gravar o XMP como arquivo oculto (.nome.xmp)</string>
+    <string name="t_cull_xmp_hidden">XMP como arquivo oculto</string>
     <string name="t_cull_xmp_hidden_hint">Os novos arquivos começam com um ponto e ficam escondidos. O Reveal e o digiKam leem esses arquivos; o Lightroom não.</string>
     <string name="t_download_choose_folder">Escolher pasta…</string>
     <string name="t_download_conflict">Se o arquivo já existir</string>
@@ -520,15 +520,12 @@
     <string name="t_onboarding_cta">Adicionar a primeira máquina</string>
     <string name="t_page_breadcrumb">Trilha de navegação</string>
     <string name="t_page_close_search">Fechar busca</string>
-    <string name="t_reveal_about">Fotos abrem no Reveal, o editor de RAW, a partir do navegador de arquivos e da seleção (\"Editar no Reveal\").</string>
     <string name="t_reveal_confirm_action">Abrir no Reveal</string>
     <string name="t_reveal_confirm_many">O Reveal vai listar os %1$s arquivos em um único lote.</string>  <!-- args: 1=n -->
     <string name="t_reveal_edit">Editar no Reveal</string>
     <string name="t_reveal_failed">Não foi possível abrir o Reveal</string>
     <string name="t_reveal_links_confirm_body">O Reveal não vai mais abrir as fotos e os sidecars que o Hoard enviou (fotos de unidades abertas pelo acesso a pastas do Android não são afetadas). As edições salvas no Reveal continuam lá; envie as fotos de novo para reabri-las.</string>
-    <string name="t_reveal_links_confirm_title">Revogar o acesso do Reveal?</string>
     <string name="t_reveal_links_failed">Não foi possível revogar os links</string>
-    <string name="t_reveal_links_none">O Reveal não tem links para arquivos do Hoard.</string>
     <string name="t_reveal_links_revoke">Revogar todos</string>
     <string name="t_reveal_links_title">Links do Reveal</string>
     <string name="t_reveal_not_installed">O Reveal não está mais instalado</string>
@@ -566,22 +563,17 @@
     <string name="t_save_title">Salvar no Hoard</string>
     <string name="t_save_unknown_size">Tamanho desconhecido</string>
     <string name="t_settings_about">Sobre</string>
-    <string name="t_settings_about_body">O Hoard é software livre e de código aberto, sob a licença GNU AGPL 3.0 ou posterior.</string>
     <string name="t_settings_appearance">Aparência</string>
-    <string name="t_settings_browsing">Navegação</string>
     <string name="t_settings_culling">Seleção de fotos</string>
-    <string name="t_settings_culling_hint">Assistência na seleção (o que conta como desfocada ou olhos fechados, como as sequências são agrupadas) e como \"Exportar XMP\" nomeia os arquivos.</string>
-    <string name="t_settings_default">padrão</string>
-    <string name="t_settings_default_conflict">Se o arquivo já existir</string>
-    <string name="t_settings_default_sort">Ordem padrão</string>
+    <string name="t_settings_default_conflict">Quando o arquivo já existe</string>
+    <string name="t_settings_default_sort">Ordenar por</string>
     <string name="t_settings_destinations">Pastas onde o Hoard pode salvar</string>
-    <string name="t_settings_destinations_hint">O Android deu ao Hoard acesso a estas pastas. Libere uma para revogar o acesso.</string>
+    <string name="t_settings_destinations_hint">Libere uma para tirar o acesso do Hoard a ela.</string>
     <string name="t_settings_developer">Desenvolvedor (só no navegador)</string>
     <string name="t_settings_developer_hint">A versão de navegador conversa com uma rede SMB simulada. Estes controles só existem aqui.</string>
     <string name="t_settings_folders_first">As pastas sempre aparecem antes dos arquivos.</string>
     <string name="t_settings_language">Idioma</string>
     <string name="t_settings_last_used">Usada por último</string>
-    <string name="t_settings_license">Licença (AGPL-3.0)</string>
     <string name="t_settings_mock_share">Compartilhar arquivos com o Hoard</string>
     <string name="t_settings_mock_share_action">Simular compartilhamento</string>
     <string name="t_settings_mock_share_hint">Finge que outro app compartilhou três fotos e um PDF: a tela Salvar em… abre.</string>
@@ -592,19 +584,16 @@
     <string name="t_settings_networks_home">Wi-Fi de casa</string>
     <string name="t_settings_networks_offline">Sem rede</string>
     <string name="t_settings_palette">Cor</string>
-    <string name="t_settings_probe_timeout">Tempo limite da verificação de caminho</string>
-    <string name="t_settings_probe_timeout_hint">Quanto o Hoard espera cada endereço responder. Aumente em redes lentas.</string>
+    <string name="t_settings_probe_timeout">Tempo limite do endereço</string>
+    <string name="t_settings_probe_timeout_hint">Quanto o Hoard espera cada endereço responder. Aumente em redes lentas; o padrão é 1,5 s.</string>
     <string name="t_settings_release">Liberar</string>
     <string name="t_settings_released">Acesso a %1$s liberado</string>  <!-- args: 1=name -->
     <string name="t_settings_seconds">%1$s s</string>  <!-- args: 1=value -->
-    <string name="t_settings_show_hidden">Mostrar arquivos ocultos</string>
-    <string name="t_settings_show_hidden_hint">Arquivos e pastas que começam com ponto ou estão marcados como ocultos no servidor.</string>
-    <string name="t_settings_sort_direction">Direção da ordem</string>
+    <string name="t_settings_show_hidden">Arquivos ocultos</string>
     <string name="t_settings_source_code">Código-fonte</string>
-    <string name="t_settings_storage">Armazenamento do telefone</string>
     <string name="t_settings_storage_access">Acesso a todos os arquivos</string>
-    <string name="t_settings_storage_denied">Desligado: só suas máquinas e unidades escolhidas uma a uma.</string>
-    <string name="t_settings_storage_granted">Permitido: o Hoard navega no telefone, em pendrives e cartões SD.</string>
+    <string name="t_settings_storage_denied">Sem ele, o Hoard só vê suas máquinas e as unidades que você escolher uma a uma, e os arquivos RAW ficam fora do backup.</string>
+    <string name="t_settings_storage_granted">O Hoard navega no telefone, em pendrives e cartões SD.</string>
     <string name="t_settings_theme">Tema</string>
     <string name="t_settings_title">Configurações</string>
     <string name="t_settings_volumes">Unidades simuladas</string>
@@ -972,11 +961,6 @@
         <item quantity="one">Editar a %1$s exibida no Reveal</item>
         <item quantity="many">Editar as %1$s exibidas no Reveal</item>
         <item quantity="other">Editar as %1$s exibidas no Reveal</item>
-    </plurals>
-    <plurals name="t_reveal_links_count">  <!-- args: 1=n -->
-        <item quantity="one">O Reveal pode reabrir %1$s arquivo enviado pelo Hoard, mesmo depois de reiniciar.</item>
-        <item quantity="many">O Reveal pode reabrir %1$s arquivos enviados pelo Hoard, mesmo depois de reiniciar.</item>
-        <item quantity="other">O Reveal pode reabrir %1$s arquivos enviados pelo Hoard, mesmo depois de reiniciar.</item>
     </plurals>
     <plurals name="t_reveal_links_revoked">  <!-- args: 1=n -->
         <item quantity="one">%1$s link revogado</item>

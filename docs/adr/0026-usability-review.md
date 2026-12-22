@@ -156,19 +156,22 @@ Choices:
 - A choice is **one row with its value** that opens a sheet with the options (check mark on the chosen one), each
   with a short line only where its name is not enough. Applied on tap; the sheet closes.
 - Exceptions: theme is a three-part segmented control, and the palette one row of five colour swatches, named for TalkBack.
+- An access Android gives (all files, media management) is a row too; its sheet says what it changes and opens Android's
+  screen.
+- With large fonts (over 130 %) a row's value goes under its title, uncut.
 
 The pages:
 
 | Page | On the page |
 | --- | --- |
-| Settings | Groups of navigation rows with values (server name, cache size, theme, "30 days"), no subtitles. A server icon for the photo server |
-| Photo server | Paired: name, last sync, Sync now, Address, Compress videos, Mapped folders (a count, opens its own page with the explanation), Unpair alone at the end with its one sentence. Unpaired: one line on what the server does, and "Pair" |
-| Backup and phone folders | Backup (its state), Phone folders (a count, opens its page), All files access (Allowed / Not allowed) |
-| Cache and storage | One row per store with its size, Clear in the row's sheet with what clearing means. A store with nothing in it is not listed. All empty: one line saying so |
+| Settings | Groups of navigation rows with values (server name, backup state, cache size, theme, "30 days", version), no subtitles or headings. A server icon for the photo server |
+| Photo server | Paired: name (its sheet has the version, the items on the server, the decisions waiting to sync and the other apps of this phone), last sync, Sync now, Address, Compress videos, Mapped folders (a count, opens its own page with the explanation), Unpair alone at the end with its one sentence. A sync that failed and plain HTTP each have their sentence under their group. Unpaired: one line on what the server does, and "Pair" |
+| Backup and phone folders | Backup (its state, while paired), Phone folders (how many were added, opens its page, which also has the folders Android lets Hoard save to), All files access (Allowed / Not allowed) |
+| Cache and storage | One row per store with its size, Clear in the row's sheet with what clearing means. A store with nothing in it is not listed. All empty: one line saying so. While paired, a second group, "What to keep", has the three choices that hold with nothing stored: Thumbnails (on Wi-Fi, on Wi-Fi while charging, not kept) and the limits of Previews and Originals |
 | Appearance and language | Theme, Palette, Language |
 | Browsing and transfers | Hidden files (switch), Sort by ("Name, A to Z": field and direction in one sheet), When a file exists, Address timeout |
-| Trash | Open the trash, Empty automatically ("After 30 days"), Media management (Allowed / Not allowed) |
-| Photo selection | Blurry photos, Closed eyes, Burst gap (each one row), XMP as hidden files (switch) |
+| Trash | Open the trash, Empty automatically ("After 30 days"), Media management (Allowed / Not allowed; Android 12 and later) |
+| Photo selection | Blurry photos, Closed eyes, Burst gap (each one row), XMP as hidden files (switch; while on, it says that Lightroom does not read them) |
 | About | Version, Source code, Licence, Open source licences |
 
 The goal is that every page fits a phone without scrolling at normal font size, with lists that grow (folders) on their
@@ -177,7 +180,9 @@ own pages. The same text rules hold for the sheets and pages of A to D.
 This departs on purpose from the hfps kit's settings guide (an intro on every screen, a line under every control, two to
 five options shown in place).
 
-- From 840 dp: master-detail, the first page selected.
+- From 840 dp: master-detail, the first page selected. Mapped folders and Phone folders open in the detail pane, with
+  back to their page; Backup, Compress videos, Trash, Pair and the licences are screens of their own.
+- The Phone backup screen keeps its structure; it has no intro and no line for the normal state of RAW backup.
 
 ## Delivery
 

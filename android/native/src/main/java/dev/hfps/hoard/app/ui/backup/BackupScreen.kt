@@ -258,7 +258,6 @@ fun BackupContent(
     val foldersTitle = stringResource(R.string.backup_folders)
     HfpsLazyGroupedScaffold(
         topBar = { HfpsTopBar(title = stringResource(R.string.backup_title), onBack = onBack) },
-        intro = stringResource(R.string.backup_intro),
         listModifier = Modifier.testTag("backup-list"),
     ) {
         if (ui.availability != BackupAvailability.Ready) {
@@ -293,13 +292,15 @@ fun BackupContent(
                 )
             }
         }
-        item("raw") {
-            HfpsGroup {
-                HfpsListRow(
-                    title = stringResource(if (ui.allFiles) R.string.backup_raw_on else R.string.backup_raw_hint),
-                    modifier = Modifier.testTag("backup-raw"),
-                    trailing = if (ui.allFiles) null else ({ SecondaryButton(stringResource(R.string.backup_raw_allow), onAllFiles) }),
-                )
+        if (!ui.allFiles) {
+            item("raw") {
+                HfpsGroup {
+                    HfpsListRow(
+                        title = stringResource(R.string.backup_raw_hint),
+                        modifier = Modifier.testTag("backup-raw"),
+                        trailing = { SecondaryButton(stringResource(R.string.backup_raw_allow), onAllFiles) },
+                    )
+                }
             }
         }
         item("rules") { Rules(ui.rules, onRules) }
@@ -618,20 +619,18 @@ fun stateText(f: BackupFileEntity): String = when (f.state) {
     else -> stringResource(R.string.backup_state_queued)
 }
 
-/** Settings' row for the backup (in the photo server's section): its summary, opening Settings › Backup. */
+/** The backup's state in a word or two, for Settings; null while not paired. */
 @Composable
-fun BackupSettingsRow(container: AppContainer, onOpen: () -> Unit) {
+fun backupState(container: AppContainer): String? {
     val db = container.gallery.db
+    val account by db.account().observe().collectAsState(initial = null)
     val folders by remember { combine(db.device().observeDirs(), db.backup().observeRoots(), db.backup().observeCounts()) { d, r, c -> BackupFolders.rows(d, r, c) } }.collectAsState(initial = emptyList())
-    val on = folders.count { it.on }
-    val freed by remember { db.backup().observeFreedTotal() }.collectAsState(initial = FreedTotal(0, 0))
-    val summary = if (on == 0) stringResource(R.string.backup_settings_off) else summaryText(on, BackupFolders.total(folders))
-    HfpsListRow(
-        title = stringResource(R.string.backup_title),
-        subtitle = if (freed.files > 0) summary + "\n" + pluralStringResource(R.plurals.freeup_freed_so_far, freed.files, bytes(freed.bytes), formatNumber(freed.files, locale())) else summary,
-        icon = PhosphorRegular.UploadSimple,
-        mark = RowMark.Screen,
-        onClick = onOpen,
-        modifier = Modifier.testTag("settings-backup"),
-    )
+    val a = account ?: return null
+    val total = BackupFolders.total(folders)
+    return when {
+        folders.none { it.on } -> stringResource(R.string.settings_backup_off)
+        total.done >= total.files -> stringResource(R.string.settings_backup_done)
+        BackupWait.decode(a.backupWait) != null -> stringResource(R.string.settings_backup_full)
+        else -> stringResource(R.string.settings_value_of, formatNumber(total.done, locale()), formatNumber(total.files, locale()))
+    }
 }
