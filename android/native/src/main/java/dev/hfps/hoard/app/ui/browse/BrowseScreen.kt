@@ -27,6 +27,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -102,6 +103,7 @@ import dev.hfps.hoard.app.transfers.FolderPlace
 import dev.hfps.hoard.app.transfers.PasteTarget
 import dev.hfps.hoard.app.ui.common.ConfirmDialog
 import dev.hfps.hoard.app.ui.common.FileTile
+import dev.hfps.hoard.app.ui.common.HideNavigationWith
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.NameDialog
@@ -136,6 +138,7 @@ import dev.hfps.hoard.app.ui.common.ListDivider
 import dev.hfps.hoard.designsystem.components.HfpsScaffold
 import dev.hfps.hoard.designsystem.components.HfpsSelectionBar
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
+import dev.hfps.hoard.designsystem.components.LocalBottomCover
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.components.rememberCollapsingHeaderState
 import dev.hfps.hoard.designsystem.icons.PhosphorFill
@@ -190,6 +193,7 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
     val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val compactSearch = searchOpen && toolbarGone
     LaunchedEffect(toolbarGone) { if (!toolbarGone) searchOpen = false }
+    HideNavigationWith(listState)
     val header = rememberCollapsingHeaderState()
     val startTransfer = rememberStartTransfer(nav.transfers)
     val reveal = rememberReveal(actions)
@@ -430,6 +434,7 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
                     onSelected = viewModel::setSelected,
                 ),
                 state = listState,
+                contentPadding = PaddingValues(bottom = LocalBottomCover.current),
             ) {
                 item(key = "trail", contentType = "trail") {
                     Trail(state, location, nav, readOnlyReason)

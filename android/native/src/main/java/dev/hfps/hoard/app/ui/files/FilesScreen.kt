@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -43,6 +44,7 @@ import dev.hfps.hoard.app.route.RouteState
 import dev.hfps.hoard.app.route.RouteStatus
 import dev.hfps.hoard.app.ui.common.DragHandle
 import dev.hfps.hoard.app.ui.common.DragReorder
+import dev.hfps.hoard.app.ui.common.HideNavigationWith
 import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.RouteLine
 import dev.hfps.hoard.app.ui.common.formatNumber
@@ -116,8 +118,11 @@ fun FilesScreen(
 
     fun Modifier.waitsUnless(group: Reorder?) = if (idle || mode == group) this else alpha(0.4f)
 
+    val list = rememberLazyListState()
+    HideNavigationWith(list)
     HfpsLazyGroupedScaffold(
         modifier = modifier,
+        state = list,
         listModifier = Modifier.testTag("files-list"),
         topBar = {
             if (!idle) {

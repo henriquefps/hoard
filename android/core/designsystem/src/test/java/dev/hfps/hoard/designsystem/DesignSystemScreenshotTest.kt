@@ -8,16 +8,18 @@ import dev.hfps.hoard.designsystem.components.HfpsAction
 import dev.hfps.hoard.designsystem.components.HfpsActionBar
 import dev.hfps.hoard.designsystem.components.HfpsDestination
 import dev.hfps.hoard.designsystem.components.HfpsMediaScaffold
-import dev.hfps.hoard.designsystem.components.HfpsNavigationBar
+import dev.hfps.hoard.designsystem.components.HfpsNavigationPill
 import dev.hfps.hoard.designsystem.components.HfpsSelectionBar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -77,6 +79,12 @@ class DesignSystemScreenshotTest {
 
     @Test fun barsLightFontScale200() = shoot("bars_light_font200", dark = false, fontScale = 2f) { Bars() }
 
+    @Test fun pillLight() = shoot("pill_light", dark = false) { Pill() }
+
+    @Test fun pillDark() = shoot("pill_dark", dark = true) { Pill() }
+
+    @Test fun pillLightFontScale200() = shoot("pill_light_font200", dark = false, fontScale = 2f) { Pill() }
+
     private fun shoot(name: String, dark: Boolean, fontScale: Float = 1f, sample: @Composable () -> Unit = { Sample() }) {
         composeRule.setContent {
             HfpsTheme(darkTheme = dark) {
@@ -118,7 +126,7 @@ private fun Sample() {
     }
 }
 
-/** The media shell while selecting, over the navigation bar it replaces. */
+/** The media shell while selecting. */
 @Composable
 private fun Bars() {
     Column {
@@ -134,11 +142,19 @@ private fun Bars() {
                 HfpsAction("Trash", PhosphorRegular.Trash, {}, destructive = true),
             ),
         ) {}
-        HfpsNavigationBar(
-            listOf(HfpsDestination("Gallery", PhosphorRegular.Images, PhosphorFill.Images), HfpsDestination("Files", PhosphorRegular.Folders, PhosphorFill.Folders)),
-            selected = 0,
-            onSelect = {},
-        )
+    }
+}
+
+/** The navigation pill over a page and over photos (stripes from dark to light), with the pt-BR labels. */
+@Composable
+private fun Pill() {
+    val destinations = listOf(HfpsDestination("Galeria", PhosphorRegular.Images, PhosphorFill.Images), HfpsDestination("Arquivos", PhosphorRegular.Folders, PhosphorFill.Folders))
+    Column(Modifier.fillMaxSize().background(HfpsTheme.colors.background)) {
+        HfpsNavigationPill(destinations, selected = 0, onSelect = {})
+        val c = HfpsTheme.colors
+        Box(Modifier.background(Brush.horizontalGradient(listOf(c.foreground, c.primary, c.background)))) { HfpsNavigationPill(destinations, selected = 1, onSelect = {}) }
+        // The narrowest phone.
+        HfpsNavigationPill(destinations, selected = 0, onSelect = {}, Modifier.width(320.dp))
     }
 }
 

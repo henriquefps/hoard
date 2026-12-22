@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,13 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import kotlin.math.roundToInt
+
+/**
+ * How much of the bottom of the content the bars floating over it cover (the phone's navigation pill). The content goes
+ * behind them, and a list adds this to the end of its padding, so its last item scrolls to above them.
+ */
+@Suppress("CompositionLocalAllowlist")
+val LocalBottomCover = compositionLocalOf { 0.dp }
 
 /**
  * The hfps shell: the fixed [topBar] (56dp on `background`, below the status bar and cutout) and ONE card that
@@ -98,8 +106,8 @@ fun HfpsScaffold(
 
 /**
  * The shell of a photo grid: the fixed [topBar], then [content] edge to edge on `background`, with no card and no
- * margin. The padding given to [content] is what is left of the system's bottom inset (none over a bottom bar): a
- * grid takes it as `contentPadding`, so photos scroll under the gesture bar.
+ * margin. The padding given to [content] is what is left of the system's bottom inset (none over a bottom bar) and
+ * [LocalBottomCover]: a grid takes it as `contentPadding`, so photos scroll under the gesture bar and the navigation.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -118,7 +126,7 @@ fun HfpsMediaScaffold(
             .onConsumedWindowInsetsChanged { left.insets = bottom.exclude(it) },
     ) {
         Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { topBar() }
-        Box(Modifier.weight(1f).fillMaxWidth()) { content(left.asPaddingValues()) }
+        Box(Modifier.weight(1f).fillMaxWidth()) { content(PaddingValues(bottom = left.asPaddingValues().calculateBottomPadding() + LocalBottomCover.current)) }
     }
 }
 

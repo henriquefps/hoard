@@ -63,7 +63,7 @@ fun HfpsLazyGroupedScaffold(
             LazyColumn(
                 listModifier.widthIn(max = GroupedMaxWidth).fillMaxSize(),
                 state = state,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + bottom),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp + bottom + LocalBottomCover.current),
             ) {
                 if (intro != null) item("intro") { HfpsIntro(intro) }
                 content()

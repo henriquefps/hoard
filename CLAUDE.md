@@ -140,7 +140,9 @@ change one only through the Hoard ↔ Reveal coordinator. Read `README.md` and
 - **UI follows the `hfps-kit` skill's Android guide** through `:core:designsystem` (`HfpsTheme` tokens, the five
   palettes, Inter, Phosphor `ImageVector`s from `android/scripts/icons/`, one card surface, eyebrow labels,
   `HfpsScaffold`'s collapsing top bar). No raw colours or ad-hoc Material components where a design-system one exists.
-  Layout: bottom bar on phones in portrait, a rail when the window is ≥ 600 dp wide or ≤ 500 dp tall.
+  Layout: a floating navigation pill on phones in portrait, a rail when the window is ≥ 600 dp wide or ≤ 500 dp tall.
+  Content goes behind the pill (ADR 0026 F): the list of a screen with the navigation ends its padding with
+  `LocalBottomCover` and calls `HideNavigationWith(state)`.
 - **Selecting, bottom bars, messages** (ADR 0026 A): a new grid or list selects with `Modifier.dragToSelect`
   (`ui/common/DragSelect.kt`, pure model JVM-tested; items keep only a semantic long click), shows its actions with
   `ScreenBottomBar { HfpsActionBar(…) }` and `HfpsSelectionBar` at the top. Messages go through `LocalToaster`: a
