@@ -49,11 +49,11 @@ import dev.hfps.hoard.designsystem.theme.HfpsTileColor
 /** One destination of the app's main navigation: [icon] (regular) and [selectedIcon] (fill) with a [label]. */
 data class HfpsDestination(val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
-/** What floats over the content: nearly opaque `card`, a hairline and a soft shadow. Touches do not go through it. */
+/** What floats over the content: opaque `card`, a hairline and a soft shadow. Touches do not go through it. */
 @Composable
 fun HfpsFloatingSurface(shape: Shape, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val c = HfpsTheme.colors
-    Surface(modifier, shape = shape, color = c.card.copy(alpha = 0.98f), contentColor = c.cardForeground, border = BorderStroke(1.dp, c.hairline), shadowElevation = 6.dp, content = content)
+    Surface(modifier, shape = shape, color = c.card, contentColor = c.cardForeground, border = BorderStroke(1.dp, c.hairline), shadowElevation = 6.dp, content = content)
 }
 
 /** The gap around an [HfpsNavigationPill]. */

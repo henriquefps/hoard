@@ -216,7 +216,7 @@ five options shown in place).
   above the system inset. Each destination has a 24 dp icon and its label side by side, in a 48 dp target; the active one
   is on a 14 % tint of `primary` with the fill icon. With large fonts both labels get smaller together (never under
   12 dp) before one is cut. The rail and which screens show the navigation do not change.
-- Its surface (`HfpsFloatingSurface`) is `card` at 98 %, a hairline and a soft shadow, in every palette and theme. No blur.
+- Its surface (`HfpsFloatingSurface`) is opaque `card`, a hairline and a soft shadow, in every palette and theme. No blur.
 - The content goes behind it to the bottom of the screen. The shell measures what floats and gives it to the screens as
   `LocalBottomCover`; a list adds it to the end of its padding, so its last item scrolls to above the pill. The Gallery's
   fast scroller ends there too.
