@@ -86,11 +86,10 @@
     <string name="settings_about">Sobre</string>
     <string name="settings_version">Versão</string>
     <string name="settings_licences">Licenças de código aberto</string>
-    <string name="settings_licences_subtitle">O Hoard é software livre (AGPL-3.0)</string>
     <string name="licences_title">Licenças</string>
     <string name="licence_libraw_terms">LGPL 2.1 ou CDDL 1.0</string>
     <string name="licence_mlkit_terms">Termos de serviço do ML Kit</string>
-    <string name="language_system">Idioma do sistema</string>
+    <string name="language_system">Sistema</string>
 
     <!-- Fase 2d. -->
     <string name="text_image_failed">A imagem não pôde ser exibida: %1$s</string>
@@ -160,18 +159,11 @@
     <string name="gallery_video_failed">Não foi possível reproduzir este vídeo.</string>
     <string name="gallery_reveal_update">Esta foto está só no seu servidor de fotos: atualize o Reveal para 0.9 ou mais novo para editá-la de lá.</string>
     <string name="server_section">Servidor de fotos</string>
-    <string name="server_section_hint">O hoard-server guarda sua biblioteca: o Hoard mostra os itens dele na Galeria e sincroniza suas escolhas e estrelas com o Reveal e a galeria web.</string>
-    <string name="server_pair">Parear com um servidor de fotos</string>
-    <string name="server_pair_subtitle">Leia o QR code da página de configuração do servidor, ou cole o link</string>
-    <string name="server_paired">%1$s</string>
-    <string name="server_paired_subtitle">Versão %1$s · %2$s</string>
-    <string name="server_status">Situação</string>
-    <string name="server_status_never">Ainda não sincronizado</string>
-    <string name="server_status_synced">Sincronizado %1$s</string>
-    <string name="server_status_items">%1$d itens no servidor</string>
-    <string name="server_status_pending">%1$d decisões esperando para sincronizar</string>
-    <string name="server_status_error_offline">A última sincronização falhou: o servidor não estava ao alcance</string>
-    <string name="server_status_error_revoked">O servidor não aceita mais este celular: pareie de novo</string>
+    <string name="server_section_hint">Guarda sua biblioteca e sincroniza suas escolhas.</string>
+    <string name="server_pair">Parear</string>
+    <string name="server_status_never">Nunca</string>
+    <string name="server_status_error_offline">A última sincronização falhou: o servidor não estava ao alcance.</string>
+    <string name="server_status_error_revoked">O servidor não aceita mais este celular: pareie de novo.</string>
     <string name="server_status_error_other">A última sincronização falhou (%1$s)</string>
     <string name="server_status_push_refused">O servidor recusou algumas decisões; elas serão enviadas de novo mais tarde (%1$s)</string>
     <string name="server_sync_now">Sincronizar agora</string>
@@ -179,15 +171,9 @@
     <string name="server_unpair_title">Desparear de %1$s?</string>
     <string name="server_unpair_body">O Hoard esquece a chave do servidor, os itens dele e as decisões ainda não sincronizadas. As decisões nas fotos deste celular ficam. O servidor guarda tudo; pareie de novo quando quiser.</string>
     <string name="server_this_phone">Este celular</string>
-    <string name="server_this_phone_alone">Só o Hoard está pareado deste celular</string>
-    <string name="server_this_phone_group">Agrupado com %1$s</string>
-    <string name="server_cache">Cache de prévias</string>
-    <string name="server_cache_subtitle">%1$s de %2$s</string>
-    <string name="server_cache_clear">Limpar cache</string>
-    <string name="server_cache_limit">Limite do cache</string>
     <string name="server_cache_cleared">Cache limpo</string>
     <string name="server_device_folders">Pastas do celular</string>
-    <string name="server_device_folders_subtitle">Câmera, Imagens, Filmes e WhatsApp sempre aparecem</string>
+    <string name="server_device_folders_subtitle">Câmera, Imagens, Filmes e WhatsApp sempre aparecem.</string>
     <string name="server_device_folder_add">Adicionar uma pasta</string>
     <string name="server_device_folder_add_hint">Caminho da pasta, p. ex. /storage/emulated/0/Download/Ensaio</string>
     <string name="server_device_folder_remove">Remover %1$s</string>
@@ -216,13 +202,7 @@
     <string name="gallery_filter_lens">Lente</string>
     <string name="gallery_lens_any">Qualquer lente</string>
     <string name="gallery_goto">Ir para um mês</string>
-    <string name="server_offline_thumbs">Miniaturas offline</string>
-    <string name="server_offline_thumbs_subtitle">%1$d de %2$d itens · %3$s</string>
-    <string name="server_offline_thumbs_on">Guardar miniaturas pequenas da biblioteca inteira (só no Wi-Fi)</string>
-    <string name="server_offline_thumbs_charging">Só carregando</string>
-    <string name="server_originals">Originais guardados</string>
-    <string name="server_originals_subtitle">Fotos que você abriu, guardadas neste celular: %1$s de %2$s</string>
-    <string name="server_plain_http">HTTP sem criptografia: fotos e a chave trafegam sem proteção. Use o endereço https:// do servidor quando houver.</string>
+    <string name="server_plain_http">HTTP sem criptografia: as fotos e a chave trafegam sem proteção.</string>
     <string name="server_address_change">Endereço</string>
     <string name="server_address_save">Salvar</string>
     <string name="server_address_hint">Outro endereço do mesmo servidor, p. ex. https://box.tailnet.ts.net:8444 (https é o preferido).</string>
@@ -238,17 +218,13 @@
     <string name="reveal_copy_title">Copiando para o Reveal</string>
     <string name="reveal_copy_body">Estas fotos ainda não estão neste celular nem no servidor. O Hoard as copia para Pictures/Hoard para o Reveal abri-las; da próxima vez abrem na hora.</string>
     <string name="reveal_copy_progress">%1$s de %2$s fotos · %3$s de %4$s</string>
-    <string name="reveal_copies_title">Fotos copiadas para o Reveal</string>
-    <string name="reveal_copies_loading">Contando…</string>
-    <string name="reveal_copies_none">Nenhuma cópia neste celular.</string>
+    <string name="reveal_copies_title">Cópias para o Reveal</string>
     <plurals name="reveal_copies_count">
         <item quantity="one">%1$s foto, %2$s</item>
         <item quantity="many">%1$s de fotos, %2$s</item>
         <item quantity="other">%1$s fotos, %2$s</item>
     </plurals>
-    <string name="reveal_copies_about">Fotos de compartilhamentos, drives e cartões SD que \"Editar no Reveal\" copiou para Pictures/Hoard. Ficam até você apagá-las; editar a mesma foto de novo reaproveita a cópia.</string>
     <string name="reveal_copies_delete">Apagar cópias</string>
-    <string name="reveal_copies_confirm_title">Apagar as cópias?</string>
     <string name="reveal_copies_confirm_body">As cópias em Pictures/Hoard são apagadas; os originais continuam onde estão. O Reveal mantém suas edições e passa a usar as próprias prévias dessas fotos. Envie-as de novo para editar os arquivos completos.</string>
     <string name="reveal_copies_failed">Não foi possível apagar as cópias</string>
     <plurals name="reveal_copies_deleted">
@@ -280,7 +256,6 @@
     <string name="xmp_export_read_only_title">Esta pasta é somente leitura</string>
     <string name="xmp_export_read_only_body">O Hoard não pode gravar arquivos XMP ao lado destas fotos. Escolha outra pasta para os arquivos .xmp.</string>
     <string name="xmp_export_choose_folder">Escolher pasta</string>
-    <string name="cull_xmp_export_hidden_hint">\"Exportar XMP\" nomeia os novos arquivos com um ponto para ficarem ocultos. O Reveal e o digiKam os leem; o Lightroom não. O Hoard não grava mais arquivos XMP sozinho.</string>
     <string name="reveal_ready_channel">Pronto para o Reveal</string>
     <string name="reveal_ready_title">Pronto para abrir no Reveal</string>
     <string name="reveal_ready_body">As fotos foram copiadas. Toque para abri-las no Reveal.</string>
@@ -390,9 +365,9 @@
     <string name="trash_auto_note">A lixeira se esvazia sozinha depois de %1$d dias (Configurações › Lixeira).</string>
     <string name="trash_auto_off">A lixeira não é esvaziada automaticamente (Configurações › Lixeira).</string>
     <string name="trash_day_undated">Sem data</string>
-    <string name="trash_settings_auto">Esvaziar a lixeira automaticamente</string>
+    <string name="trash_settings_auto">Esvaziar automaticamente</string>
     <string name="trash_settings_auto_hint">Os dias na lixeira são apagados depois disso, em todo compartilhamento e drive que o Hoard alcançar.</string>
-    <string name="trash_settings_days">Depois de %1$d dias</string>
+    <string name="trash_settings_days">Após %1$d dias</string>
     <string name="trash_settings_never">Nunca</string>
     <string name="trash_settings_open">Abrir a lixeira</string>
     <string name="trash_settings_media">Gerenciamento de mídia</string>
@@ -428,9 +403,8 @@
     <string name="trash_permanent_reason">Elas não podem ir para a lixeira: %1$s.</string>
     <string name="trash_media_ask">O Android pede confirmação toda vez que o Hoard move fotos do celular para a lixeira dele. Permita o Gerenciamento de mídia e ele para de perguntar.</string>
     <string name="trash_media_allow">Permitir</string>
-    <string name="trash_settings_media_allowed">Permitido: o Android não pergunta antes de cada envio para a lixeira, restauração ou exclusão.</string>
-    <string name="trash_settings_media_not_allowed">Não permitido: o Android pede confirmação toda vez que o Hoard move fotos do celular para a lixeira dele.</string>
-    <string name="trash_settings_media_unsupported">Precisa do Android 12 ou mais recente.</string>
+    <string name="trash_settings_media_allowed">O Android não pergunta antes de cada envio para a lixeira, restauração ou exclusão.</string>
+    <string name="trash_settings_media_not_allowed">Sem ele, o Android pede confirmação toda vez que o Hoard move fotos do celular para a lixeira dele.</string>
     <string name="trash_expires">O Android os apaga em %1$s</string>
     <string name="trash_reason_folder">a lixeira do Android aceita arquivos, não pastas</string>
     <plurals name="trash_permanent_folders">
@@ -531,7 +505,6 @@
     <string name="backup_add_failed">Não foi possível ligar o backup desta pasta (%1$s).</string>
     <string name="backup_raw_hint">Arquivos RAW e sidecars não entram no backup: permita o acesso a todos os arquivos.</string>
     <string name="backup_raw_allow">Permitir</string>
-    <string name="backup_raw_on">Arquivos RAW e sidecars XMP destas pastas também entram no backup.</string>
     <string name="backup_rules">Regras</string>
     <string name="backup_rule_unmetered">Só no Wi-Fi e em outras redes não limitadas</string>
     <string name="backup_rule_charging">Só carregando</string>
@@ -712,7 +685,6 @@
     <string name="freeup_close">Concluir</string>
     <!-- Video compression (ADR 0025, Hoard 2.7.0) -->
     <string name="compress_title">Comprimir vídeos</string>
-    <string name="compress_settings_summary">Reduza vídeos na GPU do servidor de fotos</string>
     <string name="compress_action">Comprimir vídeos</string>
     <string name="compress_action_folder">Comprimir vídeos desta pasta</string>
     <string name="compress_action_backup">Comprimir vídeos deste backup</string>
@@ -1032,17 +1004,10 @@
     </plurals>
     <string name="freeup_reason_compressing">Sendo substituído pela cópia comprimida</string>
     <!-- Settings reorganized (Hoard 2.9.0, docs/design/settings-2026-11) -->
-    <string name="settings_server_summary">hoard-server, sincronização, pastas mapeadas</string>
     <string name="settings_backup_title">Backup e pastas do celular</string>
-    <string name="settings_backup_summary">Backup, pastas e acesso aos arquivos</string>
     <string name="settings_storage_title">Cache e armazenamento</string>
-    <string name="settings_storage_summary">Prévias, miniaturas, originais, cópias e links do Reveal</string>
     <string name="settings_appearance_title">Aparência e idioma</string>
-    <string name="settings_appearance_summary">Tema, paleta, idioma</string>
     <string name="settings_browsing_title">Navegação e transferências</string>
-    <string name="settings_browsing_summary">Ordem, arquivos ocultos, arquivos existentes</string>
-    <string name="settings_culling_summary">Assistência na seleção e XMP</string>
-    <string name="settings_about_summary">Versão e licenças</string>
     <!-- Server photos through the server (ADR 0023 Amendment (2.10.0)) -->
     <string name="trash_reason_photo_server_unreachable">O servidor de fotos não está acessível; tente de novo</string>
     <string name="trash_reason_not_on_server_yet">o servidor de fotos ainda não a viu; ele está olhando a pasta agora, tente de novo em um minuto</string>
@@ -1082,8 +1047,8 @@
     <string name="trash_server_unreachable">O servidor de fotos não está acessível: a lixeira dele não aparece. Tente de novo quando estiver.</string>
     <string name="trash_local_section">Neste celular e nos seus drives</string>
     <string name="trash_server_backup_of">Backup de %1$s</string>
-    <string name="trash_settings_auto_hint_server">Vale para este celular, seus drives e compartilhamentos fora do servidor de fotos, e para fotos que o Hoard pôs na lixeira das pastas do servidor antes da 2.10.0.</string>
-    <string name="trash_settings_server">As fotos do servidor são esvaziadas pelo servidor de fotos depois de %1$d dias.</string>
+    <string name="trash_settings_auto_hint_server">Para este celular, seus drives e os compartilhamentos fora do servidor de fotos.</string>
+    <string name="trash_settings_server">O servidor esvazia as fotos dele após %1$d dias.</string>
     <plurals name="trash_server_confirm_body">
         <item quantity="one">%1$s foto (%2$s) vai para a lixeira do servidor de fotos.</item>
         <item quantity="many">%1$s fotos (%2$s) vão para a lixeira do servidor de fotos.</item>
@@ -1165,23 +1130,8 @@
     <string name="trash_reason_server_trash_only">é uma foto do servidor de fotos: restaure ou apague pela tela Lixeira (passa pelo servidor de fotos)</string>
 
     <!-- Grouped settings, lists and sheets -->
-    <string name="settings_intro">Como o Hoard trabalha com o servidor de fotos, este celular e os seus arquivos.</string>
-    <string name="settings_group_library">Fotos e armazenamento</string>
-    <string name="settings_group_app">Preferências</string>
-    <string name="settings_appearance_intro">A aparência do Hoard e o idioma em que ele fala com você.</string>
-    <string name="settings_about_intro">Esta cópia do Hoard e as licenças do que ela inclui.</string>
     <string name="settings_licence_group">Licença</string>
-    <string name="cull_xmp_group">Arquivos XMP</string>
-    <string name="settings_backup_intro">O que este celular guarda no servidor de fotos, quais pastas dele aparecem na Galeria e o acesso do Hoard ao armazenamento.</string>
-    <string name="settings_storage_intro">O que o Hoard guarda neste celular para mostrar fotos mais rápido e entregá-las ao Reveal.</string>
-    <string name="settings_trash_intro">O que você apaga no Hoard espera na lixeira antes de sumir de vez.</string>
-    <string name="settings_browsing_intro">Como as pastas são listadas e o que uma cópia faz quando o arquivo já existe.</string>
-    <string name="server_pairing">Pareamento</string>
-    <string name="server_unpair_hint">O Hoard esquece este servidor e o que guardou dele. O servidor mantém tudo.</string>
-    <string name="server_cache_used">Em uso</string>
-    <string name="server_originals_limit">Espaço para originais guardados</string>
-    <string name="trash_settings_media_group">Lixeira do celular</string>
-    <string name="licences_intro">O software com que o Hoard é feito e a licença de cada um.</string>
+    <string name="server_unpair_hint">O Hoard esquece o servidor e o que guardou dele; o servidor mantém tudo.</string>
     <string name="compress_settings_intro">O servidor de fotos reduz vídeos na GPU; aqui ficam os trabalhos, as pastas que ele comprime sozinho e o que ele já fez.</string>
     <string name="compress_summary">Resumo</string>
     <string name="transfers_clear_group">Histórico</string>
@@ -1189,5 +1139,56 @@
     <string name="transfers_clear_body">Tira desta lista as transferências concluídas, com falha e canceladas. Os arquivos ficam onde estão.</string>
     <string name="trash_empty_group">Esvaziar</string>
     <string name="trash_empty_hint">Apaga de vez tudo o que está na lixeira, em todo lugar que o Hoard alcança agora.</string>
-    <string name="backup_intro">O que este celular guarda no servidor de fotos, e quando.</string>
+    <!-- ADR 0026 E: Settings shows the state in the rows; the explanations are in the sheets. -->
+    <string name="settings_allowed">Permitido</string>
+    <string name="settings_not_allowed">Não permitido</string>
+    <string name="settings_none">Nenhuma</string>
+    <string name="settings_clear">Limpar</string>
+    <string name="settings_value_of">%1$s de %2$s</string>
+    <string name="settings_server_none">Não pareado</string>
+    <string name="settings_server_name">Servidor</string>
+    <string name="settings_server_synced">Última sincronização</string>
+    <string name="settings_server_items">Itens no servidor</string>
+    <string name="settings_server_pending">Decisões esperando para sincronizar</string>
+    <string name="settings_server_alone">Só o Hoard</string>
+    <string name="settings_server_with">Com %1$s</string>
+    <string name="settings_backup_off">Desligado</string>
+    <string name="settings_backup_done">Em dia</string>
+    <string name="settings_backup_full">Servidor cheio</string>
+    <string name="settings_folders_default">Padrão</string>
+    <string name="settings_folders_gallery">Na Galeria</string>
+    <string name="settings_storage_empty">Nada guardado neste celular.</string>
+    <string name="settings_storage_used">Em uso</string>
+    <string name="settings_storage_keep">O que guardar</string>
+    <string name="settings_previews">Prévias</string>
+    <string name="settings_previews_clear">O Hoard baixa de novo quando você abrir as fotos.</string>
+    <string name="settings_previews_limit">As menos usadas saem primeiro quando o espaço acaba.</string>
+    <string name="settings_thumbs">Miniaturas</string>
+    <string name="settings_thumbs_clear">%1$s de %2$s itens. Sem elas, a Galeria precisa do servidor para mostrar as fotos dele.</string>
+    <string name="settings_thumbs_hint">Miniaturas pequenas da biblioteca inteira, para a Galeria abrir sem o servidor.</string>
+    <string name="settings_thumbs_wifi">No Wi-Fi</string>
+    <string name="settings_thumbs_charging">No Wi-Fi, carregando</string>
+    <string name="settings_thumbs_off">Não guardar</string>
+    <string name="settings_originals">Originais</string>
+    <string name="settings_originals_clear">Fotos em tamanho original que você abriu. O Hoard baixa de novo quando você abrir.</string>
+    <string name="settings_originals_limit">Fotos em tamanho original que você abriu; as menos usadas saem primeiro quando o espaço acaba.</string>
+    <string name="settings_up_to">Até %1$s</string>
+    <string name="settings_sort_name_asc">Nome, A a Z</string>
+    <string name="settings_sort_name_desc">Nome, Z a A</string>
+    <string name="settings_sort_size_asc">Tamanho, menores primeiro</string>
+    <string name="settings_sort_size_desc">Tamanho, maiores primeiro</string>
+    <string name="settings_sort_modified_asc">Data, antigos primeiro</string>
+    <string name="settings_sort_modified_desc">Data, recentes primeiro</string>
+    <string name="settings_trash_days">%1$d dias</string>
+    <string name="settings_xmp_hidden_warning">O Lightroom não lê arquivos ocultos.</string>
+    <plurals name="settings_folders_added">
+        <item quantity="one">%1$s adicionada</item>
+        <item quantity="many">%1$s adicionadas</item>
+        <item quantity="other">%1$s adicionadas</item>
+    </plurals>
+    <plurals name="settings_links_count">
+        <item quantity="one">%1$s arquivo</item>
+        <item quantity="many">%1$s de arquivos</item>
+        <item quantity="other">%1$s arquivos</item>
+    </plurals>
 </resources>

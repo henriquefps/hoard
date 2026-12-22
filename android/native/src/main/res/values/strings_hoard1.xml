@@ -307,7 +307,7 @@
     <string name="t_cull_viewer_rendering_raw" formatted="false">Rendering the RAW at 100%%…</string>
     <string name="t_cull_viewer_swipe_decide">Swipe up and down to pick and reject</string>
     <string name="t_cull_viewer_title">Viewing %1$s</string>  <!-- args: 1=name -->
-    <string name="t_cull_xmp_hidden">Write XMP as hidden file (.name.xmp)</string>
+    <string name="t_cull_xmp_hidden">XMP as hidden files</string>
     <string name="t_cull_xmp_hidden_hint">New sidecars start with a dot so they stay out of sight. Reveal and digiKam read them; Lightroom does not.</string>
     <string name="t_download_choose_folder">Choose folder…</string>
     <string name="t_download_conflict">If the file already exists</string>
@@ -520,15 +520,12 @@
     <string name="t_onboarding_cta">Add your first machine</string>
     <string name="t_page_breadcrumb">Breadcrumb</string>
     <string name="t_page_close_search">Close search</string>
-    <string name="t_reveal_about">Photos open in Reveal, the RAW editor, from the browser and culling (\"Edit in Reveal\").</string>
     <string name="t_reveal_confirm_action">Open in Reveal</string>
     <string name="t_reveal_confirm_many">Reveal will list all %1$s files in one batch.</string>  <!-- args: 1=n -->
     <string name="t_reveal_edit">Edit in Reveal</string>
     <string name="t_reveal_failed">Could not open Reveal</string>
     <string name="t_reveal_links_confirm_body">Reveal will no longer open the photos and sidecars Hoard handed to it (photos of drives opened through Android\'s folder access are not affected). Edits saved in Reveal stay there; hand the photos over again to reopen them.</string>
-    <string name="t_reveal_links_confirm_title">Revoke Reveal\'s access?</string>
     <string name="t_reveal_links_failed">Could not revoke the links</string>
-    <string name="t_reveal_links_none">Reveal has no links to files from Hoard.</string>
     <string name="t_reveal_links_revoke">Revoke all</string>
     <string name="t_reveal_links_title">Reveal links</string>
     <string name="t_reveal_not_installed">Reveal is not installed anymore</string>
@@ -566,22 +563,17 @@
     <string name="t_save_title">Save to Hoard</string>
     <string name="t_save_unknown_size">Size unknown</string>
     <string name="t_settings_about">About</string>
-    <string name="t_settings_about_body">Hoard is free and open source software, licensed under the GNU AGPL 3.0 or later.</string>
     <string name="t_settings_appearance">Appearance</string>
-    <string name="t_settings_browsing">Browsing</string>
     <string name="t_settings_culling">Culling</string>
-    <string name="t_settings_culling_hint">Assisted culling (what counts as blurry or eyes closed, how bursts are grouped) and how \"Export XMP\" names sidecars.</string>
-    <string name="t_settings_default">default</string>
-    <string name="t_settings_default_conflict">If a file already exists</string>
-    <string name="t_settings_default_sort">Default sort</string>
+    <string name="t_settings_default_conflict">When a file exists</string>
+    <string name="t_settings_default_sort">Sort by</string>
     <string name="t_settings_destinations">Folders Hoard can save to</string>
-    <string name="t_settings_destinations_hint">Android gave Hoard access to these folders. Release one to revoke it.</string>
+    <string name="t_settings_destinations_hint">Release one to take back Hoard\'s access to it.</string>
     <string name="t_settings_developer">Developer (browser only)</string>
     <string name="t_settings_developer_hint">The browser build talks to a simulated SMB network. These switches exist only here.</string>
     <string name="t_settings_folders_first">Folders are always listed before files.</string>
     <string name="t_settings_language">Language</string>
     <string name="t_settings_last_used">Last used</string>
-    <string name="t_settings_license">License (AGPL-3.0)</string>
     <string name="t_settings_mock_share">Share files to Hoard</string>
     <string name="t_settings_mock_share_action">Simulate a share</string>
     <string name="t_settings_mock_share_hint">Pretends another app shared three photos and a PDF: the Save to… screen opens.</string>
@@ -592,19 +584,16 @@
     <string name="t_settings_networks_home">Home Wi-Fi</string>
     <string name="t_settings_networks_offline">Offline</string>
     <string name="t_settings_palette">Color</string>
-    <string name="t_settings_probe_timeout">Route check timeout</string>
-    <string name="t_settings_probe_timeout_hint">How long Hoard waits for each address to answer. Raise it on slow networks.</string>
+    <string name="t_settings_probe_timeout">Address timeout</string>
+    <string name="t_settings_probe_timeout_hint">How long Hoard waits for each address to answer. Raise it on slow networks; the default is 1.5 s.</string>
     <string name="t_settings_release">Release</string>
     <string name="t_settings_released">Released access to %1$s</string>  <!-- args: 1=name -->
     <string name="t_settings_seconds">%1$s s</string>  <!-- args: 1=value -->
-    <string name="t_settings_show_hidden">Show hidden files</string>
-    <string name="t_settings_show_hidden_hint">Files and folders starting with a dot or marked hidden on the server.</string>
-    <string name="t_settings_sort_direction">Sort direction</string>
+    <string name="t_settings_show_hidden">Hidden files</string>
     <string name="t_settings_source_code">Source code</string>
-    <string name="t_settings_storage">Phone storage</string>
     <string name="t_settings_storage_access">All files access</string>
-    <string name="t_settings_storage_denied">Off: only your machines and drives you pick one by one.</string>
-    <string name="t_settings_storage_granted">Allowed: Hoard can browse the phone, USB drives and SD cards.</string>
+    <string name="t_settings_storage_denied">Without it Hoard only sees your machines and the drives you pick one by one, and RAW files are not backed up.</string>
+    <string name="t_settings_storage_granted">Hoard can browse the phone, USB drives and SD cards.</string>
     <string name="t_settings_theme">Theme</string>
     <string name="t_settings_title">Settings</string>
     <string name="t_settings_volumes">Simulated drives</string>
@@ -934,10 +923,6 @@
     <plurals name="t_reveal_edit_shown">  <!-- args: 1=count -->
         <item quantity="one">Edit the %1$s shown in Reveal</item>
         <item quantity="other">Edit the %1$s shown in Reveal</item>
-    </plurals>
-    <plurals name="t_reveal_links_count">  <!-- args: 1=n -->
-        <item quantity="one">Reveal can reopen %1$s file handed over from Hoard, also after a restart.</item>
-        <item quantity="other">Reveal can reopen %1$s files handed over from Hoard, also after a restart.</item>
     </plurals>
     <plurals name="t_reveal_links_revoked">  <!-- args: 1=n -->
         <item quantity="one">Revoked %1$s link</item>

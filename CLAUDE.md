@@ -144,6 +144,10 @@ change one only through the Hoard ↔ Reveal coordinator. Read `README.md` and
   `ScreenBottomBar { HfpsActionBar(…) }` and `HfpsSelectionBar` at the top. Messages go through `LocalToaster`: a
   full-screen viewer puts `MessagePill()` under its top bar, a bar a screen keeps at its own bottom gets
   `Modifier.keepMessagesAbove()`; never position a message with a constant.
+- **Settings** (ADR 0026 E, not the kit's settings guide): a row is a title and its value; a choice is a `ChoiceRow`
+  (`ui/settings/SettingsRows.kt`), explained in its sheet. No intros or subtitles; a sentence stays on a page only for a
+  loss, an exposure or something broken (`SettingsWarning`). Pages are `SettingsPage` entries, shown by `SettingsHost`
+  (master-detail from 840 dp).
 - **No hard-coded UI strings.** Every string is a resource in both `native/src/main/res/values/` and
   `values-pt-rBR/` (`strings.xml`; Hoard 1's words, `t_` names, in `strings_hoard1.xml`, now edited by hand; names of
   components and licences in `licences.xml`, not translated). pt-BR plurals have `one`, `many` and `other`.

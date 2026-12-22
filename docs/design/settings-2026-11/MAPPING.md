@@ -1,5 +1,8 @@
 # Settings reorganized (Hoard 2.9.0): where everything went
 
+> The pages of Hoard 2.11.0 are in [ADR 0026](../../adr/0026-usability-review.md), part E. This table and `app/` are
+> 2.9.0's.
+
 The owner's wireframes ([README.md](README.md), `screens/`) turn the single, long Settings screen of Hoard 2.8.x into
 a list of eight entries, each opening its own screen. This table lists every item of the old screen (and of the
 README's "Notes", the states not drawn) and where it is now. Behaviour is unchanged unless the last column says

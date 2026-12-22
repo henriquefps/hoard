@@ -178,7 +178,7 @@ class GalleryScreenTest {
         val container = Samples2b.container
         runBlocking { if (paired) container.gallery.db.account().put(account) else container.gallery.db.account().clear() }
         return {
-            Samples2b.Toasts { ServerSettingsScreen(container, onBack = {}, onPair = {}, onCompress = {}) }
+            Samples2b.Toasts { ServerSettingsScreen(container, onBack = {}, onPair = {}, onCompress = {}, onMappedFolders = {}) }
         }
     }
 

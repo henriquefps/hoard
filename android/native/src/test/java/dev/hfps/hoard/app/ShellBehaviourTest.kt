@@ -116,7 +116,7 @@ class ShellBehaviourTest {
             }
         }
         compose.onNodeWithText("Dark").performScrollTo().performClick()
-        compose.onNodeWithText("Olive").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Olive").performScrollTo().performClick()
         compose.onNodeWithTag("settings-licences").performScrollTo().performClick()
         assertThat(modes).containsExactly(ThemeMode.Dark)
         assertThat(palettes).containsExactly(HfpsPalette.Olive)

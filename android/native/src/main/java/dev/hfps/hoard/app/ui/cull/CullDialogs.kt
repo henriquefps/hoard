@@ -84,7 +84,7 @@ import dev.hfps.hoard.smb.ErrorCode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import dev.hfps.hoard.app.ui.settings.ChoiceGroup
+import dev.hfps.hoard.app.ui.settings.ChoiceRow
 import dev.hfps.hoard.designsystem.components.HfpsGroup
 import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
 import dev.hfps.hoard.designsystem.components.HfpsSheetActions
@@ -95,43 +95,44 @@ import dev.hfps.hoard.designsystem.components.RowMark
 
 // --- Assist settings ----------------------------------------------------------------------------------------------
 
-/** Blur and eyes sensitivity, the burst gap and the sidecars as groups (the culling page's sheet and Settings › Culling). */
+/** Blur and eyes sensitivity, the burst gap and the sidecars (the culling page's sheet and Settings › Culling). */
 @Composable
 fun AssistSettingsFields(container: AppContainer) {
     val settings by container.appSettings.cull.collectAsState(initial = CullSettings())
     val scope = rememberCoroutineScope()
     val s = container.appSettings
-    ChoiceGroup(
-        title = stringResource(R.string.t_cull_assist_blur_setting),
-        options = Sensitivity.entries,
-        selected = settings.blur,
-        label = { stringResource(sensitivityText(it)) },
-        onSelect = { scope.launch { s.setCullBlur(it) } },
-        footnote = stringResource(R.string.t_cull_assist_blur_hint),
-        modifier = Modifier.testTag("assist-blur"),
-    )
-    ChoiceGroup(
-        title = stringResource(R.string.t_cull_assist_eyes_setting),
-        options = Sensitivity.entries,
-        selected = settings.eyes,
-        label = { stringResource(sensitivityText(it)) },
-        onSelect = { scope.launch { s.setCullEyes(it) } },
-        footnote = stringResource(R.string.t_cull_assist_eyes_hint),
-        modifier = Modifier.testTag("assist-eyes"),
-    )
-    ChoiceGroup(
-        title = stringResource(R.string.t_cull_assist_burst_gap),
-        options = BURST_GAPS_MS,
-        selected = settings.burstGapMs,
-        label = { ms -> stringResource(R.string.t_cull_assist_seconds, formatNumber(ms / 1000.0, locale())) },
-        onSelect = { scope.launch { s.setCullBurstGap(it) } },
-        footnote = stringResource(R.string.t_cull_assist_burst_gap_hint),
-    )
-    // 2.2.0: sidecars are written only by "Export XMP" (ADR 0011 amendment); this names the ones it creates.
-    HfpsGroup(title = stringResource(R.string.cull_xmp_group)) {
+    HfpsGroup {
+        ChoiceRow(
+            title = stringResource(R.string.t_cull_assist_blur_setting),
+            options = Sensitivity.entries,
+            selected = settings.blur,
+            label = { stringResource(sensitivityText(it)) },
+            hint = stringResource(R.string.t_cull_assist_blur_hint),
+            onSelect = { scope.launch { s.setCullBlur(it) } },
+            modifier = Modifier.testTag("assist-blur"),
+        )
+        ChoiceRow(
+            title = stringResource(R.string.t_cull_assist_eyes_setting),
+            options = Sensitivity.entries,
+            selected = settings.eyes,
+            label = { stringResource(sensitivityText(it)) },
+            hint = stringResource(R.string.t_cull_assist_eyes_hint),
+            onSelect = { scope.launch { s.setCullEyes(it) } },
+            modifier = Modifier.testTag("assist-eyes"),
+        )
+        ChoiceRow(
+            title = stringResource(R.string.t_cull_assist_burst_gap),
+            options = BURST_GAPS_MS,
+            selected = settings.burstGapMs,
+            label = { ms -> stringResource(R.string.t_cull_assist_seconds, formatNumber(ms / 1000.0, locale())) },
+            hint = stringResource(R.string.t_cull_assist_burst_gap_hint),
+            onSelect = { scope.launch { s.setCullBurstGap(it) } },
+            modifier = Modifier.testTag("assist-burst-gap"),
+        )
+        // Only "Export XMP" writes sidecars (ADR 0011 amendment); this names the ones it creates.
         HfpsSwitchRow(
             title = stringResource(R.string.t_cull_xmp_hidden),
-            subtitle = stringResource(R.string.cull_xmp_export_hidden_hint),
+            subtitle = if (settings.xmpHidden) stringResource(R.string.settings_xmp_hidden_warning) else null,
             checked = settings.xmpHidden,
             onCheckedChange = { scope.launch { s.setCullXmpHidden(it) } },
             modifier = Modifier.testTag("cull-xmp-hidden"),

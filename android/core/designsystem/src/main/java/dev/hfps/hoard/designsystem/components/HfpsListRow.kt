@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,7 +53,7 @@ enum class RowTone { Normal, Action, Danger }
  * [value] (muted, at the end) and the [mark]. A navigation row: icon, title, value, [RowMark.Screen]. The whole row
  * is the target when [onClick] is set; [trailing] adds controls after the value (icon buttons), [supporting] content
  * under the subtitle (a status line, a bar, a button). The title wraps, never cut: at large font sizes a label must stay
- * readable.
+ * readable, and the value goes under it.
  */
 @Composable
 fun HfpsListRow(
@@ -82,6 +83,7 @@ fun HfpsListRow(
             )
         }
     }
+    val valueUnder = LocalDensity.current.fontScale > 1.3f
     RowFrame(
         modifier = if (onClick != null) modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick) else modifier,
         title = title,
@@ -94,16 +96,23 @@ fun HfpsListRow(
         leading = lead,
         leadingWidth = leadingWidth,
         titleWeight = if (tone == RowTone.Action) FontWeight.Medium else null,
-        supporting = supporting,
+        supporting = if (value != null && valueUnder) {
+            {
+                Text(value, style = HfpsTheme.typography.body, color = c.mutedForeground)
+                if (supporting != null) supporting()
+            }
+        } else {
+            supporting
+        },
     ) {
-        if (value != null) {
+        if (value != null && !valueUnder) {
             Text(
                 value,
                 style = HfpsTheme.typography.body,
                 color = c.mutedForeground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 160.dp),
+                modifier = Modifier.widthIn(max = 200.dp),
             )
         }
         trailing?.invoke(this)

@@ -24,15 +24,15 @@ data class SettingsUiState(
     val version: String = BuildConfig.VERSION_NAME,
 )
 
-class SettingsViewModel(private val container: AppContainer) : ViewModel() {
+class SettingsViewModel(private val container: AppContainer, version: String = BuildConfig.VERSION_NAME) : ViewModel() {
     private val settings = container.settings
 
     val state: StateFlow<SettingsUiState> = combine(
         settings.observeString(SettingsStore.THEME_MODE),
         settings.observeString(SettingsStore.PALETTE),
     ) { mode, palette ->
-        SettingsUiState(themeModeOf(mode), HfpsPalette.fromId(palette))
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+        SettingsUiState(themeModeOf(mode), HfpsPalette.fromId(palette), version)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(version = version))
 
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch { settings.putString(SettingsStore.THEME_MODE, mode.id) }

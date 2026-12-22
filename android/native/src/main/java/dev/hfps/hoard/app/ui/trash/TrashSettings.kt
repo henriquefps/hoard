@@ -23,12 +23,11 @@ import dev.hfps.hoard.app.AppContainer
 import dev.hfps.hoard.app.R
 import dev.hfps.hoard.app.data.AppSettings
 import dev.hfps.hoard.designsystem.components.HfpsListRow
-import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import kotlinx.coroutines.launch
-import dev.hfps.hoard.app.ui.settings.ChoiceGroup
+import dev.hfps.hoard.app.ui.settings.AccessRow
+import dev.hfps.hoard.app.ui.settings.ChoiceRow
 import dev.hfps.hoard.designsystem.components.HfpsGroup
-import dev.hfps.hoard.designsystem.components.HfpsFootnote
 import dev.hfps.hoard.designsystem.components.RowMark
 
 /** Settings › Trash (ADR 0023), bound to the app's settings. */
@@ -95,24 +94,6 @@ fun openMediaManagement(context: android.content.Context) {
     runCatching { context.startActivity(intent) }
 }
 
-@Composable
-private fun MediaManagementRow(media: MediaManagement, onMedia: () -> Unit) {
-    HfpsListRow(
-        title = stringResource(R.string.trash_settings_media),
-        subtitle = stringResource(
-            when (media) {
-                MediaManagement.Allowed -> R.string.trash_settings_media_allowed
-                MediaManagement.NotAllowed -> R.string.trash_settings_media_not_allowed
-                MediaManagement.Unsupported -> R.string.trash_settings_media_unsupported
-            },
-        ),
-        icon = PhosphorRegular.ShieldCheck,
-        mark = if (media == MediaManagement.Unsupported) null else RowMark.External,
-        onClick = if (media == MediaManagement.Unsupported) null else onMedia,
-        modifier = Modifier.testTag("settings-media-management"),
-    )
-}
-
 /** A new period deletes more than the current one: off → on, or fewer days. */
 fun shortens(current: Int, next: Int): Boolean = next > 0 && (current <= 0 || next < current)
 
@@ -130,8 +111,8 @@ fun ShortenBody(days: Int, preview: TrashService.AutoEmptyPreview) {
 }
 
 /**
- * The section itself (Settings › Trash): "Open the trash", "Empty the trash automatically" (7 / 30 / 90 days or never;
- * 30 by default) and Media management, which comes with the phone's trash (A3).
+ * The section itself (Settings › Trash): "Open the trash", "Empty automatically" (7 / 30 / 90 days or never; 30 by
+ * default) and Media management, which comes with the phone's trash (A3; Android 12+).
  */
 @Composable
 fun TrashSettingsContent(
@@ -147,23 +128,32 @@ fun TrashSettingsContent(
     HfpsGroup {
         HfpsListRow(
             title = stringResource(R.string.trash_settings_open),
-            icon = PhosphorRegular.Trash,
             mark = RowMark.Screen,
             onClick = onOpenTrash,
             modifier = Modifier.testTag("settings-open-trash"),
         )
+        ChoiceRow(
+            title = stringResource(R.string.trash_settings_auto),
+            options = AppSettings.TRASH_AUTO_EMPTY_DAYS,
+            selected = days,
+            label = { option -> if (option == 0) stringResource(R.string.trash_settings_never) else stringResource(R.string.trash_settings_days, option) },
+            hint = if (serverDays == null) {
+                stringResource(R.string.trash_settings_auto_hint)
+            } else {
+                stringResource(R.string.trash_settings_auto_hint_server) + " " + stringResource(R.string.trash_settings_server, serverDays)
+            },
+            onSelect = onDays,
+            busy = if (checking) stringResource(R.string.trash_checking) else null,
+            modifier = Modifier.testTag("settings-trash-days"),
+        )
+        if (media != MediaManagement.Unsupported) {
+            AccessRow(
+                title = stringResource(R.string.trash_settings_media),
+                allowed = media == MediaManagement.Allowed,
+                explanation = stringResource(if (media == MediaManagement.Allowed) R.string.trash_settings_media_allowed else R.string.trash_settings_media_not_allowed),
+                onOpen = onMedia,
+                modifier = Modifier.testTag("settings-media-management"),
+            )
+        }
     }
-    ChoiceGroup(
-        title = stringResource(R.string.trash_settings_auto),
-        options = AppSettings.TRASH_AUTO_EMPTY_DAYS,
-        selected = days,
-        label = { option -> if (option == 0) stringResource(R.string.trash_settings_never) else stringResource(R.string.trash_settings_days, option) },
-        onSelect = onDays,
-        footnote = stringResource(if (serverDays != null) R.string.trash_settings_auto_hint_server else R.string.trash_settings_auto_hint),
-        enabled = !checking,
-        modifier = Modifier.testTag("settings-trash-days"),
-    )
-    if (serverDays != null) HfpsFootnote(stringResource(R.string.trash_settings_server, serverDays), Modifier.testTag("settings-trash-server"))
-    if (checking) HfpsFootnote(stringResource(R.string.trash_checking))
-    HfpsGroup(title = stringResource(R.string.trash_settings_media_group)) { MediaManagementRow(media, onMedia) }
 }
