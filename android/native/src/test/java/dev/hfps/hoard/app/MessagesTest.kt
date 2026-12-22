@@ -49,12 +49,11 @@ class MessagesTest {
         FixedNowTheme(darkTheme = false) {
             toaster = rememberToaster(remember { SnackbarHostState() })
             CompositionLocalProvider(LocalToaster provides toaster) {
-                TabbedLayout(Tab.Files, {}) {
+                TabbedLayout(Tab.Files, {}, messages = { MessageHost(toaster) }) {
                     ScreenBottomBar(tall) { Box(Modifier.fillMaxWidth().height(150.dp).testTag("bar")) }
                     Box(Modifier.fillMaxSize()) {
                         if (own) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(90.dp).keepMessagesAbove().testTag("own"))
                         if (viewer) MessagePill()
-                        MessageHost(toaster, Modifier.align(Alignment.BottomCenter))
                     }
                 }
             }

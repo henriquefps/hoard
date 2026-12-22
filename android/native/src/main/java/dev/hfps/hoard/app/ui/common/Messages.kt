@@ -87,8 +87,8 @@ fun rememberToaster(host: SnackbarHostState): Toaster {
 }
 
 /**
- * The shell's messages. Placed at the bottom of the screens' area, so they are above the navigation bar, the action
- * bar or the clipboard bar, whichever is there; a screen's own bottom bar ([keepMessagesAbove]) lifts them further.
+ * The shell's messages. The shell places them on top of what is at the bottom: the navigation pill (they go down with
+ * it), the action bar or the clipboard bar; a screen's own bottom bar ([keepMessagesAbove]) lifts them further.
  */
 @Composable
 fun MessageHost(toaster: Toaster, modifier: Modifier = Modifier) {

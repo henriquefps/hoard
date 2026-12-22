@@ -44,9 +44,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +74,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,12 +89,13 @@ import dev.hfps.hoard.app.gallery.BackupBadge
 import dev.hfps.hoard.app.gallery.GalleryEntry
 import dev.hfps.hoard.app.gallery.GalleryLayout
 import dev.hfps.hoard.app.gallery.GalleryPermissions
-import dev.hfps.hoard.app.gallery.ThumbSource
 import dev.hfps.hoard.app.gallery.GridRow
 import dev.hfps.hoard.app.gallery.Kind
 import dev.hfps.hoard.app.gallery.OffPhone
 import dev.hfps.hoard.app.gallery.Source
+import dev.hfps.hoard.app.gallery.ThumbSource
 import dev.hfps.hoard.app.ui.common.FilterButton
+import dev.hfps.hoard.app.ui.common.HideNavigationWith
 import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.ScreenBottomBar
 import dev.hfps.hoard.app.ui.common.StateMessage
@@ -114,14 +115,15 @@ import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsMedia
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.server.sync.SyncEngine
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** What the Gallery grid shows (stateless, for tests and previews). */
 data class GalleryUi(
@@ -308,7 +310,7 @@ fun KeepGridPosition(grid: LazyGridState, layout: GalleryLayout?, anchor: () -> 
         if (current.rows.isEmpty()) return@LaunchedEffect
         val info = snapshotFlow { grid.layoutInfo }.first { it.visibleItemsInfo.isNotEmpty() }
         fun fully(i: androidx.compose.foundation.lazy.grid.LazyGridLayoutInfo) = i.visibleItemsInfo
-            .filter { it.offset.y >= i.viewportStartOffset && it.offset.y + it.size.height <= i.viewportEndOffset }.map { it.index }.toSet()
+            .filter { it.offset.y >= i.viewportStartOffset && it.offset.y + it.size.height <= i.viewportEndOffset - i.afterContentPadding }.map { it.index }.toSet()
         val columns = info.visibleItemsInfo.groupingBy { it.row }.eachCount().values.maxOrNull() ?: 1
         val lines = info.visibleItemsInfo.map { it.row }.distinct().size
         GridAnchors.reveal(current, key, fully(info), columns, lines)?.let { target ->
@@ -585,10 +587,12 @@ fun GalleryGrid(
         anchor = (first as? GridRow.Cell)?.entry?.key ?: layout.rows.drop(grid.firstVisibleItemIndex).firstOrNull { it is GridRow.Cell }?.let { (it as GridRow.Cell).entry.key }
         onColumns(columns + by)
     }
+    HideNavigationWith(grid)
+    val bottom = contentPadding.calculateBottomPadding()
     Box(
         Modifier
             .fillMaxSize()
-            .fastScrollerInput(scroller, layout, grid, scope)
+            .fastScrollerInput(scroller, layout, grid, scope, bottom)
             .dragToSelect(
                 grid,
                 cells = { grid.dragCells { layout.rows.getOrNull(it) is GridRow.Cell } },
@@ -662,7 +666,7 @@ fun GalleryGrid(
                 }
             }
         }
-        FastScroller(layout, grid, scroller, locale, Modifier.align(Alignment.CenterEnd))
+        FastScroller(layout, grid, scroller, locale, Modifier.align(Alignment.CenterEnd).padding(bottom = bottom))
     }
 }
 
@@ -939,9 +943,12 @@ object ScrollerGeometry {
     fun rowAt(fraction: Float, rows: Int): Int = (fraction.coerceIn(0f, 1f) * (rows - 1)).roundToInt()
 }
 
-/** The thumb's drag, on the grid's own box (Initial pass): a touch not on the thumb is left to the grid untouched. */
-private fun Modifier.fastScrollerInput(state: FastScrollerState, layout: GalleryLayout, grid: LazyGridState, scope: kotlinx.coroutines.CoroutineScope): Modifier =
-    if (layout.rows.size < ScrollerGeometry.MIN_ROWS) this else pointerInput(layout, grid, state) {
+/**
+ * The thumb's drag, on the grid's own box (Initial pass): a touch not on the thumb is left to the grid untouched. Its
+ * track ends [bottom] above the box's end, over what covers the grid there.
+ */
+private fun Modifier.fastScrollerInput(state: FastScrollerState, layout: GalleryLayout, grid: LazyGridState, scope: kotlinx.coroutines.CoroutineScope, bottom: Dp): Modifier =
+    if (layout.rows.size < ScrollerGeometry.MIN_ROWS) this else pointerInput(layout, grid, state, bottom) {
         val rows = layout.rows.size
         val strip = ScrollerGeometry.STRIP.toPx()
         val thumb = ScrollerGeometry.THUMB_HEIGHT.toPx()
@@ -950,7 +957,7 @@ private fun Modifier.fastScrollerInput(state: FastScrollerState, layout: Gallery
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             val w = size.width.toFloat()
-            val h = size.height.toFloat()
+            val h = size.height - bottom.toPx()
             val fraction = ScrollerGeometry.fractionOf(grid.firstVisibleItemIndex, rows)
             if (!ScrollerGeometry.onThumb(down.position.x, down.position.y, w, h, fraction, state.visible, strip, thumb, padding, slop)) return@awaitEachGesture
             down.consume()

@@ -45,7 +45,7 @@ data class HfpsAction(
 
 /**
  * The bottom bar of what is selected: up to four labelled [actions] and, with [more], a "More" menu (its items get a
- * function that closes it). It takes the place of the navigation bar while something is selected, with an
+ * function that closes it). It takes the place of the navigation while something is selected, with an
  * [HfpsSelectionBar] at the top. On wide windows the actions stay together in the middle.
  */
 @Composable

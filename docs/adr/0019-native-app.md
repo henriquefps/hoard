@@ -275,7 +275,7 @@ does not change.
   The graph is a handful of singletons. Hilt (Reveal's choice) can come in when the graph grows, and moving to it is
   mechanical.
 - Coroutines and Flow throughout (Room flows, `VolumeMonitor` as a `callbackFlow`).
-- **Layout**: edge-to-edge, predictive back (`enableOnBackInvokedCallback`). A bottom bar on phones in portrait; a
+- **Layout**: edge-to-edge, predictive back (`enableOnBackInvokedCallback`). A floating navigation pill (ADR 0026 F) on phones in portrait; a
   navigation rail when the window is ≥ 600 dp wide or ≤ 500 dp tall (landscape phones, tablets: the 1.9.1 lesson
   that content gets the vertical space). The top bar collapses while the list scrolls down and comes back on the
   way up (quick return, `HfpsScaffold`).

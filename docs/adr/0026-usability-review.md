@@ -17,6 +17,7 @@ it does not. What he reported, and what the code does today:
 | Several favourites called "Downloads" look the same | the machine colour (`machines.color`) can be chosen in the machine form but Files never draws it; Rename exists only inside ⋯ |
 | The toast covers the culling buttons | the shell's one `SnackbarHost` sits 72 dp from the bottom, over the viewer's decision bar |
 | The bottom bar is thick, the layout feels off | Material's 80 dp `NavigationBar`, plus the card's 8 dp margin; photo grids sit inside a framed card |
+| The docked bar still looks dated and cuts the photos with a black band | a full-width row on `background` under the grid (F) |
 | Icons are confusing in culling and the Gallery | up to six icons in a top bar, four control rows before the first photo, up to five badges per cell |
 | Settings feel dense and wordy | an intro on each page, a sentence under nearly every row, and every choice spread out as three to five rows |
 | Compressing videos works but is unpleasant | the page is three levels deep in Settings and mixes GPU and AV1 notes with the one step that needs the user |
@@ -36,11 +37,10 @@ it does not. What he reported, and what the code does today:
 
 ### A. Shell, selection and messages (design system + Gallery)
 
-- `HfpsNavigationBar`: our own 56 dp row (24 dp icon, 12 sp label, no pill; the active one in `primary` with the fill
-  icon), plus the system inset. No double margin between content and bar. Every destination keeps a 48 dp target.
+- The navigation of a phone in portrait is a floating pill (F).
 - `HfpsMediaScaffold`: top bar, then content edge to edge on `background`. Used by the Gallery and the culling grid.
 - `HfpsActionBar`: a bottom bar of up to four labelled actions (icon over a 12 sp label) and "More", on `background`
-  with a hairline. While something is selected it **replaces** the navigation bar; the top bar shows ✕, the count
+  with a hairline. While something is selected it **replaces** the navigation; the top bar shows ✕, the count
   (and size when known) and Select all (an icon with large fonts). Next to a rail, the rail stays and the bar goes under
   the content. All labels of a bottom bar have one size, which goes down with large fonts (never under 12 dp) before a
   word is broken.
@@ -210,9 +210,29 @@ five options shown in place).
   back to their page; Backup, Compress videos, Trash, Pair and the licences are screens of their own.
 - The phone backup never runs while the battery is low; no page says so.
 
+### F. Floating navigation
+
+- On a phone in portrait the navigation (Gallery, Files) is `HfpsNavigationPill`: centred, as wide as its content, 8 dp
+  above the system inset. Each destination has a 24 dp icon and its label side by side, in a 48 dp target; the active one
+  is on a 14 % tint of `primary` with the fill icon. With large fonts both labels get smaller together (never under
+  12 dp) before one is cut. The rail and which screens show the navigation do not change.
+- Its surface (`HfpsFloatingSurface`) is opaque `card`, a hairline and a soft shadow, in every palette and theme. No blur.
+- The content goes behind it to the bottom of the screen. The shell measures what floats and gives it to the screens as
+  `LocalBottomCover`; a list adds it to the end of its padding, so its last item scrolls to above the pill. The Gallery's
+  fast scroller ends there too.
+- **Hiding**: it slides out after 16 dp of scroll down the list and comes back after 16 dp up (`NavigationHiding`, pure).
+  It is always there at the top and at the end of the list, when the list does not scroll, on another tab or screen, after
+  an action bar, and while TalkBack is on. A screen names its list with `HideNavigationWith`. The slide happens in the
+  layout phase: scrolling recomposes neither the screen nor the pill.
+- **Messages and the paste bar** are stacked over the pill in one column, so they are above it and go down as it slides
+  out. Over the pill the paste bar is a card with the pill's surface; next to a rail, or over an action bar, it is a
+  docked full-width band that takes its height from the list.
+- **Action bars** stay docked and take the pill's place. The list keeps the difference between the two heights as padding,
+  so it ends at the same scroll position with either and nothing jumps when a selection starts or ends.
+
 ## Delivery
 
-2.11.0: A, C, E. 2.12.0: B, D (they use A). Each part is one PR. They can ship together if they are ready together.
+2.11.0: A, C, E. 2.12.0: B, D (they use A), F. Each part is one PR. They can ship together if they are ready together.
 
 Every PR: goldens for each changed screen on phone and tablet, light and dark, pt-BR and one at 200 % font; an emulator
 run of its gestures; both locales; no data-path change except the read-only listing of a copy's two folders in B, which gets JVM
