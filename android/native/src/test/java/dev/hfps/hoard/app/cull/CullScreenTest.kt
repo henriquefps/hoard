@@ -8,7 +8,20 @@ import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -22,18 +35,26 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.hoard.app.Samples2b
 import dev.hfps.hoard.app.ShellScreenshotTest
 import dev.hfps.hoard.app.data.CullSettings
 import dev.hfps.hoard.app.ui.cull.AssistSettingsFields
 import dev.hfps.hoard.app.ui.cull.CullFolderScreen
+import dev.hfps.hoard.app.ui.common.LocalToaster
+import dev.hfps.hoard.app.ui.common.MessageHost
+import dev.hfps.hoard.app.ui.shell.TabbedLayout
+import dev.hfps.hoard.data.CullDestinationEntity
 import dev.hfps.hoard.data.HoardDatabase
+import dev.hfps.hoard.data.TransferEntity
 import dev.hfps.hoard.app.FixedNowTheme
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.smb.SmbAccess
+import dev.hfps.hoard.smb.SmbEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -83,6 +104,8 @@ class CullScreenTest {
         return ViewModelProvider(store, factory)[CullViewModel::class.java]
     }
 
+    private var transfersOpened = 0
+
     private fun settle() {
         repeat(40) {
             shadowOf(Looper.getMainLooper()).idle()
@@ -91,14 +114,28 @@ class CullScreenTest {
         compose.waitForIdle()
     }
 
-    private fun show(backend: FakeCullBackend, qualifiers: String = ShellScreenshotTest.PHONE, dark: Boolean = true, before: (CullViewModel) -> Unit = {}): CullViewModel {
+    private fun show(
+        backend: FakeCullBackend,
+        qualifiers: String = ShellScreenshotTest.PHONE,
+        dark: Boolean = true,
+        /** What a copy finds at its two ends; null: it cannot be known. */
+        folders: CopyFolders? = null,
+        before: (CullViewModel) -> Unit = {},
+    ): CullViewModel {
         Shots.setQualifiers("+$qualifiers")
         val vm = vm(backend)
         settle()
         before(vm)
         compose.setContent {
             FixedNowTheme(darkTheme = dark) {
-                Samples2b.Toasts { CullFolderScreen(Samples2b.container, vm, Samples2b.location, "shoot", {}, {}, {}) }
+                Samples2b.Toasts {
+                    TabbedLayout(null, {}) {
+                        Box {
+                            CullFolderScreen(Samples2b.container, vm, Samples2b.location, "shoot", {}, { transfersOpened++ }, {}, listFolders = { folders })
+                            MessageHost(LocalToaster.current, Modifier.align(Alignment.BottomCenter))
+                        }
+                    }
+                }
             }
         }
         settle()
@@ -122,8 +159,13 @@ class CullScreenTest {
     @Test
     fun `the grid shows progress, filters, stacks and opens the viewer`() {
         val vm = show(analysed())
-        compose.onNodeWithTag("cull-progress").assertIsDisplayed()
-        compose.onNodeWithText("0 of 24 decided · 0 picked · 0 rejected").assertIsDisplayed()
+        compose.onNodeWithContentDescription("0 of 24 decided · 0 picked · 0 rejected").assertIsDisplayed()
+        compose.onNodeWithText("24 photos").assertIsDisplayed()
+        compose.onNodeWithText("Unmarked 24").assertIsDisplayed()
+        // Analysed: nothing to say about it. One kind of shot: no badge says so.
+        compose.onNodeWithTag("cull-analysis").assertDoesNotExist()
+        compose.onAllNodesWithText("RAW+JPG").assertCountEquals(0)
+        compose.onNodeWithTag("cull-copy").assertDoesNotExist()
         compose.onNodeWithTag("stack-dsc00005").assertIsDisplayed()
         compose.onNodeWithTag("cull-start").performClick()
         settle()
@@ -153,6 +195,7 @@ class CullScreenTest {
     @Test
     fun `suggestions show and Accept all decides as one step`() {
         val vm = show(analysed())
+        compose.onNodeWithTag("cull-more").performClick()
         compose.onNodeWithTag("cull-suggest").performClick()
         settle()
         compose.onNodeWithTag("cull-suggestions").assertIsDisplayed()
@@ -164,10 +207,187 @@ class CullScreenTest {
     }
 
     @Test
-    fun `finishing offers Export XMP of the decided shots`() {
+    fun `the menu offers Export XMP of the decided shots`() {
         show(FakeCullBackend(tmp.newFolder())) { it.decide(listOf("dsc00001")) { d, _ -> d.withFlag(Flag.Pick) } }
-        compose.onNodeWithTag("cull-finish").performClick()
+        compose.onNodeWithTag("cull-more").performClick()
         compose.onNodeWithText("Export XMP of decided shots").assertIsDisplayed()
+    }
+
+    /** The middle of a cell, in the grid. */
+    private fun cell(id: String): Offset = compose.onNodeWithTag("cell-$id").fetchSemanticsNode().boundsInRoot.center - compose.onNodeWithTag("cull-grid").fetchSemanticsNode().boundsInRoot.topLeft
+
+    private fun drag(from: String, to: String) {
+        val (a, b) = cell(from) to cell(to)
+        compose.onNodeWithTag("cull-grid").performTouchInput {
+            down(a)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            move()
+            moveTo(b)
+            up()
+        }
+        settle()
+    }
+
+    @Test
+    fun `a drag selects shots and the frames of a stack, and Pick is one undo step`() {
+        val vm = show(analysed())
+        // 1 2 3 / 4 [5-8] 9: from 2 to the stack, which shows its best frame, 6.
+        drag("dsc00002", "dsc00006")
+        compose.onNodeWithText("7 photos").assertIsDisplayed()
+        compose.onNodeWithTag("cull-start").assertDoesNotExist()
+        // The burst still opens by its badge, and its frames stay selected.
+        compose.onNodeWithTag("stack-dsc00005").performClick()
+        settle()
+        compose.onNodeWithTag("cell-dsc00006").assertIsSelected()
+        compose.onNodeWithText("7 photos").assertIsDisplayed()
+        // While selecting a tap takes one out.
+        compose.onNodeWithTag("cell-dsc00002").performClick()
+        settle()
+        compose.onNodeWithTag("selection-pick").performClick()
+        settle()
+        assertThat(vm.view.value.picks.map { it.stem }).containsExactly("DSC00003", "DSC00004", "DSC00005", "DSC00006", "DSC00007", "DSC00008").inOrder()
+        assertThat(vm.view.value.core.undo).hasSize(1)
+        compose.onNodeWithTag("selection-pick").assertDoesNotExist()
+        compose.onNodeWithText("6 photos picked").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick()
+        settle()
+        assertThat(vm.view.value.core.decisions).isEmpty()
+    }
+
+    @Test
+    fun `clearing the marks of a selection takes the stars too, as one step`() {
+        val vm = show(FakeCullBackend(tmp.newFolder())) { it.decide(listOf("dsc00001", "dsc00002")) { d, _ -> d.withFlag(Flag.Pick).withRating(3) } }
+        drag("dsc00001", "dsc00003")
+        compose.onNodeWithTag("action-more").performClick()
+        compose.onNodeWithTag("selection-clear-marks").performClick()
+        settle()
+        assertThat(vm.view.value.core.decisions).isEmpty()
+        vm.undo()
+        assertThat(vm.view.value.core.decisions).hasSize(2)
+    }
+
+    @Test
+    fun `the filter sheet filters by stars and the button counts it`() {
+        val vm = show(FakeCullBackend(tmp.newFolder())) { it.decide(listOf("dsc00001")) { d, _ -> d.withRating(4) } }
+        compose.onNodeWithTag("cull-filters").performClick()
+        settle()
+        compose.onNodeWithTag("cull-stars-3").performClick()
+        settle()
+        assertThat(vm.view.value.visible.map { it.stem }).containsExactly("DSC00001")
+        compose.onNodeWithText("Show results").performClick()
+        settle()
+        assertThat(vm.view.value.controls.filterCount).isEqualTo(1)
+    }
+
+    // --- Copying only what is new (ADR 0026 B) ---
+
+    private fun FakeCullBackend.entries(files: List<ShotFile>) = files.map { SmbEntry(it.name, it.path, false, it.size, it.modifiedAt, false) }
+
+    /** The last copy of this folder went to "Studio › Photos", which has [there] of the folder's first shots. */
+    private fun copiedBefore(backend: FakeCullBackend, there: Int): CopyFolders {
+        runBlocking { Samples2b.container.database.cull().putDestination(CullDestinationEntity("m1", "media", "m2", "photos", "Shoots", "Studio › Shoots", "{}", "2026-12-20T00:00:00.000Z")) }
+        return CopyFolders(backend.entries(backend.shots.flatMap { it.files }), backend.entries(backend.shots.take(there).flatMap { it.files }))
+    }
+
+    private fun pick(n: Int): (CullViewModel) -> Unit = { vm -> vm.decide(vm.view.value.core.shots.take(n).map { it.id }) { d, _ -> d.withFlag(Flag.Pick) } }
+
+    @Test
+    fun `the button and the sheet count the new picks`() {
+        val backend = analysed()
+        show(backend, folders = copiedBefore(backend, 13), before = pick(18))
+        compose.onNodeWithTag("cull-copy").assertTextEquals("Copy 5 new picks")
+        compose.onNodeWithTag("cull-copy").performClick()
+        settle()
+        compose.onNodeWithTag("copy-result").assertTextEquals("5 new photos · 13 already there")
+        compose.onNodeWithTag("copy-start").assertTextEquals("Copy 5 photos").assertIsEnabled()
+        compose.onNodeWithTag("copy-again").performClick()
+        settle()
+        compose.onNodeWithTag("copy-start").assertTextEquals("Copy 18 photos")
+    }
+
+    @Test
+    fun `with every pick there the button says so and still opens the sheet`() {
+        val backend = analysed()
+        show(backend, folders = copiedBefore(backend, 24), before = pick(18))
+        compose.onNodeWithTag("cull-copy").assertTextEquals("Picks copied")
+        compose.onNodeWithTag("cull-copy").performClick()
+        settle()
+        compose.onNodeWithTag("copy-result").assertTextEquals("All 18 photos are already there")
+        compose.onNodeWithTag("copy-start").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `without an answer from the destination everything is copied`() {
+        val backend = analysed()
+        copiedBefore(backend, 24)
+        show(backend, folders = null, before = pick(18))
+        compose.onNodeWithTag("cull-copy").assertTextEquals("Copy 18 picks")
+        compose.onNodeWithTag("cull-copy").performClick()
+        settle()
+        compose.onNodeWithTag("copy-result").assertTextEquals("18 photos")
+        compose.onNodeWithTag("copy-unchecked").assertExists()
+        compose.onNodeWithTag("copy-again").assertDoesNotExist()
+        compose.onNodeWithTag("copy-start").assertTextEquals("Copy 18 photos").assertIsEnabled()
+        // The machine is not there: the sheet stays open and says so itself, and no transfer starts.
+        compose.onNodeWithTag("copy-start").performClick()
+        settle()
+        compose.onNodeWithTag("copy-failed").assertExists()
+        compose.onNodeWithTag("copy-start").assertIsEnabled()
+        assertThat(runBlocking { Samples2b.container.database.transfers().all() }).isEmpty()
+    }
+
+    /** A transfer into "Studio › Shoots/shoot", where [copiedBefore] says the picks go. */
+    private fun transfer(state: String) = runBlocking {
+        val dao = Samples2b.container.database.transfers()
+        dao.delete("t")
+        dao.insert(TransferEntity("t", "copy", "m1", null, "media", "[]", "m2", null, "photos", "Shoots/shoot", null, "DSC00001.ARW", "ask", 1, 0, 1, 0, 0, 0, state, null, null, "2026-12-21T00:00:00Z", null))
+    }
+
+    @Test
+    fun `while a copy goes there the button leads to it and the sheet copies nothing`() {
+        val backend = analysed()
+        val folders = copiedBefore(backend, 13)
+        show(backend, folders = folders, before = pick(18))
+        compose.onNodeWithTag("cull-copy").performClick()
+        settle()
+        compose.onNodeWithTag("copy-start").assertIsEnabled()
+        transfer("running")
+        settle()
+        compose.onNodeWithTag("copy-running").assertExists()
+        compose.onNodeWithTag("copy-result").assertTextEquals("18 photos")
+        compose.onNodeWithTag("copy-start").assertIsNotEnabled()
+        compose.onNodeWithText("Cancel").performClick()
+        settle()
+        assertThat(transfersOpened).isEqualTo(0)
+        compose.onNodeWithTag("cull-copy").assertTextEquals("Copying…").performClick()
+        settle()
+        assertThat(transfersOpened).isEqualTo(1)
+        compose.onNodeWithTag("copy-start").assertDoesNotExist()
+        // It ends: the count is asked again.
+        transfer("completed")
+        settle()
+        compose.onNodeWithTag("cull-copy").assertTextEquals("Copy 5 new picks")
+    }
+
+    @Test
+    fun `a failed copy does not block the next one`() {
+        val backend = analysed()
+        transfer("failed")
+        show(backend, folders = copiedBefore(backend, 13), before = pick(18))
+        compose.onNodeWithTag("cull-copy").assertTextEquals("Copy 5 new picks").performClick()
+        settle()
+        compose.onNodeWithTag("copy-running").assertDoesNotExist()
+        compose.onNodeWithTag("copy-start").assertIsEnabled()
+    }
+
+    @Test
+    fun `a selection is copied whatever its marks`() {
+        val backend = analysed()
+        show(backend, folders = copiedBefore(backend, 2)) { it.decide(listOf("dsc00003")) { d, _ -> d.withFlag(Flag.Reject) } }
+        drag("dsc00001", "dsc00003")
+        compose.onNodeWithTag("selection-copy").performClick()
+        settle()
+        compose.onNodeWithTag("copy-result").assertTextEquals("1 new photo · 2 already there")
     }
 
     @Test
@@ -209,6 +429,65 @@ class CullScreenTest {
         show(analysed(), dark = false)
         capture("cull_grid_phone_light")
     }
+
+    /** Picks, rejects, stars, a resolved burst: what a folder looks like half way. */
+    private val halfWay: (CullViewModel) -> Unit = { vm ->
+        vm.decide(listOf("dsc00001", "dsc00002", "dsc00006", "dsc00012", "dsc00013")) { d, id -> d.withFlag(Flag.Pick).withRating(if (id == "dsc00001") 4 else 0) }
+        vm.decide(listOf("dsc00003", "dsc00005", "dsc00007", "dsc00008")) { d, _ -> d.withFlag(Flag.Reject) }
+    }
+
+    private fun gridPt(name: String, qualifiers: String, dark: Boolean) {
+        show(analysed(), "pt-rBR-$qualifiers", dark, before = halfWay)
+        capture(name)
+    }
+
+    @Test fun gridPicksPhonePtLight() = gridPt("cull_picks_phone_light_pt", ShellScreenshotTest.PHONE, dark = false)
+    @Test fun gridPicksTabletPtDark() = gridPt("cull_picks_tablet_dark_pt", ShellScreenshotTest.TABLET, dark = true)
+    @Test fun gridPicksPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        gridPt("cull_picks_phone_pt_font200", ShellScreenshotTest.PHONE, dark = false)
+    }
+
+    private fun selectionPt(name: String, qualifiers: String, dark: Boolean) {
+        show(analysed(), "pt-rBR-$qualifiers", dark, before = halfWay)
+        drag("dsc00001", "dsc00006")
+        capture(name)
+    }
+
+    @Test fun selectionPhonePtLight() = selectionPt("cull_selection_phone_light_pt", ShellScreenshotTest.PHONE, dark = false)
+    @Test fun selectionPhonePtDark() = selectionPt("cull_selection_phone_dark_pt", ShellScreenshotTest.PHONE, dark = true)
+    @Test fun selectionTabletPtLight() = selectionPt("cull_selection_tablet_light_pt", ShellScreenshotTest.TABLET, dark = false)
+    @Test fun selectionPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        selectionPt("cull_selection_phone_pt_font200", ShellScreenshotTest.PHONE, dark = false)
+    }
+
+    private fun copyPt(name: String, qualifiers: String, dark: Boolean, there: Int = 13) {
+        val backend = analysed()
+        show(backend, "pt-rBR-$qualifiers", dark, copiedBefore(backend, there), pick(18))
+        compose.onNodeWithTag("cull-copy").performClick()
+        settle()
+        captureScreenRoboImage(Shots.path(name))
+    }
+
+    @Test fun copyPhonePtLight() = copyPt("cull_copy_phone_light_pt", ShellScreenshotTest.PHONE, dark = false)
+    @Test fun copyPhonePtDark() = copyPt("cull_copy_phone_dark_pt", ShellScreenshotTest.PHONE, dark = true)
+    @Test fun copyTabletPtLight() = copyPt("cull_copy_tablet_light_pt", ShellScreenshotTest.TABLET, dark = false)
+    @Test fun copyAllTherePhonePtLight() = copyPt("cull_copy_all_there_phone_light_pt", ShellScreenshotTest.PHONE, dark = false, there = 24)
+    @Test fun copyPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        copyPt("cull_copy_phone_pt_font200", ShellScreenshotTest.PHONE, dark = false)
+    }
+
+    private fun filtersPt(name: String, qualifiers: String, dark: Boolean) {
+        show(analysed(), "pt-rBR-$qualifiers", dark)
+        compose.onNodeWithTag("cull-filters").performClick()
+        settle()
+        captureScreenRoboImage(Shots.path(name))
+    }
+
+    @Test fun filtersPhonePtLight() = filtersPt("cull_filters_phone_light_pt", ShellScreenshotTest.PHONE, dark = false)
+    @Test fun filtersTabletPtDark() = filtersPt("cull_filters_tablet_dark_pt", ShellScreenshotTest.TABLET, dark = true)
 
     @Test fun gridLandscapeDark() {
         show(analysed(), ShellScreenshotTest.LANDSCAPE)
@@ -286,7 +565,8 @@ class CullScreenTest {
         show(analysed(), ShellScreenshotTest.LANDSCAPE)
         compose.onNodeWithTag("cell-dsc00002").performClick()
         settle()
-        compose.onNodeWithContentDescription("Compare").performClick()
+        compose.onAllNodesWithContentDescription("More actions").onLast().performClick()
+        compose.onNodeWithText("Compare").performClick()
         capture("cull_compare_landscape")
     }
 

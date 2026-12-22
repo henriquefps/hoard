@@ -424,8 +424,32 @@ sealed interface GridItem {
     val shotId: String
     val index: Int
 
+    /** The cell's key in the grid, and in a drag to select. */
+    val key: String get() = shotId
+
     data class Single(override val shotId: String, override val index: Int) : GridItem
-    data class Stack(val burst: String, override val shotId: String, override val index: Int, val size: Int) : GridItem
+    data class Stack(val burst: String, override val shotId: String, override val index: Int, val size: Int) : GridItem {
+        override val key: String get() = "stack:$burst"
+    }
+}
+
+/** The shots a cell stands for: a stacked burst is all its frames ([members]). */
+fun GridItem.shotIds(members: Map<String, List<String>>): List<String> =
+    if (this is GridItem.Stack) members[burst] ?: listOf(shotId) else listOf(shotId)
+
+/**
+ * The selected shots once the cells with [keys] are the selected ones of [items] (ADR 0026 B: selecting a stacked burst
+ * selects its frames). Selected shots that no cell shows stay selected.
+ */
+fun selectCells(items: List<GridItem>, members: Map<String, List<String>>, selected: Set<String>, keys: Set<String>): Set<String> {
+    val next = LinkedHashSet(selected)
+    for (item in items) {
+        val shots = item.shotIds(members)
+        val was = selected.containsAll(shots)
+        val on = item.key in keys
+        if (on && !was) next.addAll(shots) else if (was && !on) next.removeAll(shots.toSet())
+    }
+    return next
 }
 
 /**

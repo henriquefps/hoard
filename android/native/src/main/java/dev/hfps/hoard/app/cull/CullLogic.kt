@@ -16,7 +16,7 @@ import kotlin.math.sign
 
 /*
  * Pure culling logic (ADR 0008), ported from src/features/cull/model.ts with its tests (CullLogicTest): ordering,
- * filters and progress, decisions with undo, what "Copy picks" and "Delete rejects" touch, the prefetch window and the
+ * filters and progress, decisions with undo, what "Copy picks" and "Move to trash" touch, the prefetch window and the
  * 100 % tile grid. No Android, no I/O.
  */
 
@@ -117,7 +117,7 @@ data class BurstPosition(val burst: String, val index: Int, val size: Int)
 
 // --- Filters and progress -------------------------------------------------------------------------------------------
 
-enum class FlagFilter(val id: String) { All("all"), Picked("picked"), Rejected("rejected"), Unmarked("unmarked") }
+enum class FlagFilter(val id: String) { All("all"), Unmarked("unmarked"), Picked("picked"), Rejected("rejected") }
 
 data class CullFilter(val flag: FlagFilter = FlagFilter.All, val minStars: Int = 0) {
     val isAll: Boolean get() = flag == FlagFilter.All && minStars == 0
@@ -171,36 +171,34 @@ data class CopyPlanItem(val shotId: String, val file: ShotFile, val fallback: Bo
 
 data class CopyPlan(val items: List<CopyPlanItem>, val shots: Int, val bytes: Long, val fallbacks: Int)
 
+fun copyPlanOf(items: List<CopyPlanItem>) = CopyPlan(
+    items,
+    shots = items.distinctBy { it.shotId }.size,
+    bytes = items.sumOf { it.file.size },
+    fallbacks = items.filter { it.fallback }.distinctBy { it.shotId }.size,
+)
+
 /**
- * The files to copy for the picked shots, in [order]: every file of the shot for [CopyFiles.Both]; that kind, or the
- * shot's only file when it lacks it (counted in `fallbacks`).
+ * The files to copy for [shots] (the picks, or a selection), in their order: every file of the shot for
+ * [CopyFiles.Both]; that kind, or the shot's only file when it lacks it (counted in `fallbacks`).
  */
-fun planCopy(order: List<Shot>, decisions: Decisions, files: CopyFiles): CopyPlan {
-    val items = ArrayList<CopyPlanItem>()
-    var shots = 0
-    var fallbacks = 0
-    for (shot in order) {
-        if (decisions[shot.id]?.flag != Flag.Pick) continue
-        shots++
-        val all = shot.files
-        var fallback = false
-        val chosen = if (files == CopyFiles.Both) {
-            all
-        } else {
-            val wanted = if (files == CopyFiles.Raw) shot.raw else shot.rendered
-            if (wanted != null) listOf(wanted) else all.also { fallback = true }
+fun planCopy(shots: List<Shot>, files: CopyFiles): CopyPlan = copyPlanOf(
+    shots.flatMap { shot ->
+        val wanted = when (files) {
+            CopyFiles.Both -> null
+            CopyFiles.Raw -> shot.raw
+            CopyFiles.Jpeg -> shot.rendered
         }
-        if (fallback) fallbacks++
-        chosen.forEach { items += CopyPlanItem(shot.id, it, fallback) }
-    }
-    return CopyPlan(items, shots, items.sumOf { it.file.size }, fallbacks)
-}
+        val fallback = files != CopyFiles.Both && wanted == null
+        (wanted?.let(::listOf) ?: shot.files).map { CopyPlanItem(shot.id, it, fallback) }
+    },
+)
 
 /** The destination folder of a copy: `base`, `base/<source folder>` or `base/<subfolder>`. */
 fun copyTargetPath(base: String, sourcePath: String, options: CopyPicksOptions): String {
     if (options.folder == CopyFolder.None) return base
     val name = if (options.folder == CopyFolder.Keep) {
-        sourcePath.split('/').lastOrNull { it.isNotEmpty() }.orEmpty()
+        sourcePath.split('/').lastOrNull { it.isNotEmpty() }.orEmpty().trim()
     } else {
         options.subfolder.orEmpty().trim()
     }
@@ -211,28 +209,16 @@ fun copyTargetPath(base: String, sourcePath: String, options: CopyPicksOptions):
     }
 }
 
-data class DeletePlan(val files: List<ShotFile>, val shots: List<String>, val bytes: Long)
-
-fun planDeleteRejects(order: List<Shot>, decisions: Decisions): DeletePlan {
-    val files = ArrayList<ShotFile>()
-    val shots = ArrayList<String>()
-    for (shot in order) {
-        if (decisions[shot.id]?.flag != Flag.Reject) continue
-        shots += shot.id
-        files += shot.files
-    }
-    return DeletePlan(files, shots, files.sumOf { it.size })
-}
-
 /**
- * "Move rejects to trash" (ADR 0023): the rejected shots and the paths of their files. The trash adds what the folder's
- * listing holds next to them (sidecars, a Live Photo's video) and computes each file's trash path.
+ * What "Move to trash" takes of some shots, the rejects or a selection (ADR 0023): the shots and the paths of their
+ * files. The trash adds what the folder's listing holds next to them (sidecars, a Live Photo's video) and computes each
+ * file's trash path.
  */
-data class TrashRejectsPlan(val shots: List<String>, val paths: List<String>, val bytes: Long)
+data class TrashShotsPlan(val shots: List<String>, val paths: List<String>, val bytes: Long)
 
-fun planTrashRejects(order: List<Shot>, decisions: Decisions): TrashRejectsPlan {
-    val plan = planDeleteRejects(order, decisions)
-    return TrashRejectsPlan(plan.shots, plan.files.map { it.path }, plan.bytes)
+fun planTrash(shots: List<Shot>): TrashShotsPlan {
+    val files = shots.flatMap { it.files }
+    return TrashShotsPlan(shots.map { it.id }, files.map { it.path }, files.sumOf { it.size })
 }
 
 // --- Prefetch -------------------------------------------------------------------------------------------------------

@@ -1,11 +1,12 @@
 package dev.hfps.hoard.designsystem.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -28,8 +29,8 @@ val TopBarHeight: Dp = 56.dp
 
 /**
  * The hfps header: 56dp, transparent so it sits on `background`, no bottom border. Back control (when
- * [onBack] is set) + [title] + [actions]. [titleIsFileName] shortens the title in the middle, keeping the
- * extension. Insets are applied by `HfpsScaffold`.
+ * [onBack] is set) + [title], with a muted [subtitle] under it, + [actions]. [titleIsFileName] shortens the title in the
+ * middle, keeping the extension. Insets are applied by `HfpsScaffold`.
  */
 @Composable
 fun HfpsTopBar(
@@ -39,12 +40,13 @@ fun HfpsTopBar(
     backContentDescription: String = stringResource(R.string.hfps_back),
     titleStyle: TextStyle = HfpsTheme.typography.title,
     titleIsFileName: Boolean = false,
+    subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(TopBarHeight)
+            .heightIn(min = TopBarHeight)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -57,26 +59,26 @@ fun HfpsTopBar(
         } else {
             Spacer(Modifier.width(12.dp))
         }
-        val titleModifier = Modifier
-            .weight(1f)
-            .padding(horizontal = 4.dp)
-            .semantics { heading() }
-        if (titleIsFileName) {
-            FileNameText(
-                name = title,
-                style = titleStyle,
-                color = HfpsTheme.colors.foreground,
-                modifier = titleModifier,
-            )
-        } else {
-            Text(
-                text = title,
-                modifier = titleModifier,
-                style = titleStyle,
-                color = HfpsTheme.colors.foreground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp)
+                .semantics(mergeDescendants = subtitle != null) { heading() },
+        ) {
+            if (titleIsFileName) {
+                FileNameText(name = title, style = titleStyle, color = HfpsTheme.colors.foreground)
+            } else {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    color = HfpsTheme.colors.foreground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (subtitle != null) {
+                Text(subtitle, style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
         Row(
             horizontalArrangement = Arrangement.spacedBy(0.dp),

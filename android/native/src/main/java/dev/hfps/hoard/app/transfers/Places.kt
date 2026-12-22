@@ -74,6 +74,9 @@ fun isSameOrInside(parent: String, child: String): Boolean {
     return p.isEmpty() || c == p || c.startsWith("$p/")
 }
 
+/** The same folder, ignoring case (SMB and FAT do). */
+fun sameFolder(a: FolderPlace, b: FolderPlace) = sameLocation(a.place, b.place) && clean(a.path).equals(clean(b.path), ignoreCase = true)
+
 fun parentOf(path: String) = clean(path).split('/').dropLast(1).joinToString("/")
 
 enum class PasteProblem { IntoItself, SameFolder }

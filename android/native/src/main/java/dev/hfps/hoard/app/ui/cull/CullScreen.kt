@@ -1,29 +1,37 @@
 package dev.hfps.hoard.app.ui.cull
 
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -31,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -38,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -45,8 +55,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -56,16 +67,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.hfps.hoard.app.AppContainer
 import dev.hfps.hoard.app.R
-import dev.hfps.hoard.app.cull.AssistFilter
+import dev.hfps.hoard.app.cull.BurstPosition
+import dev.hfps.hoard.app.cull.BurstStatus
+import dev.hfps.hoard.app.cull.CopyFolders
 import dev.hfps.hoard.app.cull.CullBackend
 import dev.hfps.hoard.app.cull.CullEvent
-import dev.hfps.hoard.app.cull.CullFilter
 import dev.hfps.hoard.app.cull.CullImages
 import dev.hfps.hoard.app.cull.CullKey
-import dev.hfps.hoard.app.cull.CullSort
 import dev.hfps.hoard.app.cull.CullStatus
 import dev.hfps.hoard.app.cull.CullView
 import dev.hfps.hoard.app.cull.CullViewModel
+import dev.hfps.hoard.app.cull.Decision
 import dev.hfps.hoard.app.cull.Flag
 import dev.hfps.hoard.app.cull.FlagFilter
 import dev.hfps.hoard.app.cull.GridItem
@@ -75,27 +87,41 @@ import dev.hfps.hoard.app.cull.SuggestionAction
 import dev.hfps.hoard.app.cull.ViewerStep
 import dev.hfps.hoard.app.cull.burstStatus
 import dev.hfps.hoard.app.cull.files
+import dev.hfps.hoard.app.cull.missingFrom
 import dev.hfps.hoard.app.cull.nextUnmarked
 import dev.hfps.hoard.app.cull.of
+import dev.hfps.hoard.app.cull.planCopy
+import dev.hfps.hoard.app.cull.selectCells
+import dev.hfps.hoard.app.cull.shotIds
 import dev.hfps.hoard.app.cull.stepOf
 import dev.hfps.hoard.app.cull.viewerSteps
+import dev.hfps.hoard.app.cull.withFlag
 import dev.hfps.hoard.app.files.BrowseLocation
 import dev.hfps.hoard.app.files.FileActions
 import dev.hfps.hoard.app.files.FileService
 import dev.hfps.hoard.app.files.revealOrder
+import dev.hfps.hoard.app.transfers.FolderPlace
+import dev.hfps.hoard.app.ui.common.FilterButton
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.MenuItem
+import dev.hfps.hoard.app.ui.common.ScreenBottomBar
 import dev.hfps.hoard.app.ui.common.StateMessage
+import dev.hfps.hoard.app.ui.common.bytes
+import dev.hfps.hoard.app.ui.common.dragCells
+import dev.hfps.hoard.app.ui.common.dragToSelect
 import dev.hfps.hoard.app.ui.common.errorBody
 import dev.hfps.hoard.app.ui.common.errorTitle
 import dev.hfps.hoard.app.ui.common.formatNumber
 import dev.hfps.hoard.app.ui.common.locale
-import dev.hfps.hoard.app.ui.reveal.rememberReveal
 import dev.hfps.hoard.app.ui.files.XmpExportRequest
 import dev.hfps.hoard.app.ui.files.rememberXmpExport
-import dev.hfps.hoard.designsystem.components.GhostButton
+import dev.hfps.hoard.app.ui.reveal.rememberReveal
+import dev.hfps.hoard.designsystem.components.HfpsAction
+import dev.hfps.hoard.designsystem.components.HfpsActionBar
+import dev.hfps.hoard.designsystem.components.HfpsChip
 import dev.hfps.hoard.designsystem.components.HfpsIconButton
-import dev.hfps.hoard.designsystem.components.HfpsScaffold
+import dev.hfps.hoard.designsystem.components.HfpsMediaScaffold
+import dev.hfps.hoard.designsystem.components.HfpsSelectionBar
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
@@ -111,9 +137,9 @@ data class ViewerStart(val step: Int, val burst: BurstStart? = null)
 data class BurstStart(val burst: String, val shotIds: List<String>, val shotId: String)
 
 /**
- * `CullRoute` (ADR 0008, 0009): a folder of any location as shots (RAW + JPEG pairs collapsed), a dense grid in
- * capture order with bursts stacked, analysis flags and suggestions, filters, progress, the full-screen viewer and
- * the finish actions (copy picks, Edit in Reveal, delete rejects). The port of `CullPage.tsx`.
+ * `CullRoute` (ADR 0008, 0009, 0026 B): a folder of any location as shots (RAW + JPEG pairs collapsed), a dense grid in
+ * capture order with bursts stacked, analysis marks and suggestions, filters, progress and the full-screen viewer. The
+ * next step (go on, copy the picks) is the bottom bar; a selection takes its place with its own actions.
  */
 @Composable
 fun CullScreen(container: AppContainer, locationId: String, share: String?, path: String, onBack: () -> Unit, onTransfers: () -> Unit, onOpenSettings: () -> Unit) {
@@ -141,10 +167,10 @@ fun CullScreen(container: AppContainer, locationId: String, share: String?, path
         }
     }
     when {
-        machines == null || volumes == null -> HfpsScaffold(topBar = { HfpsTopBar(title, onBack = onBack) }) {
+        machines == null || volumes == null -> HfpsMediaScaffold(topBar = { HfpsTopBar(title, onBack = onBack) }) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(28.dp), color = HfpsTheme.colors.primary, strokeWidth = 2.dp)
         }
-        location == null -> HfpsScaffold(topBar = { HfpsTopBar(stringResource(R.string.t_errors_not_found_title), onBack = onBack) }) {
+        location == null -> HfpsMediaScaffold(topBar = { HfpsTopBar(stringResource(R.string.t_errors_not_found_title), onBack = onBack) }) {
             StateMessage(PhosphorRegular.WarningCircle, stringResource(errorTitle(ErrorCode.NOT_FOUND)), Modifier.align(Alignment.Center), body = stringResource(errorBody(ErrorCode.NOT_FOUND)), tint = HfpsTheme.colors.destructive)
         }
         else -> {
@@ -181,14 +207,18 @@ class CullViewModelFactory(
     }
 }
 
-/** What the grid's ⋯ and finish menus open. */
+/** The sheets of the grid. */
 private sealed interface CullDialog {
     data object Settings : CullDialog
-    data object Copy : CullDialog
-    data object Delete : CullDialog
+    data object Filters : CullDialog
+
+    /** [selection] null: the picks. */
+    data class Copy(val selection: List<Shot>?) : CullDialog
+
+    /** The shots as they were when it opened: they leave the grid while it runs. */
+    data class Trash(val shots: List<Shot>) : CullDialog
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CullFolderScreen(
     container: AppContainer,
@@ -198,6 +228,8 @@ fun CullFolderScreen(
     onBack: () -> Unit,
     onTransfers: () -> Unit,
     onOpenSettings: () -> Unit,
+    /** Both ends of a copy into a folder, as they are now ([copyFolders]). */
+    listFolders: suspend (FolderPlace) -> CopyFolders? = { copyFolders(container, vm, location, it) },
 ) {
     // Shots of this folder moved to the trash leave the grid, also when the run ended after its dialog was left.
     LaunchedEffect(vm, location) {
@@ -219,6 +251,7 @@ fun CullFolderScreen(
     val res = androidx.compose.ui.platform.LocalResources.current
     val toaster = LocalToaster.current
     val scope = rememberCoroutineScope()
+    val locale = locale()
     val actions = remember { FileActions(container) }
     val reveal = rememberReveal(actions)
     val xmpExport = rememberXmpExport()
@@ -233,7 +266,33 @@ fun CullFolderScreen(
     var revealShot by remember { mutableStateOf<String?>(null) }
     val grid = rememberLazyGridState()
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onResume() }
+    // The selected shots. Only those the filters show count, and are acted on.
+    var selected by remember(vm) { mutableStateOf(emptySet<String>()) }
+    val chosen = remember(view.visible, selected) { if (selected.isEmpty()) emptyList() else view.visible.filter { it.id in selected } }
+    BackHandler(chosen.isNotEmpty()) { selected = emptySet() }
+
+    // The bottom button counts what is new at the remembered destination, once it answers (ADR 0026 B). Asked again when
+    // the app comes back, a transfer ends or a sheet closes.
+    var remembered by remember(vm) { mutableStateOf<Pair<SavedCopy, CopyFolders?>?>(null) }
+    val jobs = rememberCopyJobs(container, remembered?.first?.let { copyTarget(vm.key, it.destination, it.options) })
+    val ended = jobs?.ended
+    var resumes by remember { mutableIntStateOf(0) }
+    val hasPicks = view.picks.isNotEmpty()
+    LaunchedEffect(vm, hasPicks, ended, resumes, dialog == null) {
+        if (!hasPicks || ended == null || dialog != null) return@LaunchedEffect
+        val saved = savedCopy(container, vm.key)
+        // Its transfers show at once, its count when it answers.
+        if (saved != remembered?.first) remembered = saved?.let { it to null }
+        if (saved != null) remembered = saved to listFolders(copyTarget(vm.key, saved.destination, saved.options))
+    }
+    val newPicks = remember(view.picks, remembered) {
+        remembered?.let { (saved, folders) -> folders?.let { planCopy(view.picks, saved.options.files).missingFrom(it).shots } }
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        vm.onResume()
+        resumes++
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.onPause() }
     LaunchedEffect(vm) {
         vm.messages.collect { event ->
@@ -251,12 +310,15 @@ fun CullFolderScreen(
         }
     }
 
-    /** "Export XMP" of the folder's decided shots (ADR 0011 amendment "2.2.0"): the decisions saved first. */
-    fun exportXmp() {
+    /** "Export XMP" of the decided ones of [shots] (ADR 0011 amendment "2.2.0"): the decisions saved first. */
+    fun exportXmp(shots: List<Shot>) {
         scope.launch {
             vm.settle()
-            val paths = view.core.shots.filter { view.core.decisions[it.id] != null }.flatMap { s -> s.files.map { it.path } }
-            if (paths.isEmpty()) return@launch
+            val paths = shots.filter { view.core.decisions[it.id] != null }.flatMap { s -> s.files.map { it.path } }
+            if (paths.isEmpty()) {
+                toaster.show(res.getString(R.string.xmp_export_nothing))
+                return@launch
+            }
             xmpExport.export(XmpExportRequest(location.place, vm.key.path, paths))
         }
     }
@@ -280,32 +342,63 @@ fun CullFolderScreen(
         openShot(ids[at], view.collapse && next >= 0)
     }
 
+    /** Pick, Reject or Clear on the selection: one undo step, and the selection is done. */
+    fun mark(message: Int, next: (Decision) -> Decision) {
+        val count = chosen.size
+        val change = vm.decide(chosen.map { it.id }) { d, _ -> next(d) }
+        selected = emptySet()
+        if (change != null) toaster.show(res.getQuantityString(message, count, formatNumber(count, locale)), action = res.getString(R.string.t_cull_undo)) { vm.undo() }
+    }
+
     val ready = view.core.status == CullStatus.Ready && view.core.shots.isNotEmpty()
-    HfpsScaffold(
+    ScreenBottomBar(ready && viewer == null) {
+        if (chosen.isNotEmpty()) {
+            HfpsActionBar(
+                listOf(
+                    HfpsAction(stringResource(R.string.t_cull_pick), PhosphorRegular.Check, { mark(R.plurals.cull_marked_picked) { it.withFlag(Flag.Pick) } }, tag = "selection-pick"),
+                    HfpsAction(stringResource(R.string.t_cull_reject), PhosphorRegular.X, { mark(R.plurals.cull_marked_rejected) { it.withFlag(Flag.Reject) } }, tag = "selection-reject"),
+                    HfpsAction(stringResource(R.string.t_transfer_copy), PhosphorRegular.Copy, { dialog = CullDialog.Copy(chosen) }, tag = "selection-copy"),
+                ),
+            ) { close ->
+                MenuItem(stringResource(R.string.cull_clear_marks), PhosphorRegular.ArrowCounterClockwise, { close(); mark(R.plurals.cull_marked_cleared) { Decision.UNMARKED } }, modifier = Modifier.testTag("selection-clear-marks"))
+                if (reveal.available) MenuItem(stringResource(R.string.t_reveal_edit), PhosphorRegular.SlidersHorizontal, { close(); editInReveal(chosen, null) })
+                MenuItem(stringResource(R.string.xmp_export), PhosphorRegular.FileText, { close(); exportXmp(chosen) })
+                MenuItem(stringResource(R.string.trash_confirm_action), PhosphorRegular.Trash, { close(); dialog = CullDialog.Trash(chosen) }, enabled = !view.readOnly, destructive = true)
+            }
+        } else {
+            CullBar(view, newPicks, copying = jobs?.copying == true, onResume = ::resume, onCopy = { dialog = CullDialog.Copy(null) }, onTransfers = onTransfers)
+        }
+    }
+    HfpsMediaScaffold(
         topBar = {
-            HfpsTopBar(title = title, onBack = onBack, titleIsFileName = true) {
-                if (ready) {
-                    HfpsIconButton(
-                        icon = PhosphorFill.Play,
-                        contentDescription = stringResource(if (view.progress.decided > 0) R.string.t_cull_resume else R.string.t_cull_start),
-                        onClick = ::resume,
-                        enabled = view.visible.isNotEmpty(),
-                        active = true,
-                        modifier = Modifier.testTag("cull-start"),
+            Column {
+                if (chosen.isNotEmpty()) {
+                    HfpsSelectionBar(
+                        title = pluralStringResource(R.plurals.cull_photos, chosen.size, formatNumber(chosen.size, locale)),
+                        detail = bytes(chosen.sumOf { s -> s.files.sumOf { it.size } }),
+                        onClear = { selected = emptySet() },
+                        onSelectAll = { selected = view.visible.map { it.id }.toSet() },
                     )
-                    HfpsIconButton(
-                        icon = if (view.controls.suggesting) PhosphorFill.Sparkle else PhosphorRegular.Sparkle,
-                        contentDescription = stringResource(R.string.t_cull_assist_suggest),
-                        active = view.controls.suggesting,
-                        onClick = { vm.setSuggesting(!view.controls.suggesting) },
-                        modifier = Modifier.testTag("cull-suggest"),
-                    )
-                    FinishMenu(view, reveal.available, onCopy = { dialog = CullDialog.Copy }, onDelete = { dialog = CullDialog.Delete }, onReveal = { shots -> editInReveal(shots, null) }, onExportXmp = ::exportXmp)
-                    CullMenu(view, vm, onSettings = { dialog = CullDialog.Settings })
+                } else {
+                    HfpsTopBar(title = title, subtitle = if (ready) countText(view) else null, onBack = onBack, titleIsFileName = true) {
+                        if (ready) {
+                            FilterButton(view.controls.filterCount, { dialog = CullDialog.Filters }, Modifier.testTag("cull-filters"))
+                            CullMenu(
+                                view,
+                                revealAvailable = reveal.available,
+                                onSuggest = { vm.setSuggesting(!view.controls.suggesting) },
+                                onReveal = { shots -> editInReveal(shots, null) },
+                                onExportXmp = { exportXmp(view.core.shots) },
+                                onTrash = { dialog = CullDialog.Trash(view.rejects) },
+                                onSettings = { dialog = CullDialog.Settings },
+                            )
+                        }
+                    }
                 }
+                if (ready) ProgressLine(view)
             }
         },
-    ) {
+    ) { bottom ->
         when {
             view.core.status == CullStatus.Loading -> GridSkeleton()
             view.core.status == CullStatus.Error -> {
@@ -331,13 +424,22 @@ fun CullFolderScreen(
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(112.dp),
                     state = grid,
-                    modifier = Modifier.fillMaxSize().testTag("cull-grid"),
+                    modifier = Modifier.fillMaxSize().testTag("cull-grid").dragToSelect(
+                        grid,
+                        // The header is item 0.
+                        cells = { grid.dragCells { it in 1..view.items.size } },
+                        keyAt = { view.items.getOrNull(it - 1)?.key },
+                        selected = view.items.filter { selected.containsAll(it.shotIds(view.members)) }.mapTo(HashSet()) { it.key },
+                        onSelected = { selected = selectCells(view.items, view.members, selected, it) },
+                    ),
+                    contentPadding = bottom,
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    item(key = "toolbar", span = { GridItemSpan(maxLineSpan) }) {
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }) {
                         Column {
-                            Toolbar(view, vm, onSettings = { dialog = CullDialog.Settings })
+                            FlagChips(view, vm)
+                            AnalysisStatus(view)
                             if (view.controls.suggesting) SuggestionBar(view, onAcceptAll = { accept(vm, view.suggestions.keys.toList(), null, toaster, res) }, onHide = { vm.setSuggesting(false) })
                         }
                     }
@@ -346,8 +448,20 @@ fun CullFolderScreen(
                             StateMessage(PhosphorRegular.Funnel, stringResource(R.string.t_cull_no_match_title), body = stringResource(R.string.t_cull_no_match_body))
                         }
                     }
-                    items(view.items, key = { if (it is GridItem.Stack) "stack:${it.burst}" else it.shotId }) { item ->
-                        GridCell(view, images, item, onOpen = ::openShot, onToggleBurst = vm::toggleBurst, onServer = item.shotId in serverShots)
+                    items(view.items, key = { it.key }) { item ->
+                        val shots = item.shotIds(view.members)
+                        val on = selected.containsAll(shots)
+                        fun toggle() {
+                            selected = if (on) selected - shots.toSet() else selected + shots
+                        }
+                        GridCell(
+                            view, images, item,
+                            selected = on,
+                            onClick = { intoBurst -> if (chosen.isNotEmpty()) toggle() else openShot(item.shotId, intoBurst) },
+                            onSelect = ::toggle,
+                            onToggleBurst = vm::toggleBurst,
+                            onServer = item.shotId in serverShots,
+                        )
                     }
                 }
             }
@@ -370,10 +484,19 @@ fun CullFolderScreen(
             },
         )
     }
-    when (dialog) {
+    when (val open = dialog) {
         CullDialog.Settings -> AssistSettingsSheet(container, onDismiss = { dialog = null })
-        CullDialog.Copy -> CopyPicksDialog(container, vm, view, location, onDismiss = { dialog = null }, onTransfers = onTransfers)
-        CullDialog.Delete -> TrashRejectsDialog(container, vm, view, location, onDismiss = { dialog = null })
+        CullDialog.Filters -> CullFilterSheet(view, vm, onDismiss = { dialog = null })
+        is CullDialog.Copy -> CopyPicksDialog(
+            container, vm, view, open.selection, listFolders,
+            onDismiss = { dialog = null },
+            onStarted = {
+                dialog = null
+                selected = emptySet()
+            },
+            onTransfers = onTransfers,
+        )
+        is CullDialog.Trash -> TrashShotsDialog(container, vm, open.shots, location, onDismiss = { dialog = null })
         null -> Unit
     }
     reveal.Dialogs()
@@ -394,16 +517,101 @@ private fun GridSkeleton() {
     }
 }
 
-// --- Header -------------------------------------------------------------------------------------------------------
+// --- Bars -----------------------------------------------------------------------------------------------------------
 
+/** "120 photos · 18 picked". */
 @Composable
-private fun FinishMenu(view: CullView, revealAvailable: Boolean, onCopy: () -> Unit, onDelete: () -> Unit, onReveal: (List<Shot>) -> Unit, onExportXmp: () -> Unit) {
+private fun countText(view: CullView): String {
+    val p = view.progress
+    val loc = locale()
+    return listOfNotNull(
+        pluralStringResource(R.plurals.cull_photos, p.total, formatNumber(p.total, loc)),
+        if (p.picked > 0) pluralStringResource(R.plurals.cull_picked, p.picked, formatNumber(p.picked, loc)) else null,
+    ).joinToString(" · ")
+}
+
+/** How much of the folder is decided, as a thin line under the top bar. */
+@Composable
+private fun ProgressLine(view: CullView) {
+    val p = view.progress
+    val loc = locale()
+    val label = stringResource(R.string.t_cull_progress, formatNumber(p.decided, loc), formatNumber(p.total, loc), formatNumber(p.picked, loc), formatNumber(p.rejected, loc))
+    LinearProgressIndicator(
+        progress = { if (p.total > 0) p.decided.toFloat() / p.total else 0f },
+        modifier = Modifier.fillMaxWidth().height(3.dp).semantics { contentDescription = label }.testTag("cull-progress"),
+        color = HfpsTheme.colors.primary,
+        trackColor = HfpsTheme.colors.muted,
+        strokeCap = StrokeCap.Butt,
+        gapSize = 0.dp,
+        drawStopIndicator = {},
+    )
+}
+
+/**
+ * The next step (ADR 0026 B): start or go on, and with picks copy them. [newPicks]: how many are not at the remembered
+ * destination yet, null while that is not known. While a copy goes there ([copying]) the button leads to it.
+ */
+@Composable
+private fun CullBar(view: CullView, newPicks: Int?, copying: Boolean, onResume: () -> Unit, onCopy: () -> Unit, onTransfers: () -> Unit) {
+    val p = view.progress
+    val loc = locale()
+    val resume = stringResource(if (p.decided > 0) R.string.t_cull_resume else R.string.t_cull_start)
+    val canResume = view.visible.isNotEmpty()
+    val buttons: List<@Composable (Modifier) -> Unit> = if (p.picked == 0) {
+        listOf({ m -> PrimaryButton(resume, onResume, m.testTag("cull-start"), enabled = canResume) })
+    } else {
+        listOfNotNull(
+            if (p.unmarked > 0) ({ m -> SecondaryButton(resume, onResume, m.testTag("cull-start"), enabled = canResume) }) else null,
+            { m ->
+                val copied = !copying && newPicks == 0
+                val text = when {
+                    copying -> stringResource(R.string.cull_copying)
+                    copied -> stringResource(R.string.cull_picks_copied)
+                    newPicks == null || newPicks == p.picked -> pluralStringResource(R.plurals.cull_copy_picks, p.picked, formatNumber(p.picked, loc))
+                    else -> pluralStringResource(R.plurals.cull_copy_new_picks, newPicks, formatNumber(newPicks, loc))
+                }
+                PrimaryButton(text, if (copying) onTransfers else onCopy, m.testTag("cull-copy"), icon = if (copied) PhosphorRegular.Check else null)
+            },
+        )
+    }
+    Column(Modifier.fillMaxWidth().background(HfpsTheme.colors.background), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalDivider(color = HfpsTheme.colors.hairline)
+        val frame = Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+            .widthIn(max = 480.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+        // With large fonts two buttons side by side would break their words.
+        if (LocalDensity.current.fontScale > 1.3f) {
+            Column(frame, verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons.asReversed().forEach { it(Modifier.fillMaxWidth()) } }
+        } else {
+            Row(frame, horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons.forEachIndexed { i, button -> button(Modifier.weight(if (i == buttons.lastIndex) 1.4f else 1f)) } }
+        }
+    }
+}
+
+/** The grid's ⋯: what is used now and then. */
+@Composable
+private fun CullMenu(
+    view: CullView,
+    revealAvailable: Boolean,
+    onSuggest: () -> Unit,
+    onReveal: (List<Shot>) -> Unit,
+    onExportXmp: () -> Unit,
+    onTrash: () -> Unit,
+    onSettings: () -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        HfpsIconButton(PhosphorRegular.FlagCheckered, stringResource(R.string.t_cull_finish), { open = true }, Modifier.testTag("cull-finish"))
+        HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), { open = true }, Modifier.testTag("cull-more"))
         DropdownMenu(open, { open = false }, containerColor = HfpsTheme.colors.card) {
             val p = view.progress
-            MenuItem(pluralStringResource(R.plurals.t_cull_copy_menu, p.picked, p.picked.toString()), PhosphorRegular.Copy, { open = false; onCopy() }, enabled = p.picked > 0)
+            MenuItem(
+                stringResource(R.string.t_cull_assist_suggest),
+                PhosphorRegular.Sparkle,
+                { open = false; onSuggest() },
+                trailing = { if (view.controls.suggesting) Icon(PhosphorRegular.Check, null, Modifier.size(18.dp), tint = HfpsTheme.colors.primary) },
+                modifier = Modifier.testTag("cull-suggest"),
+            )
             if (revealAvailable) {
                 val picks = view.picks
                 MenuItem(pluralStringResource(R.plurals.t_reveal_edit_picks, picks.size, picks.size.toString()), PhosphorRegular.SlidersHorizontal, { open = false; onReveal(picks) }, enabled = picks.isNotEmpty())
@@ -413,170 +621,59 @@ private fun FinishMenu(view: CullView, revealAvailable: Boolean, onCopy: () -> U
             MenuItem(
                 if (view.readOnly) stringResource(R.string.trash_rejects_read_only) else pluralStringResource(R.plurals.trash_rejects_menu, p.rejected, p.rejected.toString()),
                 PhosphorRegular.Trash,
-                { open = false; onDelete() },
+                { open = false; onTrash() },
                 enabled = p.rejected > 0 && !view.readOnly,
             )
+            MenuItem(stringResource(R.string.t_cull_assist_settings), PhosphorRegular.Gear, { open = false; onSettings() })
         }
     }
 }
 
-/** The grid's filters and sort as menu items (Hoard 1's compact bar ⋯ while the filter rows are scrolled away). */
-@Composable
-private fun CullMenu(view: CullView, vm: CullViewModel, onSettings: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    var sub by remember { mutableStateOf<String?>(null) }
-    Box {
-        HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), { open = true; sub = null })
-        DropdownMenu(open, { open = false }, containerColor = HfpsTheme.colors.card) {
-            when (sub) {
-                null -> {
-                    if (view.controls.suggesting) {
-                        MenuItem(pluralStringResource(R.plurals.t_cull_assist_accept_all, view.suggestions.size, view.suggestions.size.toString()), PhosphorRegular.Sparkle, {
-                            open = false
-                            vm.accept(view.suggestions.keys.toList())
-                        }, enabled = view.suggestions.isNotEmpty())
-                    }
-                    MenuItem(stringResource(R.string.t_cull_filter_label), PhosphorRegular.Funnel, { sub = "flag" })
-                    MenuItem(stringResource(R.string.t_cull_filter_stars), PhosphorRegular.Star, { sub = "stars" })
-                    MenuItem(stringResource(R.string.t_cull_assist_filter_label), PhosphorRegular.Sparkle, { sub = "assist" })
-                    MenuItem(stringResource(R.string.t_cull_assist_sort_label), PhosphorRegular.SortAscending, { sub = "sort" })
-                    MenuItem(
-                        stringResource(R.string.t_cull_assist_stack),
-                        PhosphorRegular.Stack,
-                        { vm.setStack(!view.controls.stack) },
-                        enabled = view.controls.sort == CullSort.Time,
-                        trailing = { if (view.controls.stack && view.controls.sort == CullSort.Time) Icon(PhosphorRegular.Check, null, Modifier.size(18.dp), tint = HfpsTheme.colors.primary) },
-                    )
-                    MenuItem(stringResource(R.string.t_cull_assist_settings), PhosphorRegular.Gear, { open = false; onSettings() })
-                }
-                "flag" -> FlagFilter.entries.forEach { f ->
-                    Choice(flagLabel(view, f), view.controls.filter.flag == f) { vm.setFilter(view.controls.filter.copy(flag = f)); open = false }
-                }
-                "stars" -> (0..5).forEach { n ->
-                    Choice(starsLabel(n), view.controls.filter.minStars == n) { vm.setFilter(view.controls.filter.copy(minStars = n)); open = false }
-                }
-                "assist" -> AssistFilter.ALL.forEach { f ->
-                    Choice(assistLabel(view, f), view.controls.assistFilter == f) { vm.setAssistFilter(f); open = false }
-                }
-                "sort" -> CullSort.entries.forEach { s ->
-                    Choice(stringResource(if (s == CullSort.Time) R.string.t_cull_assist_sort_time else R.string.t_cull_assist_sort_sharpness), view.controls.sort == s) { vm.setSort(s); open = false }
-                }
-            }
-        }
-    }
-}
+// --- Header -------------------------------------------------------------------------------------------------------
 
+/** All / Unmarked / Picked / Rejected with their counts, in one row (they scroll away with the grid). */
 @Composable
-private fun Choice(text: String, selected: Boolean, onClick: () -> Unit) {
-    MenuItem(text, if (selected) PhosphorRegular.RadioButton else PhosphorRegular.Circle, onClick)
-}
-
-@Composable
-fun flagLabel(view: CullView, f: FlagFilter): String {
+private fun FlagChips(view: CullView, vm: CullViewModel) {
     val p = view.progress
-    val count = when (f) {
-        FlagFilter.All -> p.total
-        FlagFilter.Picked -> p.picked
-        FlagFilter.Rejected -> p.rejected
-        FlagFilter.Unmarked -> p.unmarked
-    }
-    return stringResource(flagFilterText(f)) + " · " + formatNumber(count, locale())
-}
-
-@Composable
-fun starsLabel(n: Int): String = if (n == 0) stringResource(R.string.t_cull_filter_any_stars) else pluralStringResource(R.plurals.t_cull_filter_min_stars, n, n.toString())
-
-@Composable
-fun assistLabel(view: CullView, f: AssistFilter): String =
-    if (f == AssistFilter.Any) stringResource(R.string.t_cull_assist_filter_any) else stringResource(assistFilterText(f)) + " · " + formatNumber(view.assistCounts[f] ?: 0, locale())
-
-// --- Toolbar ------------------------------------------------------------------------------------------------------
-
-/** Progress, filters and the analysis status above the grid (they scroll away with it). */
-@Composable
-private fun Toolbar(view: CullView, vm: CullViewModel, onSettings: () -> Unit) {
-    val loc = locale()
-    val p = view.progress
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            stringResource(R.string.t_cull_progress, formatNumber(p.decided, loc), formatNumber(p.total, loc), formatNumber(p.picked, loc), formatNumber(p.rejected, loc)),
-            style = HfpsTheme.typography.ui,
-            color = HfpsTheme.colors.mutedForeground,
-            modifier = Modifier.testTag("cull-progress"),
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Select(flagLabel(view, view.controls.filter.flag), FlagFilter.entries.map { it to flagLabel(view, it) }, testTag = "cull-filter-flag") { vm.setFilter(view.controls.filter.copy(flag = it)) }
-            Select(starsLabel(view.controls.filter.minStars), (0..5).map { it to starsLabel(it) }) { vm.setFilter(view.controls.filter.copy(minStars = it)) }
-            Select(assistLabel(view, view.controls.assistFilter), AssistFilter.ALL.map { it to assistLabel(view, it) }, testTag = "cull-filter-assist") { vm.setAssistFilter(it) }
-            Select(
-                stringResource(if (view.controls.sort == CullSort.Time) R.string.t_cull_assist_sort_time else R.string.t_cull_assist_sort_sharpness),
-                listOf(CullSort.Time to stringResource(R.string.t_cull_assist_sort_time), CullSort.Sharpness to stringResource(R.string.t_cull_assist_sort_sharpness)),
-            ) { vm.setSort(it) }
-            Row {
-                HfpsIconButton(
-                    icon = if (view.controls.stack && view.controls.sort == CullSort.Time) PhosphorFill.Stack else PhosphorRegular.Stack,
-                    contentDescription = stringResource(R.string.t_cull_assist_stack),
-                    active = view.controls.stack && view.controls.sort == CullSort.Time,
-                    enabled = view.controls.sort == CullSort.Time,
-                    onClick = { vm.setStack(!view.controls.stack) },
-                )
-                HfpsIconButton(PhosphorRegular.Gear, stringResource(R.string.t_cull_assist_settings), onSettings)
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlagFilter.entries.forEach { f ->
+            val count = when (f) {
+                FlagFilter.All -> p.total
+                FlagFilter.Unmarked -> p.unmarked
+                FlagFilter.Picked -> p.picked
+                FlagFilter.Rejected -> p.rejected
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LinearProgressIndicator(
-                progress = { if (p.total > 0) p.decided.toFloat() / p.total else 0f },
-                modifier = Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).semantics { contentDescription = "progress" },
-                color = HfpsTheme.colors.primary,
-                trackColor = HfpsTheme.colors.muted,
-                drawStopIndicator = {},
+            HfpsChip(
+                stringResource(flagFilterText(f)) + " " + formatNumber(count, locale()),
+                view.controls.filter.flag == f,
+                { vm.setFilter(view.controls.filter.copy(flag = f)) },
+                Modifier.testTag("cull-filter-${f.id}"),
             )
-            Text("${if (p.total > 0) Math.round(p.decided * 100.0 / p.total) else 0}%", style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-            val a = view.analysis
-            val status = when {
-                !view.core.metadataDone -> stringResource(R.string.t_cull_reading_exif)
-                a.analysing -> stringResource(R.string.t_cull_assist_analysing, formatNumber(a.done, loc), formatNumber(a.total, loc))
-                a.failed > 0 -> pluralStringResource(R.plurals.t_cull_assist_failed, a.failed, a.failed.toString())
-                else -> stringResource(R.string.t_cull_assist_analysed)
-            }
-            if (view.core.metadataDone && a.analysing && a.running) CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp, color = HfpsTheme.colors.mutedForeground)
-            Text(status, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, maxLines = 1, modifier = Modifier.testTag("cull-analysis"))
         }
     }
 }
 
-/** A select (Hoard 1's Select): the current label, a menu of options. */
+/** The analysis, only while it runs or when it failed for some shots. */
 @Composable
-fun <T> Select(label: String, options: List<Pair<T, String>>, testTag: String? = null, onSelect: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .height(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(HfpsTheme.colors.muted)
-                .combinedClickable(onClick = { open = true })
-                .padding(horizontal = 12.dp)
-                .let { if (testTag != null) it.testTag(testTag) else it },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(label, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.foreground, maxLines = 1)
-            Icon(PhosphorRegular.CaretDown, null, Modifier.size(14.dp), tint = HfpsTheme.colors.mutedForeground)
-        }
-        DropdownMenu(open, { open = false }, containerColor = HfpsTheme.colors.card) {
-            options.forEach { (value, text) -> MenuItem(text, null, { open = false; onSelect(value) }) }
-        }
+private fun AnalysisStatus(view: CullView) {
+    val a = view.analysis
+    val loc = locale()
+    val text = when {
+        !view.core.metadataDone -> stringResource(R.string.t_cull_reading_exif)
+        a.analysing -> stringResource(R.string.t_cull_assist_analysing, formatNumber(a.done, loc), formatNumber(a.total, loc))
+        a.failed > 0 -> pluralStringResource(R.plurals.t_cull_assist_failed, a.failed, a.failed.toString())
+        else -> return
     }
+    Text(text, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp).testTag("cull-analysis"), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
 }
 
-/** Under the toolbar while suggestions show: what they would do, Accept all, Hide. */
+/** Under the chips while suggestions show: what they would do, Accept all, Hide. */
 @Composable
 private fun SuggestionBar(view: CullView, onAcceptAll: () -> Unit, onHide: () -> Unit) {
     val keep = view.suggestions.values.count { it.action == SuggestionAction.Keep }
     val reject = view.suggestions.size - keep
     val loc = locale()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp).testTag("cull-suggestions"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 4.dp, bottom = 10.dp).testTag("cull-suggestions"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(PhosphorFill.Sparkle, null, Modifier.size(20.dp), tint = HfpsTheme.colors.primary)
             Column(Modifier.weight(1f)) {
@@ -601,9 +698,19 @@ private fun SuggestionBar(view: CullView, onAcceptAll: () -> Unit, onHide: () ->
 
 // --- Grid ---------------------------------------------------------------------------------------------------------
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun GridCell(view: CullView, images: CullImages, item: GridItem, onOpen: (String, Boolean) -> Unit, onToggleBurst: (String) -> Unit, onServer: Boolean = false) {
+private fun GridCell(
+    view: CullView,
+    images: CullImages,
+    item: GridItem,
+    selected: Boolean,
+    /** True on a burst (its stack, or a frame of an opened one): the viewer opens inside it. */
+    onClick: (Boolean) -> Unit,
+    /** The long click of accessibility services (a finger's is the grid's, [dragToSelect]). */
+    onSelect: () -> Unit,
+    onToggleBurst: (String) -> Unit,
+    onServer: Boolean = false,
+) {
     val shot = view.byId[item.shotId] ?: return
     val serverLabel = stringResource(R.string.gallery_badge_server)
     val decision = view.core.decisions.of(shot.id)
@@ -632,65 +739,81 @@ private fun GridCell(view: CullView, images: CullImages, item: GridItem, onOpen:
     Box(
         Modifier
             .aspectRatio(1f)
+            .background(if (selected) HfpsTheme.colors.accent else HfpsTheme.colors.muted)
             .testTag("cell-${shot.id}")
-            .semantics { contentDescription = label }
-            .combinedClickable(
-                onClick = { onOpen(shot.id, stack != null || (view.collapse && expanded)) },
-                onLongClick = {
-                    // Long press on a burst expands or stacks it.
-                    val target = stack?.burst ?: if (view.collapse) burst?.burst else null
-                    if (target != null) onToggleBurst(target)
-                },
-            ),
+            .clickable { onClick(stack != null || (view.collapse && expanded)) }
+            .semantics {
+                contentDescription = label
+                this.selected = selected
+                onLongClick { onSelect(); true }
+            },
     ) {
-        ShotThumb(images, shot, Modifier.fillMaxSize(), alpha)
-        if (status != null) Box(Modifier.fillMaxSize().outline(if (status.resolved) HfpsTheme.colors.primary else HfpsTheme.colors.warning.copy(alpha = 0.8f)))
-        if (suggestion != null) Box(Modifier.fillMaxSize().dashedBorder(if (suggestion.action == SuggestionAction.Keep) HfpsTheme.colors.primary else HfpsTheme.colors.destructive, 0.dp))
-        Column(Modifier.align(Alignment.TopEnd).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-            FlagMark(decision)
-            FlagMarks(view.flags[shot.id], burst != null && shot.id in view.bestShots)
-        }
-        if (suggestion != null) SuggestionMark(suggestion, Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 28.dp))
-        Row(Modifier.align(Alignment.BottomStart).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            KindBadge(shot)
-            // ADR 0022: the paired server holds this shot (a mapped SMB folder).
-            if (onServer) Badge("", Modifier.testTag("badge-server").semantics { contentDescription = serverLabel }, icon = PhosphorRegular.Cloud)
-        }
-        StarsMark(decision.rating, Modifier.align(Alignment.BottomEnd).padding(4.dp))
-        when {
-            stack != null && status != null -> {
-                val resolved = status.resolved
-                val bg = if (resolved) HfpsTheme.colors.primary else HfpsTheme.colors.warning
-                val fg = if (resolved) HfpsTheme.colors.primaryForeground else ViewerColors.background
-                val text = if (resolved) stringResource(R.string.t_cull_burst_mode_resolved_short, status.kept.toString(), stack.size.toString()) else stack.size.toString()
-                val description = pluralStringResource(R.plurals.t_cull_assist_expand, stack.size, stack.size.toString()) + " · " +
-                    if (resolved) stringResource(R.string.t_cull_burst_mode_resolved, status.kept.toString(), stack.size.toString()) else stringResource(R.string.t_cull_burst_mode_pending, status.decided.toString(), stack.size.toString())
-                Row(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(4.dp)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(bg)
-                        .combinedClickable(onClick = { onToggleBurst(stack.burst) })
-                        .padding(horizontal = 6.dp)
-                        .semantics { contentDescription = description }
-                        .testTag("stack-${stack.burst}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Icon(if (resolved) PhosphorRegular.Check else PhosphorFill.Stack, null, Modifier.size(14.dp), tint = fg)
-                    Text(text, style = HfpsTheme.typography.uiMedium, color = fg)
-                    Icon(PhosphorRegular.CaretDown, null, Modifier.size(12.dp), tint = fg)
-                }
+        // A selected photo steps back inside its cell; its marks stay on it, the check takes the corner (as in the Gallery).
+        Box(if (selected) Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(8.dp)) else Modifier.fillMaxSize()) {
+            ShotThumb(images, shot, Modifier.fillMaxSize(), alpha)
+            if (status?.resolved == true) Box(Modifier.fillMaxSize().outline(HfpsTheme.colors.primary))
+            if (suggestion != null) Box(Modifier.fillMaxSize().dashedBorder(if (suggestion.action == SuggestionAction.Keep) HfpsTheme.colors.primary else HfpsTheme.colors.destructive, 0.dp))
+            Column(Modifier.align(Alignment.TopEnd).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
+                FlagMark(decision)
+                FlagMarks(view.flags[shot.id], burst != null && shot.id in view.bestShots)
             }
-            burst != null && view.collapse && burst.index == 0 && expanded -> {
-                val collapseLabel = stringResource(R.string.t_cull_assist_collapse)
-                Box(Modifier.align(Alignment.TopStart).padding(4.dp).combinedClickable(onClick = { onToggleBurst(burst.burst) }).semantics { contentDescription = collapseLabel }) {
-                    BurstMark(burst, background = HfpsTheme.colors.primary, foreground = HfpsTheme.colors.primaryForeground)
-                }
+            if (suggestion != null) SuggestionMark(suggestion, Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 28.dp))
+            Row(Modifier.align(Alignment.BottomStart).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (view.mixedKinds) KindBadge(shot)
+                // ADR 0022: the paired server holds this shot (a mapped SMB folder).
+                if (onServer) Badge("", Modifier.testTag("badge-server").semantics { contentDescription = serverLabel }, icon = PhosphorRegular.Cloud)
             }
-            burst != null -> BurstMark(burst, Modifier.align(Alignment.TopStart).padding(4.dp))
+            StarsMark(decision.rating, Modifier.align(Alignment.BottomEnd).padding(4.dp))
+            // Beside the check of a selected cell.
+            BurstBadge(view, item, burst, status, expanded, selected, onToggleBurst, Modifier.align(Alignment.TopStart).padding(start = if (selected) 18.dp else 4.dp, top = 4.dp))
         }
+        if (selected) {
+            Icon(
+                PhosphorFill.CheckCircle,
+                null,
+                Modifier.align(Alignment.TopStart).padding(2.dp).size(22.dp).clip(CircleShape).background(HfpsTheme.colors.primaryForeground),
+                tint = HfpsTheme.colors.primary,
+            )
+        }
+    }
+}
+
+/** A burst's place in the grid: its count while stacked (a tap opens it), a frame's position; the first one stacks it again. */
+@Composable
+private fun BurstBadge(view: CullView, item: GridItem, burst: BurstPosition?, status: BurstStatus?, expanded: Boolean, selected: Boolean, onToggleBurst: (String) -> Unit, modifier: Modifier) {
+    val stack = item as? GridItem.Stack
+    when {
+        stack != null && status != null -> {
+            val resolved = status.resolved
+            val bg = if (resolved) HfpsTheme.colors.primary else ViewerColors.scrim
+            val fg = if (resolved) HfpsTheme.colors.primaryForeground else ViewerColors.foreground
+            val text = if (resolved) stringResource(R.string.t_cull_burst_mode_resolved_short, status.kept.toString(), stack.size.toString()) else stack.size.toString()
+            val description = pluralStringResource(R.plurals.t_cull_assist_expand, stack.size, stack.size.toString()) + " · " +
+                if (resolved) stringResource(R.string.t_cull_burst_mode_resolved, status.kept.toString(), stack.size.toString()) else stringResource(R.string.t_cull_burst_mode_pending, status.decided.toString(), stack.size.toString())
+            Row(
+                modifier
+                    .heightIn(min = 28.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(bg)
+                    .clickable { onToggleBurst(stack.burst) }
+                    .padding(horizontal = 6.dp)
+                    .semantics { contentDescription = description }
+                    .testTag("stack-${stack.burst}"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Icon(if (resolved) PhosphorRegular.Check else PhosphorFill.Stack, null, Modifier.size(14.dp), tint = fg)
+                Text(text, style = HfpsTheme.typography.uiMedium, color = fg)
+                // No room for it next to the check of a selected cell.
+                if (!selected) Icon(PhosphorRegular.CaretDown, null, Modifier.size(12.dp), tint = fg)
+            }
+        }
+        burst != null && view.collapse && burst.index == 0 && expanded -> {
+            val collapseLabel = stringResource(R.string.t_cull_assist_collapse)
+            Box(modifier.clickable { onToggleBurst(burst.burst) }.semantics { contentDescription = collapseLabel }.testTag("collapse-${burst.burst}")) {
+                BurstMark(burst, background = HfpsTheme.colors.primary, foreground = HfpsTheme.colors.primaryForeground)
+            }
+        }
+        burst != null -> BurstMark(burst, modifier)
     }
 }

@@ -53,8 +53,9 @@ change one only through the Hoard ↔ Reveal coordinator. Read `README.md` and
   `HOARD_ARW_DIR` JVM tests. Real photos are private: never commit them, use copies.
 - Culling (ADR 0008, `native/.../cull/`, `ui/cull/`): pure logic in `CullLogic.kt` (tested), `CullViewModel` over
   `CullBackend` (`NativeCullBackend`: the image core and `CullService` of `:core:smb`). Measure with
-  `adb logcat -s HoardCull HoardImage`. "Copy picks" goes only through the transfer engine (`TransferRequest` with
-  `sidecars`), never a culling-specific copy.
+  `adb logcat -s HoardCull HoardImage`. "Copy picks" goes only through the transfer engine, never a
+  culling-specific copy. What is already at the destination (`cull/CopyCheck.kt`, ADR 0026 B) only shortens that copy:
+  any doubt is "not there" (the owner may format the card), and nothing that deletes may use it.
 - Assisted culling (ADR 0009): native measurements in `dev.hfps.hoard.image.analysis` (pure Kotlin, JVM-tested;
   formulas written platform-neutrally in the ADR), flags / bursts / suggestions in `cull/Assist.kt` and `Burst.kt`.
   Changing a measurement bumps `ShotAnalysis.VERSION` and `ANALYSIS_VERSION` (`Assist.kt`) together (cached rows in

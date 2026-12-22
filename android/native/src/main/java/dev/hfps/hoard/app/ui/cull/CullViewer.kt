@@ -124,6 +124,7 @@ import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorFill
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
+import dev.hfps.hoard.designsystem.theme.HfpsMedia
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.image.ZoomInfo
 import kotlinx.coroutines.delay
@@ -295,7 +296,7 @@ fun CullViewer(
         }
         val change = vm.apply(plan)
         val rejected = change?.shotIds?.withIndex()?.count { (i, id) -> id != shot.id && change.after[i].flag == Flag.Reject } ?: 0
-        toaster.show(res.getQuantityString(R.plurals.t_cull_burst_mode_kept, rejected, shot.stem, rejected.toString()), action = res.getString(R.string.t_cull_undo)) { vm.undo() }
+        toaster.show(res.getQuantityString(R.plurals.t_cull_burst_mode_kept, rejected, rejected.toString()), action = res.getString(R.string.t_cull_undo)) { vm.undo() }
         compare = null
         if (burstMode != null && view.settings.autoAdvance) exitBurst(advanceAfter = true)
     }
@@ -467,18 +468,17 @@ fun CullViewer(
                             TopBar(
                                 current = current,
                                 position = if (burstMode != null) stringResource(R.string.t_cull_burst_mode_position, (index + 1).toString(), order.size.toString()) else stringResource(R.string.t_cull_viewer_position, (index + 1).toString(), order.size.toString()),
-                                decision = decision,
                                 loadingFinal = source.first?.final == false,
                                 inBurst = burstMode != null,
                                 canUndo = view.core.undo.isNotEmpty(),
                                 details = details,
-                                canCompare = order.size >= 2 || burstIds.size >= 2,
                                 autoAdvance = view.settings.autoAdvance,
                                 swipeDecide = view.settings.swipeDecide,
                                 onClose = { if (burstMode != null) exitBurst() else onClose(current.id) },
                                 onUndo = ::undo,
                                 onDetails = { details = !details },
-                                onCompare = ::toggleCompare,
+                                // In a burst it is in the bottom row.
+                                onCompare = if (burstMode == null && (order.size >= 2 || burstIds.size >= 2)) ::toggleCompare else null,
                                 onAutoAdvance = { vm.setAutoAdvance(it) },
                                 onSwipeDecide = { vm.setSwipeDecide(it) },
                                 onEditInReveal = onEditInReveal?.let { { it(current) } },
@@ -548,18 +548,16 @@ private fun Pill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVe
 private fun TopBar(
     current: Shot,
     position: String,
-    decision: Decision,
     loadingFinal: Boolean,
     inBurst: Boolean,
     canUndo: Boolean,
     details: Boolean,
-    canCompare: Boolean,
     autoAdvance: Boolean,
     swipeDecide: Boolean,
     onClose: () -> Unit,
     onUndo: () -> Unit,
     onDetails: () -> Unit,
-    onCompare: () -> Unit,
+    onCompare: (() -> Unit)?,
     onAutoAdvance: (Boolean) -> Unit,
     onSwipeDecide: (Boolean) -> Unit,
     onEditInReveal: (() -> Unit)?,
@@ -580,15 +578,14 @@ private fun TopBar(
             Text(position, style = HfpsTheme.typography.ui, color = ViewerColors.foreground.copy(alpha = 0.7f), maxLines = 1, modifier = Modifier.testTag("viewer-position"))
         }
         extra?.invoke(this)
-        FlagMark(decision, Modifier.padding(horizontal = 4.dp))
         if (loadingFinal) CircularProgressIndicator(Modifier.padding(horizontal = 4.dp).size(16.dp), color = ViewerColors.foreground.copy(alpha = 0.7f), strokeWidth = 1.5.dp)
         HfpsIconButton(PhosphorRegular.ArrowCounterClockwise, stringResource(R.string.t_cull_undo), onUndo, enabled = canUndo, tint = ViewerColors.foreground)
         HfpsIconButton(if (details) PhosphorFill.Info else PhosphorRegular.Info, stringResource(R.string.t_cull_details_toggle), onDetails, active = details, tint = if (details) HfpsTheme.colors.primary else ViewerColors.foreground)
-        HfpsIconButton(PhosphorRegular.Columns, stringResource(R.string.t_cull_compare_open), onCompare, enabled = canCompare, tint = ViewerColors.foreground)
         var menu by remember { mutableStateOf(false) }
         Box {
             HfpsIconButton(PhosphorRegular.DotsThreeVertical, stringResource(R.string.t_common_more), { menu = true }, tint = ViewerColors.foreground)
             DropdownMenu(menu, { menu = false }, containerColor = HfpsTheme.colors.card) {
+                if (onCompare != null) MenuItem(stringResource(R.string.t_cull_compare_open), PhosphorRegular.Columns, { menu = false; onCompare() })
                 MenuItem(stringResource(R.string.t_cull_auto_advance), if (autoAdvance) PhosphorRegular.CheckSquare else PhosphorRegular.Square, { onAutoAdvance(!autoAdvance) })
                 MenuItem(stringResource(R.string.t_cull_viewer_swipe_decide), if (swipeDecide) PhosphorRegular.CheckSquare else PhosphorRegular.Square, { onSwipeDecide(!swipeDecide) })
                 if (onEditInReveal != null) {
@@ -709,8 +706,8 @@ fun Filmstrip(view: CullView, images: CullImages, order: List<Shot>, index: Int,
             ) {
                 ShotThumb(images, shot, Modifier.fillMaxSize(), if (decision.flag == Flag.Reject) 0.45f else 1f)
                 if (burst) {
-                    if (shot.id in view.bestShots) RoundMark(PhosphorFill.CrownSimple, stringResource(R.string.t_cull_assist_best), HfpsTheme.colors.primary, HfpsTheme.colors.primaryForeground, Modifier.align(Alignment.TopStart).padding(2.dp), 16.dp)
-                    if (view.flags[shot.id]?.contains(ShotFlag.EyesClosed) == true) RoundMark(PhosphorRegular.EyeClosed, stringResource(R.string.t_cull_assist_flag_eyes_closed), HfpsTheme.colors.warning, ViewerColors.background, Modifier.align(Alignment.TopEnd).padding(2.dp), 16.dp)
+                    if (shot.id in view.bestShots) BestMark(Modifier.align(Alignment.TopStart).padding(2.dp), 16.dp)
+                    if (view.flags[shot.id]?.contains(ShotFlag.EyesClosed) == true) AnalysisMark(PhosphorRegular.EyeClosed, stringResource(R.string.t_cull_assist_flag_eyes_closed), HfpsMedia.caution, Modifier.align(Alignment.TopEnd).padding(2.dp), 16.dp)
                     view.core.analyses[shot.id]?.let { a ->
                         Text(sharpnessScore(a).toString(), style = HfpsTheme.typography.monoSmall, color = ViewerColors.foreground, modifier = Modifier.align(Alignment.BottomStart).background(ViewerColors.scrim).padding(horizontal = 3.dp))
                     }
@@ -900,7 +897,7 @@ fun exposureLine(m: ShotMetadata?, locale: java.util.Locale): String? {
 
 /** What a screen adds to the culling viewer (the Gallery, ADR 0021). */
 class ViewerExtras(
-    /** Before the flag mark in the top bar. */
+    /** Before Undo in the top bar. */
     val topActions: (@Composable RowScope.(Shot) -> Unit)? = null,
     /** Over the photo (a play button). */
     val overlay: (@Composable BoxScope.(Shot) -> Unit)? = null,

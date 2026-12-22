@@ -1090,4 +1090,62 @@
         <item quantity="one">%1$s file</item>
         <item quantity="other">%1$s files</item>
     </plurals>
+
+    <!-- Culling (ADR 0026 B) -->
+    <plurals name="cull_photos">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
+    <plurals name="cull_picked">
+        <item quantity="one">%1$s picked</item>
+        <item quantity="other">%1$s picked</item>
+    </plurals>
+    <plurals name="cull_copy_picks">
+        <item quantity="one">Copy %1$s pick</item>
+        <item quantity="other">Copy %1$s picks</item>
+    </plurals>
+    <plurals name="cull_copy_new_picks">
+        <item quantity="one">Copy %1$s new pick</item>
+        <item quantity="other">Copy %1$s new picks</item>
+    </plurals>
+    <string name="cull_picks_copied">Picks copied</string>
+    <string name="cull_clear_marks">Clear marks</string>
+    <plurals name="cull_marked_picked">
+        <item quantity="one">%1$s photo picked</item>
+        <item quantity="other">%1$s photos picked</item>
+    </plurals>
+    <plurals name="cull_marked_rejected">
+        <item quantity="one">%1$s photo rejected</item>
+        <item quantity="other">%1$s photos rejected</item>
+    </plurals>
+    <plurals name="cull_marked_cleared">
+        <item quantity="one">Marks of %1$s photo cleared</item>
+        <item quantity="other">Marks of %1$s photos cleared</item>
+    </plurals>
+    <string name="cull_copy_title_selection">Copy photos</string>
+    <plurals name="cull_copy_start">
+        <item quantity="one">Copy %1$s photo</item>
+        <item quantity="other">Copy %1$s photos</item>
+    </plurals>
+    <plurals name="cull_copy_new">
+        <item quantity="one">%1$s new photo</item>
+        <item quantity="other">%1$s new photos</item>
+    </plurals>
+    <plurals name="cull_copy_there">
+        <item quantity="one">%1$s already there</item>
+        <item quantity="other">%1$s already there</item>
+    </plurals>
+    <plurals name="cull_copy_all_there">
+        <item quantity="one">%1$s photo, already there</item>
+        <item quantity="other">All %1$s photos are already there</item>
+    </plurals>
+    <plurals name="cull_copy_files">
+        <item quantity="one">%1$s file, %2$s</item>
+        <item quantity="other">%1$s files, %2$s</item>
+    </plurals>
+    <string name="cull_copy_checking">Checking what is already there…</string>
+    <string name="cull_copy_unchecked">Could not check what is already there.</string>
+    <string name="cull_copying">Copying…</string>
+    <string name="cull_copy_running">A copy into this folder is already running.</string>
+    <string name="cull_copy_again">Copy the ones already there too</string>
 </resources>

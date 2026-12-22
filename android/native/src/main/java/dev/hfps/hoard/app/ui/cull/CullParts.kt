@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +60,7 @@ import dev.hfps.hoard.app.cull.SuggestionAction
 import dev.hfps.hoard.app.cull.SuggestionReason
 import dev.hfps.hoard.designsystem.icons.PhosphorFill
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
+import dev.hfps.hoard.designsystem.theme.HfpsMedia
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 
 /** The viewer's own colours: always dark, whatever the app theme (Hoard 1's `bg-viewer`). */
@@ -176,7 +178,7 @@ fun ShotThumb(images: CullImages, shot: Shot, modifier: Modifier = Modifier, alp
 @Composable
 fun Badge(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, background: Color = ViewerColors.scrim, foreground: Color = ViewerColors.foreground) {
     Row(
-        modifier.height(20.dp).clip(RoundedCornerShape(6.dp)).background(background).padding(horizontal = 6.dp),
+        modifier.heightIn(min = 20.dp).clip(RoundedCornerShape(6.dp)).background(background).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -223,13 +225,22 @@ fun FlagMark(decision: Decision, modifier: Modifier = Modifier) {
     }
 }
 
+/** What the analysis says of a shot: a small scrim badge with a coloured icon, quieter than a decision ([RoundMark]). */
+@Composable
+fun AnalysisMark(icon: ImageVector, label: String, tint: Color, modifier: Modifier = Modifier, size: Dp = 20.dp) =
+    RoundMark(icon, label, ViewerColors.scrim, tint, modifier, size)
+
+@Composable
+fun BestMark(modifier: Modifier = Modifier, size: Dp = 20.dp) =
+    AnalysisMark(PhosphorFill.CrownSimple, stringResource(R.string.t_cull_assist_best), HfpsMedia.positive, modifier, size)
+
 /** A shot's problems and the best-in-burst crown, for grid cells. */
 @Composable
 fun FlagMarks(flags: List<ShotFlag>?, best: Boolean, modifier: Modifier = Modifier) {
     if (!best && flags.isNullOrEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-        if (best) RoundMark(PhosphorFill.CrownSimple, stringResource(R.string.t_cull_assist_best), HfpsTheme.colors.primary, HfpsTheme.colors.primaryForeground)
-        flags?.forEach { RoundMark(flagIcon(it), stringResource(flagText(it)), HfpsTheme.colors.warning, ViewerColors.background) }
+        if (best) BestMark()
+        flags?.forEach { AnalysisMark(flagIcon(it), stringResource(flagText(it)), HfpsMedia.caution) }
     }
 }
 
@@ -307,5 +318,5 @@ fun Chip(label: String, tone: ChipTone = ChipTone.Neutral, icon: ImageVector? = 
 
 enum class ChipTone { Neutral, Warning, Primary }
 
-/** A solid outline (stacks: resolved in primary, pending in warning). */
+/** A solid outline (a resolved stack, in primary). */
 fun Modifier.outline(color: Color, width: Dp = 2.dp): Modifier = this.border(width, color)
