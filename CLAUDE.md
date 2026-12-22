@@ -113,7 +113,8 @@ change one only through the Hoard ↔ Reveal coordinator. Read `README.md` and
   restored and emptied through `/v1/compress/restore` and `…/purge`; **Empty, Delete permanently and auto-empty never
   delete a trash entry the server reports `held: true`** (any cached item, matched through the mapping or by its
   `.hoard-trash/<day>/<path>`; an unknown held state leaves every share alone); compressed originals are deleted only by the server (no SMB fallback). E2E with a fake-encoder server build:
-  `docs/testing/compression.md`. **Phone replace** (A2, Hoard 2.8.0): `:core:server` `compress/` (`CompressPlan` pure:
+  `docs/testing/compression.md`. The Compress videos page (ADR 0026 D): "Now" and "Largest videos" are pure in
+  `compress/CompressPage.kt` (`CompressPageTest`). **Phone replace** (A2, Hoard 2.8.0): `:core:server` `compress/` (`CompressPlan` pure:
   the redo journal `compress_phone` of `gallery.db` 6; `CompressDownloader`, `CompressEngine`, `CompressWorker`),
   `:native` `compress/PhoneCompress.kt`; in-place write (same MediaStore row), consent through `createWriteRequest`
   from the screen only, no `IS_PENDING` on existing rows, the backup rows updated so nothing is uploaded; debug kill

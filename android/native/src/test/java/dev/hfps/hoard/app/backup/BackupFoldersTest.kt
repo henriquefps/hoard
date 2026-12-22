@@ -49,6 +49,17 @@ class BackupFoldersTest {
     }
 
     @Test
+    fun thePathShowsOnlyWhenTheNameDoesNotSayWhichFolderItIs() {
+        fun need(vararg folders: Pair<String, String>) = BackupFolders.needPath(BackupFolders.rows(folders.map { (l, d) -> DeviceDirRow(l, d, 1, 1) }, emptyList(), emptyList()))
+        assertThat(need("device" to "DCIM/Camera", "device" to "Pictures/Screenshots", "device" to "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video", "device" to "Download/Trip")).isEmpty()
+        // Two folders share the name; the same name on an SD card says "SD card".
+        assertThat(need("device" to "Download/Trip", "device" to "Pictures/trip", "vol-1" to "Trip", "device" to "Movies")).containsExactly("device/Download/Trip", "device/Pictures/trip")
+        assertThat(need("device" to "DCIM/Screenshots", "device" to "Pictures/Screenshots")).hasSize(2)
+        // "Screenshots" is not what the folder is called.
+        assertThat(need("device" to "DCIM/MyScreenshots")).containsExactly("device/DCIM/MyScreenshots")
+    }
+
+    @Test
     fun aTypedFolderIsRelativeToTheStorageOrAbsoluteAndNeverHidden() {
         val root = "/storage/emulated/0"
         assertThat(BackupFolders.parse(" Download/Photos/ ", root)).isEqualTo("device" to "Download/Photos")

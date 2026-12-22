@@ -43,6 +43,8 @@ import dev.hfps.hoard.app.backup.BackupFolders
 import dev.hfps.hoard.app.backup.FolderLabel
 import dev.hfps.hoard.app.backup.FolderRow
 import dev.hfps.hoard.app.backup.PhoneBackup
+import dev.hfps.hoard.app.ui.settings.AccessRow
+import dev.hfps.hoard.server.db.BackupRootEntity
 import dev.hfps.hoard.app.ui.common.HoardDialog
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.bytes
@@ -56,7 +58,6 @@ import dev.hfps.hoard.designsystem.components.HfpsChip
 import dev.hfps.hoard.designsystem.components.HfpsListRow
 import dev.hfps.hoard.designsystem.components.HfpsTopBar
 import dev.hfps.hoard.designsystem.components.PrimaryButton
-import dev.hfps.hoard.designsystem.components.SecondaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import dev.hfps.hoard.server.backup.AddRootResult
@@ -95,8 +96,6 @@ data class BackupUi(
     val progress: BackupProgress = BackupProgress(),
     /** A switch being turned (its folder key): disabled until the server answers. */
     val busy: Set<String> = emptySet(),
-    /** Now, for "last complete pass 5 minutes ago" (fixed in goldens). */
-    val now: Long = System.currentTimeMillis(),
     /** Free up space is offered (Android 11+, ADR 0024 A3). */
     val freeUpSupported: Boolean = false,
     val freeUpRules: FreeUpRules = FreeUpRules(),
@@ -112,7 +111,14 @@ data class BackupUi(
 
 /** Settings › Backup bound to the app. */
 @Composable
-fun BackupScreen(container: AppContainer, onBack: () -> Unit, onOpenFolder: (String) -> Unit, onFreeUp: () -> Unit = {}) {
+fun BackupScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onOpenFolder: (String) -> Unit,
+    onFreeUp: () -> Unit = {},
+    /** Settings › Photo server, where the other apps of this phone are. */
+    onThisPhone: () -> Unit = {},
+) {
     val backup = container.backup
     val db = container.gallery.db
     val account by db.account().observe().collectAsState(initial = null)
@@ -188,7 +194,7 @@ fun BackupScreen(container: AppContainer, onBack: () -> Unit, onOpenFolder: (Str
         onAllFiles = { openAllFilesAccess(context) },
         onFreeUp = onFreeUp,
         onFreeUpRules = { r -> scope.launch { container.freeUp.setRules(r) } },
-        onThisPhone = onBack,
+        onThisPhone = onThisPhone,
         onRestartedSeen = { scope.launch { db.account().setBackupRestartedAt(null) } },
     )
     // Said once (ADR 0024 Amendment (2.9.1)): leaving the screen after it was shown clears it too.
@@ -256,6 +262,7 @@ fun BackupContent(
     onRestartedSeen: () -> Unit = {},
 ) {
     val foldersTitle = stringResource(R.string.backup_folders)
+    val needPath = remember(ui.folders) { BackupFolders.needPath(ui.folders) }
     HfpsLazyGroupedScaffold(
         topBar = { HfpsTopBar(title = stringResource(R.string.backup_title), onBack = onBack) },
         listModifier = Modifier.testTag("backup-list"),
@@ -281,8 +288,8 @@ fun BackupContent(
         }
         if (ui.revealNotGrouped) item("reveal") { RevealNotGrouped(onThisPhone) }
         item("folders") {
-            HfpsGroup(title = foldersTitle, footnote = stringResource(R.string.backup_folders_hint)) {
-                ui.folders.forEach { row -> FolderItem(row, ui.now, ui.wait, busy = row.key in ui.busy, onToggle = onToggle, onOpen = onOpenFolder) }
+            HfpsGroup(title = foldersTitle, footnote = stringResource(R.string.backup_deleted_stay)) {
+                ui.folders.forEach { row -> FolderItem(row, ui.wait, showPath = row.key in needPath, busy = row.key in ui.busy, onToggle = onToggle, onOpen = onOpenFolder) }
                 HfpsListRow(
                     title = stringResource(R.string.backup_add_folder),
                     icon = PhosphorRegular.FolderPlus,
@@ -295,10 +302,13 @@ fun BackupContent(
         if (!ui.allFiles) {
             item("raw") {
                 HfpsGroup {
-                    HfpsListRow(
-                        title = stringResource(R.string.backup_raw_hint),
+                    AccessRow(
+                        title = stringResource(R.string.backup_raw),
+                        value = stringResource(R.string.backup_raw_not_included),
+                        sheetTitle = stringResource(R.string.t_settings_storage_access),
+                        explanation = stringResource(R.string.t_settings_storage_denied),
+                        onOpen = onAllFiles,
                         modifier = Modifier.testTag("backup-raw"),
-                        trailing = { SecondaryButton(stringResource(R.string.backup_raw_allow), onAllFiles) },
                     )
                 }
             }
@@ -327,7 +337,7 @@ private fun Summary(ui: BackupUi, onNow: () -> Unit) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(), color = HfpsTheme.colors.primary, trackColor = HfpsTheme.colors.muted)
             }
         }
-        PrimaryButton(stringResource(R.string.backup_now), onNow, enabled = on > 0 && !ui.progress.running, modifier = Modifier.testTag("backup-now"))
+        if (on > 0) PrimaryButton(stringResource(R.string.backup_now), onNow, enabled = !ui.progress.running, modifier = Modifier.testTag("backup-now"))
     }
 }
 
@@ -356,22 +366,23 @@ fun folderTitle(row: FolderRow): String {
         FolderLabel.Screenshots -> stringResource(R.string.backup_folder_screenshots)
         FolderLabel.WhatsAppImages -> stringResource(R.string.backup_folder_whatsapp_images)
         FolderLabel.WhatsAppVideos -> stringResource(R.string.backup_folder_whatsapp_videos)
-        FolderLabel.Other -> row.folder.substringAfterLast('/').ifEmpty { row.folder }
+        FolderLabel.Other -> row.folder.substringAfterLast('/').ifEmpty { "/" }
     }
     return if (row.locationId == "device") name else stringResource(R.string.backup_folder_sd, name)
 }
 
 /**
- * "11,050 of 12,034 backed up · 950 already on the server · 34 waiting for Wi-Fi", then bytes and the last pass. While
- * the server's backup volume is full ([wait]), files still to send read "Waiting: the photo server's drive is full".
+ * "11,050 of 12,034 backed up · 34 waiting for Wi-Fi": what is on the server, then what waits or failed. While the
+ * server's backup volume is full ([wait]), files still to send read "Waiting: the photo server's drive is full". A
+ * folder that is off says what it has.
  */
 @Composable
-fun statusText(row: FolderRow, now: Long, wait: BackupWait? = null): String {
+fun statusText(row: FolderRow, wait: BackupWait? = null): String {
     val l = locale()
     val s = row.status ?: return pluralStringResource(R.plurals.backup_folder_off, row.files, formatNumber(row.files, l), bytes(row.bytes))
+    if (s.files == 0 && row.lastPassAt == null) return stringResource(R.string.backup_status_never)
     val parts = ArrayList<String>()
-    parts += pluralStringResource(R.plurals.backup_status_done, s.files, formatNumber(s.backedUp, l), formatNumber(s.files, l))
-    if (s.onServer > 0) parts += pluralStringResource(R.plurals.backup_status_server, s.onServer, formatNumber(s.onServer, l))
+    parts += pluralStringResource(R.plurals.backup_status_done, s.files, formatNumber(s.done, l), formatNumber(s.files, l))
     if (s.waitingWifi > 0) parts += pluralStringResource(R.plurals.backup_status_wifi, s.waitingWifi, formatNumber(s.waitingWifi, l))
     if (s.waitingCharging > 0) parts += pluralStringResource(R.plurals.backup_status_charging, s.waitingCharging, formatNumber(s.waitingCharging, l))
     if (s.queued > 0 && wait != null) {
@@ -381,16 +392,11 @@ fun statusText(row: FolderRow, now: Long, wait: BackupWait? = null): String {
     }
     if (s.failed > 0) parts += pluralStringResource(R.plurals.backup_status_failed, s.failed, formatNumber(s.failed, l))
     if (s.refused > 0) parts += pluralStringResource(R.plurals.backup_status_refused, s.refused, formatNumber(s.refused, l))
-    val second = listOf(
-        stringResource(R.string.backup_status_bytes, bytes(s.backedUpBytes), bytes(s.bytes)),
-        row.lastPassAt?.let { stringResource(R.string.backup_status_last_pass, formatRelativeTime(it, now, l)) }
-            ?: stringResource(R.string.backup_status_never),
-    )
-    return parts.joinToString(" · ") + "\n" + second.joinToString(" · ")
+    return parts.joinToString(" · ")
 }
 
 @Composable
-private fun FolderItem(row: FolderRow, now: Long, wait: BackupWait?, busy: Boolean, onToggle: (FolderRow, Boolean) -> Unit, onOpen: (String) -> Unit) {
+private fun FolderItem(row: FolderRow, wait: BackupWait?, showPath: Boolean, busy: Boolean, onToggle: (FolderRow, Boolean) -> Unit, onOpen: (String) -> Unit) {
     val icon: ImageVector = when (row.label) {
         FolderLabel.Camera -> PhosphorRegular.Camera
         FolderLabel.Screenshots -> PhosphorRegular.DeviceMobile
@@ -409,8 +415,8 @@ private fun FolderItem(row: FolderRow, now: Long, wait: BackupWait?, busy: Boole
         Icon(icon, null, Modifier.size(RowIconSize), tint = if (problems) HfpsTheme.colors.warning else if (row.on) HfpsTheme.colors.primary else HfpsTheme.colors.mutedForeground)
         Column(Modifier.weight(1f)) {
             Text(folderTitle(row), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
-            Text(row.folder.ifEmpty { "/" }, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
-            Text(statusText(row, now, wait), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.testTag("backup-folder-status"))
+            if (showPath) Text(row.folder, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground)
+            Text(statusText(row, wait), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.testTag("backup-folder-status"))
         }
         Switch(
             row.on,
@@ -424,7 +430,7 @@ private fun FolderItem(row: FolderRow, now: Long, wait: BackupWait?, busy: Boole
 
 @Composable
 private fun Rules(rules: BackupRules, onRules: (BackupRules) -> Unit) {
-    HfpsGroup(title = stringResource(R.string.backup_rules), footnote = stringResource(R.string.backup_rule_battery), modifier = Modifier.testTag("backup-rules")) {
+    HfpsGroup(title = stringResource(R.string.backup_rules), modifier = Modifier.testTag("backup-rules")) {
         RuleRow(R.string.backup_rule_unmetered, rules.photosUnmetered, "backup-rule-unmetered") { onRules(rules.copy(photosUnmetered = it)) }
         RuleRow(R.string.backup_rule_charging, rules.photosCharging, "backup-rule-charging") { onRules(rules.copy(photosCharging = it)) }
         RuleRow(R.string.backup_rule_videos, rules.videosCharging, "backup-rule-videos") { onRules(rules.copy(videosCharging = it)) }
@@ -445,17 +451,18 @@ private fun Restarted(onSeen: () -> Unit) {
     }
 }
 
-/** "Reveal on this phone is not grouped with Hoard" (ADR 0024: no delegation, both apps may upload), with a way to "This phone". */
+/** Reveal here is not grouped with Hoard (ADR 0024: no delegation, both apps may upload): leads to the apps of this phone. */
 @Composable
 private fun RevealNotGrouped(onThisPhone: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 16.dp).background(HfpsTheme.colors.card, HfpsTheme.shapes.group).padding(12.dp).testTag("backup-reveal-not-grouped"),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(PhosphorRegular.Warning, null, Modifier.size(20.dp), tint = HfpsTheme.colors.warning)
-        Text(stringResource(R.string.backup_reveal_not_grouped), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.cardForeground, modifier = Modifier.weight(1f))
-        GhostButton(stringResource(R.string.server_this_phone), onThisPhone)
+    HfpsGroup {
+        HfpsListRow(
+            title = stringResource(R.string.backup_reveal_not_grouped),
+            icon = PhosphorRegular.Warning,
+            iconTint = HfpsTheme.colors.warning,
+            mark = RowMark.Screen,
+            onClick = onThisPhone,
+            modifier = Modifier.testTag("backup-reveal-not-grouped"),
+        )
     }
 }
 
@@ -520,6 +527,7 @@ fun BackupFolderScreen(container: AppContainer, rootId: String, onBack: () -> Un
     BackupFilesContent(
         title, files, filter, onFilter = { filter = it }, onBack = onBack,
         onCompress = folder?.takeIf { phoneOffer != dev.hfps.hoard.server.compress.CompressOffer.Hidden }?.let { f -> { compressing = dev.hfps.hoard.app.ui.compress.CompressRequest(listOf(f.part)) } },
+        folder = r,
         onCompressAuto = folder?.takeIf { phoneOffer != dev.hfps.hoard.server.compress.CompressOffer.Hidden }?.let { f -> { compressing = dev.hfps.hoard.app.ui.compress.CompressRequest(listOf(f.part), autoFolder = f) } },
     )
     compressing?.let { request -> dev.hfps.hoard.app.ui.compress.CompressSheet(container, request, onDismiss = { compressing = null }) }
@@ -533,6 +541,10 @@ fun BackupFilesContent(
     filter: FileFilter,
     onFilter: (FileFilter) -> Unit,
     onBack: () -> Unit,
+    /** The folder itself: where it is, how much of it is on the server, its last pass. */
+    folder: BackupRootEntity? = null,
+    /** Now, for "5 minutes ago" (fixed in goldens). */
+    now: Long = System.currentTimeMillis(),
     /** "Compress videos in this folder" and "Compress automatically" (ADR 0025 A2); null hides them. */
     onCompress: (() -> Unit)? = null,
     onCompressAuto: (() -> Unit)? = null,
@@ -540,6 +552,13 @@ fun BackupFilesContent(
     val shown = files.filter(filter::accepts)
     val actionsTitle = stringResource(R.string.compress_title)
     HfpsLazyGroupedScaffold(topBar = { HfpsTopBar(title = title, onBack = onBack) }, listModifier = Modifier.testTag("backup-files")) {
+        folder?.let { root ->
+            hfpsGroup("folder") {
+                HfpsListRow(stringResource(R.string.backup_folder_place), value = root.folder.ifEmpty { "/" })
+                HfpsListRow(stringResource(R.string.backup_filter_done), value = stringResource(R.string.settings_value_of, bytes(files.filter(FileFilter.Done::accepts).sumOf { it.size }), bytes(files.sumOf { it.size })))
+                HfpsListRow(stringResource(R.string.backup_last_pass), value = root.lastPassAt?.let { formatRelativeTime(it, now, locale()) } ?: stringResource(R.string.backup_last_pass_never))
+            }
+        }
         if (onCompress != null || onCompressAuto != null) {
             hfpsGroup("compress", title = actionsTitle) {
                 onCompress?.let {

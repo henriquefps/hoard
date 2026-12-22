@@ -3,13 +3,13 @@ package dev.hfps.hoard.app.ui.compress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,9 +23,7 @@ import dev.hfps.hoard.app.R
 import dev.hfps.hoard.app.ui.common.bytes
 import dev.hfps.hoard.app.ui.common.formatNumber
 import dev.hfps.hoard.app.ui.common.locale
-import dev.hfps.hoard.designsystem.components.Eyebrow
 import dev.hfps.hoard.designsystem.components.GhostButton
-import dev.hfps.hoard.designsystem.components.HfpsListRow
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
@@ -39,12 +37,10 @@ import dev.hfps.hoard.server.compress.PhoneReport
 import dev.hfps.hoard.server.compress.PhoneState
 import dev.hfps.hoard.server.db.CompressPhoneEntity
 import dev.hfps.hoard.designsystem.components.HfpsGroup
-import dev.hfps.hoard.designsystem.components.HfpsFootnote
 import dev.hfps.hoard.designsystem.components.RowPadding
-import dev.hfps.hoard.designsystem.components.RowTone
 import dev.hfps.hoard.designsystem.components.SecondaryButton
 
-/** What "This phone" shows (stateless, for goldens). */
+/** What this phone has to do with the compressions (stateless, for goldens). */
 data class PhoneCompressUi(
     val overview: PhoneOverview = PhoneOverview(emptyList(), emptyList(), emptyList()),
     val progress: CompressProgress = CompressProgress(),
@@ -52,9 +48,6 @@ data class PhoneCompressUi(
     /** The consent step runs (the system dialog may be up). */
     val asking: Boolean = false,
 ) {
-    /** Listed when the phone target is offered (or unusable here) or the journal has rows. */
-    val visible: Boolean get() = offer != CompressOffer.Hidden || !overview.isEmpty
-
     /** Videos waiting for the owner's consent ("ready to replace": the banner, ADR 0025 Amendment (2.8.1)). */
     val ready: Int get() = overview.waiting.size
 
@@ -68,11 +61,11 @@ data class PhoneCompressUi(
 
 /**
  * "3 compressed videos are ready to replace on this phone" with Continue, which starts the consent step (ADR 0025
- * Amendment (2.8.1)): on the Gallery and at the top of Settings › Compress videos. Not dismissable; it goes when the
- * videos are replaced or kept.
+ * Amendment (2.8.1)): on the Gallery; the Compress videos page has [NeedsYou]. Not dismissable; it goes when the videos
+ * are replaced or kept.
  */
 @Composable
-fun ReplaceReadyBanner(count: Int, onContinue: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun ReplaceReadyBanner(count: Int, onContinue: () -> Unit, modifier: Modifier = Modifier) {
     if (count <= 0) return
     Row(
         modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(HfpsTheme.colors.card).padding(start = 12.dp, end = 4.dp).testTag("compress-ready-banner"),
@@ -86,134 +79,52 @@ fun ReplaceReadyBanner(count: Int, onContinue: () -> Unit, modifier: Modifier = 
             color = HfpsTheme.colors.cardForeground,
             modifier = Modifier.weight(1f).padding(vertical = 10.dp),
         )
-        GhostButton(stringResource(R.string.compress_phone_ready_continue), onContinue, enabled = enabled, modifier = Modifier.testTag("compress-ready-continue"))
+        GhostButton(stringResource(R.string.compress_phone_ready_continue), onContinue, modifier = Modifier.testTag("compress-ready-continue"))
     }
 }
 
 /**
- * Settings › Compress videos › This phone (ADR 0025 A2): the consent step ("N videos are ready to replace" with Allow
- * and Keep originals), the replaces in progress with the running one's progress, and the recent ones.
+ * "Needs you" (ADR 0026 D): the phone's videos ready to be replaced (or put back), what it does to the phone's space and
+ * what Android will ask. The only step of a compression that waits for the owner.
  */
 @Composable
-fun PhoneCompressSection(
-    ui: PhoneCompressUi,
-    onAllow: () -> Unit = {},
-    onKeep: () -> Unit = {},
-    onReplaceNow: () -> Unit = {},
-) {
-    if (!ui.visible) return
-    val o = ui.overview
-    (ui.offer as? CompressOffer.Unavailable)?.let { u ->
-        ReasonLine(unavailableText(u.reason), HfpsTheme.typography.ui, HfpsTheme.colors.warning, Modifier.padding(start = RowPadding, end = RowPadding, top = 16.dp).testTag("compress-phone-unavailable"))
-    }
-    if (ui.writing) {
-        // A write in place is redone from the copy in Hoard's storage after a kill; an uninstall or "Clear storage"
-        // takes that copy with it (ADR 0025 Amendment (2.8.1)).
-        Row(
-            Modifier.fillMaxWidth().padding(start = RowPadding, end = RowPadding, top = 16.dp).testTag("compress-phone-writing-warning"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Icon(PhosphorRegular.Warning, null, Modifier.size(16.dp).padding(top = 2.dp), tint = HfpsTheme.colors.warning)
-            Text(stringResource(R.string.compress_phone_writing_warning), style = HfpsTheme.typography.ui, color = HfpsTheme.colors.warning)
-        }
-    }
-    val running = ui.progress.takeIf { it.running && it.phase != null && it.phase != CompressEngine.PHASE_LISTING }
-    val rows = o.active + o.recent
-    val footnote = when {
-        o.saved > 0 -> stringResource(R.string.compress_phone_saved, bytes(o.saved))
-        o.isEmpty && ui.offer == CompressOffer.Ready -> stringResource(R.string.compress_phone_none)
-        else -> null
-    }
-    if (o.waiting.isEmpty() && running == null && rows.isEmpty()) {
-        if (footnote != null) {
-            Eyebrow(stringResource(R.string.compress_phone_title), Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp))
-            HfpsFootnote(footnote, Modifier.testTag("compress-phone"))
-        }
-        return
-    }
-    HfpsGroup(title = stringResource(R.string.compress_phone_title), footnote = footnote, modifier = Modifier.testTag("compress-phone")) {
-        if (o.waiting.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp).testTag("compress-phone-consent")) {
-                val (back, replace) = o.waiting.partition { it.direction == Compress.DIRECTION_RESTORE || it.report == PhoneReport.NONE }
-                if (replace.isNotEmpty()) {
-                    Text(
-                        pluralStringResource(R.plurals.compress_phone_consent, replace.size, formatNumber(replace.size, locale()), bytes(replace.sumOf { (it.sourceSize - it.targetSize).coerceAtLeast(0) })),
-                        style = HfpsTheme.typography.body,
-                        color = HfpsTheme.colors.cardForeground,
-                    )
-                }
-                if (back.isNotEmpty()) {
-                    Text(
-                        pluralStringResource(R.plurals.compress_phone_consent_restore, back.size, formatNumber(back.size, locale()), bytes(back.sumOf { (it.targetSize - it.sourceSize).coerceAtLeast(0) })),
-                        style = HfpsTheme.typography.body,
-                        color = HfpsTheme.colors.cardForeground,
-                    )
-                }
-                Text(stringResource(R.string.compress_phone_consent_why), style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 4.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    SecondaryButton(stringResource(R.string.compress_phone_keep), onKeep, enabled = !ui.asking, modifier = Modifier.testTag("compress-phone-keep"))
-                    PrimaryButton(stringResource(R.string.compress_phone_allow), onAllow, enabled = !ui.asking, modifier = Modifier.testTag("compress-phone-allow"))
-                }
+fun NeedsYou(waiting: List<CompressPhoneEntity>, enabled: Boolean, onReplace: () -> Unit, onKeep: () -> Unit) {
+    val (back, replace) = waiting.partition(::isRestore)
+    HfpsGroup(title = stringResource(R.string.compress_needs_you), modifier = Modifier.testTag("compress-phone-consent")) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            @Composable
+            fun Line(text: Int, rows: List<CompressPhoneEntity>, bytes: Long) {
+                if (rows.isEmpty()) return
+                Text(pluralStringResource(text, rows.size, formatNumber(rows.size, locale()), bytes(bytes)), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground)
             }
-        }
-        if (running != null) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp).testTag("compress-phone-progress")) {
-                Text(progressText(running), style = HfpsTheme.typography.body, color = HfpsTheme.colors.cardForeground, maxLines = 2)
-                if (running.size > 0) {
-                    LinearProgressIndicator(
-                        progress = { (running.done.toFloat() / running.size).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        color = HfpsTheme.colors.primary,
-                        trackColor = HfpsTheme.colors.muted,
-                    )
-                }
+            Line(R.plurals.compress_phone_consent, replace, replace.sumOf { (it.sourceSize - it.targetSize).coerceAtLeast(0) })
+            Line(R.plurals.compress_phone_consent_restore, back, back.sumOf { (it.targetSize - it.sourceSize).coerceAtLeast(0) })
+            Text(stringResource(R.string.compress_phone_consent_why), style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground)
+            // The words of two buttons side by side break with large fonts: one under the other then.
+            FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(stringResource(R.string.compress_phone_keep), onKeep, enabled = enabled, modifier = Modifier.testTag("compress-phone-keep"))
+                PrimaryButton(stringResource(if (replace.isEmpty()) R.string.compress_phone_put_back else R.string.compress_phone_allow), onReplace, enabled = enabled, modifier = Modifier.testTag("compress-phone-allow"))
             }
-        }
-        for (row in rows) {
-            HfpsListRow(
-                title = row.path.substringAfterLast('/'),
-                subtitle = rowText(row),
-                icon = if (row.state == PhoneState.ABANDONED) PhosphorRegular.WarningCircle else null,
-                iconTint = HfpsTheme.colors.warning,
-                modifier = Modifier.testTag("compress-phone-row"),
-            )
-        }
-        if (o.active.isNotEmpty() && running == null) {
-            HfpsListRow(
-                title = stringResource(R.string.compress_phone_replace_now),
-                icon = PhosphorRegular.ArrowsIn,
-                tone = RowTone.Action,
-                onClick = onReplaceNow,
-                modifier = Modifier.testTag("compress-phone-now"),
-            )
         }
     }
 }
 
-@Composable
-private fun progressText(p: CompressProgress): String {
-    val name = p.name.orEmpty()
-    return when (p.phase) {
-        CompressEngine.PHASE_DOWNLOADING -> stringResource(R.string.compress_phone_progress_downloading, name, bytes(p.done), bytes(p.size))
-        CompressEngine.PHASE_VERIFYING -> stringResource(R.string.compress_phone_progress_verifying, name)
-        CompressEngine.PHASE_WRITING -> stringResource(R.string.compress_phone_progress_writing, name)
-        else -> stringResource(R.string.compress_phone_progress_reporting, name)
-    }
-}
-
-private fun rowIcon(row: CompressPhoneEntity) = when (row.state) {
-    PhoneState.REPORTED -> PhosphorRegular.CheckCircle
-    PhoneState.ABANDONED -> PhosphorRegular.WarningCircle
-    PhoneState.DOWNLOADING -> PhosphorRegular.DownloadSimple
-    else -> PhosphorRegular.ArrowsIn
-}
+/** A row that puts the original back (a restore, or the repair of a failed write). */
+private fun isRestore(row: CompressPhoneEntity): Boolean = row.direction == Compress.DIRECTION_RESTORE || row.report == PhoneReport.NONE
 
 /** A row's state in the owner's words ("Downloading", "Replaced · 412 MB saved", "Not replaced: changed on the phone"). */
 @Composable
 fun rowText(row: CompressPhoneEntity): String {
-    val restore = row.direction == Compress.DIRECTION_RESTORE || row.report == PhoneReport.NONE
     val sizes = stringResource(R.string.compress_phone_sizes, bytes(row.sourceSize), bytes(row.targetSize))
-    val state = when (row.state) {
+    val state = rowState(row)
+    return if (row.state == PhoneState.ABANDONED || row.state == PhoneState.ABANDON) state else "$state · $sizes"
+}
+
+/** The state alone ("Waiting to try again: not enough free space on the phone"). */
+@Composable
+fun rowState(row: CompressPhoneEntity): String {
+    val restore = isRestore(row)
+    return when (row.state) {
         PhoneState.DOWNLOADING -> if (row.nextAttemptAt != null && row.error != null) stringResource(R.string.compress_phone_state_retry) else stringResource(R.string.compress_phone_state_downloading)
         PhoneState.VERIFYING -> stringResource(R.string.compress_phone_state_verifying)
         PhoneState.VERIFIED -> when {
@@ -232,7 +143,6 @@ fun rowText(row: CompressPhoneEntity): String {
         PhoneState.ABANDON, PhoneState.ABANDONED -> stringResource(R.string.compress_phone_state_abandoned, abandonText(row.abandonReason ?: row.error))
         else -> row.state
     }
-    return if (row.state == PhoneState.ABANDONED || row.state == PhoneState.ABANDON) state else "$state · $sizes"
 }
 
 @Composable

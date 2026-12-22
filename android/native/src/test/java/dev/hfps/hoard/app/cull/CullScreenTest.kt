@@ -57,6 +57,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.ViewRootForTest
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -211,6 +215,37 @@ class CullScreenTest {
         show(FakeCullBackend(tmp.newFolder())) { it.decide(listOf("dsc00001")) { d, _ -> d.withFlag(Flag.Pick) } }
         compose.onNodeWithTag("cull-more").performClick()
         compose.onNodeWithText("Export XMP of decided shots").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the menu lists only what has something to act on`() {
+        val vm = show(FakeCullBackend(tmp.newFolder()))
+        compose.onNodeWithTag("cull-more").performClick()
+        compose.onNodeWithText("Export XMP of decided shots").assertDoesNotExist()
+        compose.onNodeWithText("trash", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Reveal", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("cull-suggest").assertIsDisplayed()
+        vm.decide(listOf("dsc00001")) { d, _ -> d.withFlag(Flag.Reject) }
+        settle()
+        compose.onNodeWithText("Export XMP of decided shots").assertIsDisplayed()
+        compose.onNodeWithText("trash", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `while selecting, the accent is only the selection's`() {
+        show(FakeCullBackend(tmp.newFolder())) { it.decide(listOf("dsc00001")) { d, _ -> d.withFlag(Flag.Pick) } }
+        // The disc of the pick mark, above its check.
+        fun disc(): Color {
+            val node = compose.onNodeWithContentDescription("Picked", useUnmergedTree = true).fetchSemanticsNode()
+            val view = (node.root as ViewRootForTest).view
+            val screen = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+            return Color(screen.getPixel(node.boundsInRoot.center.x.toInt(), (node.boundsInRoot.top + node.size.height / 8).toInt()))
+        }
+        val accent = disc()
+        assertThat(accent.blue - accent.red).isGreaterThan(0.3f)
+        drag("dsc00002", "dsc00003")
+        val quiet = disc()
+        assertThat(kotlin.math.abs(quiet.blue - quiet.red)).isLessThan(0.15f)
     }
 
     /** The middle of a cell, in the grid. */

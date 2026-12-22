@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -35,8 +37,6 @@ import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.bytes
 import dev.hfps.hoard.app.ui.common.formatNumber
 import dev.hfps.hoard.app.ui.common.locale
-import dev.hfps.hoard.designsystem.components.Eyebrow
-import dev.hfps.hoard.designsystem.components.GhostButton
 import dev.hfps.hoard.designsystem.components.HfpsBottomSheet
 import dev.hfps.hoard.designsystem.components.HfpsChoiceRow
 import dev.hfps.hoard.designsystem.components.PrimaryButton
@@ -55,7 +55,6 @@ import dev.hfps.hoard.designsystem.components.HfpsListRow
 import dev.hfps.hoard.designsystem.components.HfpsSwitchRow
 import dev.hfps.hoard.designsystem.components.HfpsSheetActions
 import dev.hfps.hoard.designsystem.components.SecondaryButton
-import dev.hfps.hoard.designsystem.components.RowPadding
 
 /**
  * What a compression sheet is about: a selection or a folder ([parts], one per target), or a folder's "Compress
@@ -69,9 +68,9 @@ data class CompressRequest(
 )
 
 /**
- * "Compress videos" (ADR 0025 "UI"): what will be compressed and where, the profile, the server's estimate ("129 of 312
- * videos · 29.1 GB → about 5.6 GB · about 35 min"), skipped by reason, warnings, the trash note, then Start. The
- * automatic variant turns a folder's standing job on (or off).
+ * "Compress videos" (ADR 0026 D): the outcome first (the server's estimate: "3.1 GB → about 1.2 GB", "about 14 min"),
+ * then the quality, what is left out and why, where the originals go, and Start. The automatic variant turns a folder's
+ * standing job on (or off).
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -199,35 +198,16 @@ fun CompressSheetContent(
 ) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         @Composable
-        fun Line(text: String, modifier: Modifier = Modifier) {
-            Text(text, style = HfpsTheme.typography.ui, color = HfpsTheme.colors.mutedForeground, modifier = modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp))
+        fun Line(text: String, modifier: Modifier = Modifier, color: Color = HfpsTheme.colors.mutedForeground) {
+            Text(text, style = HfpsTheme.typography.small, color = color, modifier = modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp))
         }
-        if (autoFolder != null) {
-            Line(stringResource(R.string.compress_auto_desc))
-        } else {
-            for (t in targets) {
-                Line(
-                    stringResource(
-                        when (t) {
-                            Compress.TARGET_BACKUP -> R.string.compress_target_backup
-                            Compress.TARGET_PHONE -> R.string.compress_target_phone
-                            else -> R.string.compress_target_nas
-                        },
-                    ),
-                    Modifier.testTag("compress-target-$t"),
-                )
+        if (autoFolder != null) Line(stringResource(R.string.compress_auto_desc))
+        if (unavailable != null || targets.isEmpty()) {
+            if (unavailable != null) {
+                ReasonLine(unavailableText(unavailable), HfpsTheme.typography.body, HfpsTheme.colors.warning, Modifier.padding(start = 2.dp, end = 2.dp, top = 12.dp).testTag("compress-unavailable"))
+            } else {
+                Line(stringResource(R.string.compress_none_in_selection))
             }
-        }
-        // ADR 0025 "What else sees it": said once in the sheet.
-        if (Compress.TARGET_PHONE in targets && unavailable == null) Line(stringResource(R.string.compress_warn_other_backup_apps))
-        if (leftOut > 0) Line(pluralStringResource(R.plurals.compress_left_out, leftOut, formatNumber(leftOut, locale())))
-        if (unavailable != null) {
-            ReasonLine(unavailableText(unavailable), HfpsTheme.typography.body, HfpsTheme.colors.warning, Modifier.padding(top = 12.dp).testTag("compress-unavailable"))
-            HfpsSheetActions { SecondaryButton(stringResource(R.string.t_common_close), onCancel) }
-            return@Column
-        }
-        if (targets.isEmpty()) {
-            Line(stringResource(R.string.compress_none_in_selection))
             HfpsSheetActions { SecondaryButton(stringResource(R.string.t_common_close), onCancel) }
             return@Column
         }
@@ -240,6 +220,10 @@ fun CompressSheetContent(
             }
             return@Column
         }
+        val e = state.estimate
+        Outcome(state)
+        // What the compressed copies lose is said before the choice.
+        if (e?.hdr10Plus == true) Line(stringResource(R.string.compress_warn_hdr10plus), color = HfpsTheme.colors.warning)
         if (state.profiles.size > 1) {
             HfpsGroup(title = stringResource(R.string.compress_profile_label), cardModifier = Modifier.selectableGroup()) {
                 for (id in state.profiles) {
@@ -248,43 +232,8 @@ fun CompressSheetContent(
                 }
             }
         }
-        val e = state.estimate
-        HfpsGroup(title = stringResource(R.string.compress_estimate_title), footnote = stringResource(R.string.compress_originals_to_trash, trashDays.toString())) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 12.dp)) {
-                when {
-                    state.error != null -> ReasonLine(CompressReasonTexts.start(LocalResources.current, state.error.orEmpty()), HfpsTheme.typography.body, HfpsTheme.colors.destructive)
-                    e == null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CircularProgressIndicator(Modifier.size(16.dp), color = HfpsTheme.colors.primary, strokeWidth = 2.dp)
-                        Text(stringResource(R.string.compress_estimating), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
-                    }
-                    else -> Column(Modifier.testTag("compress-estimate")) {
-                        if (e.videos == 0) {
-                            Text(stringResource(R.string.compress_estimate_nothing), style = HfpsTheme.typography.body, color = HfpsTheme.colors.mutedForeground)
-                        } else {
-                            val summary = pluralStringResource(R.plurals.compress_estimate_summary, e.videos, formatNumber(e.encode, locale()), formatNumber(e.videos, locale()))
-                            Text(
-                                if (e.subfolders > 0) pluralStringResource(R.plurals.compress_estimate_with_subfolders, e.subfolders, summary, formatNumber(e.subfolders, locale())) else summary,
-                                style = HfpsTheme.typography.body,
-                                color = HfpsTheme.colors.cardForeground,
-                            )
-                            if (e.encode > 0) {
-                                Text(
-                                    stringResource(R.string.compress_estimate_sizes, bytes(e.size), bytes(e.estSize), minutesText(e.estMs)),
-                                    style = HfpsTheme.typography.body,
-                                    color = HfpsTheme.colors.cardForeground,
-                                )
-                            }
-                        }
-                        for ((reason, n) in e.skipped) {
-                            ReasonLine(skipText(reason, n), HfpsTheme.typography.small, HfpsTheme.colors.mutedForeground)
-                        }
-                        if (e.pending > 0) Text(stringResource(R.string.compress_estimate_pending), style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground)
-                        if (e.hdr10Plus) Text(stringResource(R.string.compress_warn_hdr10plus), style = HfpsTheme.typography.small, color = HfpsTheme.colors.warning, modifier = Modifier.padding(top = 4.dp))
-                        if (e.metaSaved) Text(stringResource(R.string.compress_meta_saved), style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground, modifier = Modifier.padding(top = 4.dp))
-                    }
-                }
-            }
-            if (autoFolder != null && e != null && e.encode > 0) {
+        if (autoFolder != null && e != null && e.encode > 0) {
+            HfpsGroup {
                 HfpsSwitchRow(
                     title = pluralStringResource(R.plurals.compress_auto_existing, e.encode, formatNumber(e.encode, locale())),
                     checked = state.alsoExisting,
@@ -293,6 +242,19 @@ fun CompressSheetContent(
                 )
             }
         }
+        LeftOut(e?.skipped.orEmpty(), leftOut)
+        // Where the originals go, for how long, and what else happens to the files.
+        Line(stringResource(R.string.compress_originals_to_trash, trashDays.toString()), Modifier.padding(top = 8.dp).testTag("compress-originals"))
+        for (t in targets) {
+            val text = when (t) {
+                Compress.TARGET_BACKUP -> stringResource(R.string.compress_target_backup)
+                // ADR 0025 "What else sees it": a cloud app may upload the file again.
+                Compress.TARGET_PHONE -> stringResource(R.string.compress_target_phone) + " " + stringResource(R.string.compress_warn_other_backup_apps)
+                else -> stringResource(R.string.compress_target_nas)
+            }
+            Line(text, Modifier.testTag("compress-target-$t"))
+        }
+        if (e?.metaSaved == true) Line(stringResource(R.string.compress_meta_saved))
         HfpsSheetActions {
             SecondaryButton(stringResource(android.R.string.cancel), onCancel)
             PrimaryButton(
@@ -302,5 +264,62 @@ fun CompressSheetContent(
                 modifier = Modifier.testTag("compress-start"),
             )
         }
+    }
+}
+
+/** What the sheet leads with (ADR 0026 D): "3.1 GB → about 1.2 GB" in large type, then how many videos and how long. */
+@Composable
+private fun Outcome(state: CompressSheetState) {
+    val e = state.estimate
+    val l = locale()
+    val muted = HfpsTheme.colors.mutedForeground
+    Column(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 12.dp).testTag("compress-estimate"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        when {
+            state.error != null -> ReasonLine(CompressReasonTexts.start(LocalResources.current, state.error.orEmpty()), HfpsTheme.typography.body, HfpsTheme.colors.destructive)
+            e == null -> Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = HfpsTheme.colors.primary, strokeWidth = 2.dp)
+                Text(stringResource(R.string.compress_estimating), style = HfpsTheme.typography.body, color = muted)
+            }
+            else -> {
+                if (e.encode > 0) {
+                    Text(stringResource(R.string.compress_outcome, bytes(e.size), bytes(e.estSize)), style = HfpsTheme.typography.numberLarge, color = HfpsTheme.colors.foreground)
+                    val videos = pluralStringResource(R.plurals.compress_progress, e.videos, formatNumber(e.encode, l), formatNumber(e.videos, l))
+                    Text(
+                        (if (e.subfolders > 0) pluralStringResource(R.plurals.compress_estimate_with_subfolders, e.subfolders, videos, formatNumber(e.subfolders, l)) else videos) +
+                            " · " + stringResource(R.string.compress_outcome_time, minutesText(e.estMs)),
+                        style = HfpsTheme.typography.body,
+                        color = muted,
+                    )
+                } else if (e.pending == 0) {
+                    Text(stringResource(R.string.compress_estimate_nothing), style = HfpsTheme.typography.body, color = muted)
+                }
+                if (e.pending > 0) Text(stringResource(R.string.compress_estimate_pending), style = HfpsTheme.typography.small, color = muted)
+            }
+        }
+    }
+}
+
+/** "4 videos are left out", closed; a tap says why ([skipped] by reason, and [elsewhere] that no target takes). */
+@Composable
+private fun LeftOut(skipped: List<Pair<String, Int>>, elsewhere: Int) {
+    val n = skipped.sumOf { it.second } + elsewhere
+    if (n <= 0) return
+    var open by remember { mutableStateOf(false) }
+    HfpsGroup {
+        HfpsListRow(
+            title = pluralStringResource(R.plurals.compress_left_out_title, n, formatNumber(n, locale())),
+            onClick = { open = !open },
+            onClickLabel = stringResource(R.string.compress_left_out_why),
+            modifier = Modifier.testTag("compress-left-out"),
+            trailing = { Icon(if (open) PhosphorRegular.CaretUp else PhosphorRegular.CaretDown, null, Modifier.size(16.dp), tint = HfpsTheme.colors.mutedForeground) },
+            supporting = if (open) {
+                {
+                    for ((reason, count) in skipped) ReasonLine(skipText(reason, count), HfpsTheme.typography.small, HfpsTheme.colors.mutedForeground)
+                    if (elsewhere > 0) Text(pluralStringResource(R.plurals.compress_left_out, elsewhere, formatNumber(elsewhere, locale())), style = HfpsTheme.typography.small, color = HfpsTheme.colors.mutedForeground)
+                }
+            } else {
+                null
+            },
+        )
     }
 }

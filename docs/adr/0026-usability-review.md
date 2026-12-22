@@ -70,8 +70,8 @@ it does not. What he reported, and what the code does today:
 ### B. Culling
 
 - **Top bar**: back, the folder with "120 photos · 18 picked" under it, filter (with a count when stars or analysis
-  filter), ⋯ (Suggest, Edit picks in Reveal, Edit shown in Reveal, Export XMP, Move rejects to trash, Culling settings).
-  The flag, play and sparkle icons and the header's gear and stack icons go.
+  filter), ⋯ (Suggest, Edit picks in Reveal, Edit shown in Reveal, Export XMP, Move rejects to trash, Culling settings; an
+  action with nothing to act on is not listed). The flag, play and sparkle icons and the header's gear and stack icons go.
 - **Header**: one row of chips, All / Unmarked / Picked / Rejected with their counts; it scrolls away with the grid. A
   thin progress line sits under the top bar. Stars, analysis, sort and "Stack bursts" (in time order) live in one filter
   sheet, applied as they change. "All shots analysed" is not shown; analysis is mentioned only while it runs or when it
@@ -79,7 +79,8 @@ it does not. What he reported, and what the code does today:
 - **Bottom bar**: always there. Nothing picked: one primary button, "Start" or "Continue". With picks: "Copy 18 picks" as
   the primary button, and "Continue" as the secondary one while unmarked photos remain. Rejects to trash stay in ⋯.
 - **Selection**: long press and drag (A). Actions: Pick, Reject, Copy, More (Clear marks, Edit in Reveal, Export XMP,
-  Move to trash). Pick, Reject and Clear (flags and stars) on a selection are one undo step and end it. Selecting a
+  Move to trash). While something is selected the accent is only the selection's tick: the other marks take the scrim of
+  the analysis badges. Pick, Reject and Clear (flags and stars) on a selection are one undo step and end it. Selecting a
   stacked burst selects its frames, and the count says photos. A burst opens and closes by its badge. Only the selected
   photos that the filters show count, and are acted on.
 - **Marks**: the RAW+JPG badge only in a folder with mixed kinds. Analysis marks are small scrim badges with a coloured
@@ -131,17 +132,28 @@ it does not. What he reported, and what the code does today:
 
 ### D. Compress videos
 
-- Reached from the Gallery's ⋯ (still listed under Settings › Photo server), a selection, and a video in the viewer.
+- Reached from the Gallery's ⋯ (still listed under Settings › Photo server), a selection, and a video in the viewer
+  (its ⋯ › Compress, for a video on the server that is not compressed).
 - The page, top to bottom:
   1. **Needs you**, only when it does: "28 videos are ready. Replacing them frees 1.9 GB on this phone." with Replace,
-     Keep the originals, and one line on what Android will ask. The same step is not shown twice on the page.
+     Keep the originals, and one line on what Android will ask. The same step is not shown twice on the page: a job that
+     only waits for this has no card in Now.
   2. **Now**: one card per job with its stage in words ("Compressing on the server, 12 of 28", "Downloading to this
-     phone", "Waiting for space: empty the trash"), one bar, the time left, Pause and Cancel.
-  3. **Largest videos**: the twenty largest that are not compressed, with size and place, selectable, the total at the
-     bottom and "Compress". Videos already compressed or being compressed are not listed.
+     phone, 3 of 28", "Waiting for free space on the NAS: empty the trash"), one bar, the time left, Pause and Cancel. A
+     job for this phone shows the server's stage until the server is done, then the phone's. An automatic folder has a card
+     while it works, without Pause and Cancel (its switch turns it off). A replace or restore on this phone that belongs to
+     no unfinished job is a card called "This phone".
+  3. **Largest videos**: the twenty largest that are not compressed, with size and place, selectable (A), the total at the
+     bottom and "Compress". They come from the items the Gallery keeps of the server, only where that place can be
+     compressed now. The server's estimate of the largest ones then leaves out what it would skip (compressed by another
+     tool, too little to save); without its answer they stay.
   4. **Automatic folders**.
-  5. **History**: total saved, then one line per job; tap for the details.
-- GPU, AV1 and night-window notes leave the app (they are on the server's setup page).
+  5. **History**: total saved, what is still in the trash, what was freed on this phone, then one line per job (its folder
+     or day, and how much smaller its videos are); tap for the details: skipped and failed videos with their reasons,
+     and what this phone did.
+- What is wrong (a place that cannot be compressed, no access to all files, the server not answering) is one sentence each
+  at the top.
+- GPU, AV1 and night-window notes are only on the server's setup page.
 - The sheet leads with the outcome in large type ("3.1 GB → about 1.2 GB", "about 14 min"), then quality, then a
   collapsed "4 videos are left out" with the reasons, then where the originals go and for how long.
 - What the engine, consent and server do is unchanged (ADR 0025).
@@ -179,6 +191,7 @@ The pages:
 | --- | --- |
 | Settings | Groups of navigation rows with values (server name, backup state, cache size, theme, "30 days", version), no subtitles or headings. A server icon for the photo server |
 | Photo server | Paired: name (its sheet has the version, the items on the server, the decisions waiting to sync and the other apps of this phone), last sync, Sync now, Address, Compress videos, Mapped folders (a count, opens its own page with the explanation), Unpair alone at the end with its one sentence. A sync that failed and plain HTTP each have their sentence under their group. Unpaired: one line on what the server does, and "Pair" |
+| Phone backup | What is on, with Back up now while a folder is on. Folders: a switch each, its name and one short state line, the path only when two folders share a name or the name is not the last part of the path; under them, only that files deleted from the phone stay in the backup. What a backup copies, and where, is in the Add a folder sheet. RAW files ("Not included") while the access is missing, with the sheet of All files access. Reveal not grouped with Hoard: one sentence that leads to Photo server. Rules: Only on Wi-Fi, Only while charging, Videos only while charging. A folder's page has its path, its size and its last complete pass |
 | Backup and phone folders | Backup (its state, while paired), Phone folders (how many were added, opens its page, which also has the folders Android lets Hoard save to), All files access (Allowed / Not allowed) |
 | Cache and storage | One row per store with its size, Clear in the row's sheet with what clearing means. A store with nothing in it is not listed. All empty: one line saying so. While paired, a second group, "What to keep", has the three choices that hold with nothing stored: Thumbnails (on Wi-Fi, on Wi-Fi while charging, not kept) and the limits of Previews and Originals |
 | Appearance and language | Theme, Palette, Language |
@@ -195,7 +208,7 @@ five options shown in place).
 
 - From 840 dp: master-detail, the first page selected. Mapped folders and Phone folders open in the detail pane, with
   back to their page; Backup, Compress videos, Trash, Pair and the licences are screens of their own.
-- The Phone backup screen keeps its structure; it has no intro and no line for the normal state of RAW backup.
+- The phone backup never runs while the battery is low; no page says so.
 
 ## Delivery
 

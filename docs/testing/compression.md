@@ -215,3 +215,27 @@ scratch space, port 5596, `-memory 3072 -no-window`), the debug build, All files
 
 **Not run here**: a restore on the emulator (JVM: `DevicesTest`, `CompressEngineTest`); the partly-written and unpaired
 paths (JVM only). Afterwards the container was removed by name and the AVD stopped and deleted.
+
+## ADR 0026 D: the page, the sheet and the entries (2026-12-21)
+
+The engine, the consent step and the server are as above; only what the app shows changed.
+
+| Suite | What it checks |
+| --- | --- |
+| `:native` `CompressPageTest` | the cards of "Now": the video the server is on, without the skipped ones; a job for the phone goes from the server's stage to the phone's; one that only waits for the owner has no card; a pause and a wait for room come first, without a time left; automatic folders only while they work; a restore that belongs to no unfinished job; the largest videos without the compressed ones, those in a job and what no usable target takes, and the parts a choice of them becomes |
+| `:native` `CompressScreenshotTest`, `PhoneCompressScreenshotTest` | the sheet leads with the outcome and keeps the reasons closed; a drag selects videos, their total and Compress; one history line per job and its details on a tap; "Needs you" once, never the Gallery's banner too; no GPU, AV1 or night-window note; goldens phone and tablet, light and dark, pt-BR, 200 % font |
+
+End to end on `Pixel_API_36` and `slate_tablet_36` (`-read-only`, pt-BR, Hoard's data cleared first) against `hoard26d-server`: this
+tree's server with `-tags hoarde2e` and `HOARD_E2E_FAKE_COMPRESS=1` in the 0.15.0 image, a write mount, a backup root,
+temporary data, and synthetic 720p clips. The states (a paused job, finished ones, a skipped clip, an automatic folder,
+a job for the phone waiting for consent) were made once and looked at with both builds.
+
+| Step | Result |
+| --- | --- |
+| Gallery › ⋯ › Compress videos | Needs you ("3 videos are ready. Replacing them frees 41.4 MB on this phone."), Now without a card for that job, Largest videos, Automatic folders, History |
+| Long press on the first of the largest videos, drag to the third, Compress, Start | "3 videos", "87.3 MB in total"; "87.3 MB → about 7.4 MB"; the card "Compressing on the server, 1 of 3"; the three leave the list; the server replaced them |
+| Replace | Android's dialog for 3 videos, Allow: all replaced in place, dates kept; Needs you goes |
+| A library video in the viewer › ⋯ › Compress | the sheet for that video |
+
+A clip the server skips only after trying it (`small_saving` of a finished job) stays among the largest videos: its
+estimate still says "encode".

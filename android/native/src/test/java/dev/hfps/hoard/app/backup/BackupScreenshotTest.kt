@@ -2,6 +2,9 @@ package dev.hfps.hoard.app.backup
 
 import dev.hfps.hoard.app.Shots
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +27,10 @@ import dev.hfps.hoard.server.db.BackupFileEntity
 import dev.hfps.hoard.server.db.BackupRootEntity
 import dev.hfps.hoard.server.db.DeviceDirRow
 import org.junit.Test
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
@@ -71,18 +78,51 @@ class BackupScreenshotTest {
         ),
     )
 
-    private val ui = BackupUi(folders = folders, rules = BackupRules(), allFiles = false, now = now)
+    private val ui = BackupUi(folders = folders, rules = BackupRules(), allFiles = false)
 
     @Test fun backupPhoneLight() = shoot("backup_phone_light") { BackupContent(ui, onBack = {}) }
     @Test fun backupPhoneDark() = shoot("backup_phone_dark", dark = true) { BackupContent(ui.copy(allFiles = true), onBack = {}) }
     @Test fun backupTabletLight() = shoot("backup_tablet_light", TABLET) { BackupContent(ui, onBack = {}) }
+
+    /** Every exception at once: Reveal not grouped, no access to RAW files, two folders with one name. */
+    private val exceptions = ui.copy(
+        revealNotGrouped = true,
+        folders = folders + BackupFolders.rows(listOf(DeviceDirRow("device", "Pictures/Download", 12, 30_000_000)), emptyList(), emptyList()),
+    )
+
+    @Test fun backupPhonePt() = shoot("backup_phone_pt", "pt-rBR-$PHONE") { BackupContent(exceptions, onBack = {}) }
+    @Test fun backupTabletDarkPt() = shoot("backup_tablet_dark_pt", "pt-rBR-$TABLET", dark = true) { BackupContent(exceptions, onBack = {}) }
+    @Test fun backupPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        shoot("backup_phone_pt_font200", "pt-rBR-w390dp-h2400dp-xhdpi") { BackupContent(exceptions, onBack = {}) }
+    }
+
+    @Test
+    fun whatNeedsNothingIsNotShown() {
+        var shown by mutableStateOf(exceptions)
+        var thisPhone = 0
+        Shots.setQualifiers("+w411dp-h2400dp")
+        compose.setContent { FixedNowTheme(darkTheme = false) { BackupContent(shown, onBack = {}, onThisPhone = { thisPhone++ }) } }
+        compose.onNodeWithTag("backup-now").assertExists()
+        compose.onNodeWithText("Pictures/Download").assertExists()
+        compose.onNodeWithText("DCIM/Camera").assertDoesNotExist()
+        compose.onNodeWithTag("backup-reveal-not-grouped").performClick()
+        assertThat(thisPhone).isEqualTo(1)
+        // The RAW row opens the sheet of All files access.
+        compose.onNodeWithTag("backup-raw").performClick()
+        compose.onNodeWithText("All files access").assertExists()
+        compose.onNodeWithText("Without it Hoard only sees your machines", substring = true).assertExists()
+        shown = BackupUi(folders = folders.filter { !it.on }, allFiles = true)
+        compose.waitForIdle()
+        listOf("backup-now", "backup-raw", "backup-reveal-not-grouped").forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
+    }
     @Test fun backupRunningPhoneLight() = shoot("backup_running_phone_light") {
         BackupContent(ui.copy(progress = BackupProgress(true, BackupEngine.PHASE_UPLOADING, "PXL_20261115_101500.jpg", 2_000_000, 4_100_000, 12, 34, 52_000_000)), onBack = {})
     }
     @Test fun backupOffPhoneLight() = shoot("backup_off_phone_light") {
-        BackupContent(BackupUi(folders = BackupFolders.rows(listOf(DeviceDirRow("device", "DCIM/Camera", 120, 400_000_000)), emptyList(), emptyList()), now = now), onBack = {})
+        BackupContent(BackupUi(folders = BackupFolders.rows(listOf(DeviceDirRow("device", "DCIM/Camera", 120, 400_000_000)), emptyList(), emptyList())), onBack = {})
     }
-    @Test fun backupOldServerPhoneLight() = shoot("backup_old_server_phone_light") { BackupContent(BackupUi(availability = BackupAvailability.OldServer, now = now), onBack = {}) }
+    @Test fun backupOldServerPhoneLight() = shoot("backup_old_server_phone_light") { BackupContent(BackupUi(availability = BackupAvailability.OldServer), onBack = {}) }
 
     // --- ADR 0024 Amendment (2.9.1) ------------------------------------------------------------------------------
 
@@ -94,7 +134,6 @@ class BackupScreenshotTest {
             listOf(BackupCountRow("r9", BackupState.STORED, null, 1, 4_100_000), BackupCountRow("r9", BackupState.QUEUED, null, 2, 8_200_000)),
         ),
         rules = BackupRules(),
-        now = now,
         freeUpSupported = true,
         restarted = true,
     )
@@ -124,6 +163,8 @@ class BackupScreenshotTest {
         file("Screenshot.avif", BackupState.REFUSED, "unsupported_type"),
     )
 
-    @Test fun backupFilesPhoneLight() = shoot("backup_files_phone_light") { BackupFilesContent("Camera", files, FileFilter.All, onFilter = {}, onBack = {}) }
+    private val root = BackupRootEntity("r1", "primary", "DCIM/Camera", "device", "DCIM/Camera", "image,video", 1, lastPassAt = now - 25 * 60_000)
+
+    @Test fun backupFilesPhoneLight() = shoot("backup_files_phone_light") { BackupFilesContent("Camera", files, FileFilter.All, onFilter = {}, onBack = {}, folder = root, now = now) }
     @Test fun backupFilesPhoneDark() = shoot("backup_files_phone_dark", dark = true) { BackupFilesContent("Camera", files, FileFilter.Problems, onFilter = {}, onBack = {}) }
 }

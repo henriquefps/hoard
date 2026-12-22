@@ -75,6 +75,21 @@ object BackupFolders {
         return out.sortedWith(compareBy<FolderRow>({ if (it.locationId == "device") 0 else 1 }, { it.label.ordinal }, { it.folder.lowercase() }))
     }
 
+    /**
+     * The rows (their [FolderRow.key]) whose name alone does not say which folder they are: two folders share it, or the
+     * folder's last part is another word ("DCIM/MyScreenshots" is listed as Screenshots).
+     */
+    fun needPath(rows: List<FolderRow>): Set<String> {
+        fun last(r: FolderRow) = r.folder.substringAfterLast('/').lowercase()
+        fun name(r: FolderRow) = if (r.label == FolderLabel.Other) last(r) else r.label
+        val shared = rows.groupBy { it.locationId to name(it) }.values.filter { it.size > 1 }.flatten()
+        val renamed = rows.filter { it.label != FolderLabel.Other && last(it) !in LAST_PARTS }
+        return (shared + renamed).map { it.key }.toSet()
+    }
+
+    /** The last parts [label] gives a name of its own (a translation, not another folder's name). */
+    private val LAST_PARTS = setOf("camera", "screenshots", "whatsapp images", "whatsapp video")
+
     /** Every root's numbers together (the Settings row and the screen's summary). */
     fun total(rows: List<FolderRow>): FolderStatus = rows.mapNotNull { it.status }.fold(FolderStatus()) { a, b ->
         FolderStatus(

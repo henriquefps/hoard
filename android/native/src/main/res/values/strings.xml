@@ -421,23 +421,19 @@
     <string name="backup_running_uploading">Uploading %1$s · %2$d%%</string>
     <string name="backup_running_count">%1$s of %2$s files this pass</string>
     <string name="backup_folders">Folders</string>
-    <string name="backup_folders_hint">Photos and videos of the folders you turn on are copied to the server, into a folder of its own for this phone. Files you delete from the phone stay in the backup.</string>
+    <string name="backup_deleted_stay">Files deleted from the phone stay in the backup.</string>
     <string name="backup_folder_camera">Camera</string>
     <string name="backup_folder_screenshots">Screenshots</string>
     <string name="backup_folder_whatsapp_images">WhatsApp images</string>
     <string name="backup_folder_whatsapp_videos">WhatsApp videos</string>
     <string name="backup_folder_sd">SD card · %1$s</string>
     <plurals name="backup_folder_off">
-        <item quantity="one">%1$s photo or video · %2$s · not backed up</item>
-        <item quantity="other">%1$s photos and videos · %2$s · not backed up</item>
+        <item quantity="one">%1$s photo or video · %2$s</item>
+        <item quantity="other">%1$s photos and videos · %2$s</item>
     </plurals>
     <plurals name="backup_status_done">
         <item quantity="one">%1$s of %2$s backed up</item>
         <item quantity="other">%1$s of %2$s backed up</item>
-    </plurals>
-    <plurals name="backup_status_server">
-        <item quantity="one">%1$s already on the server</item>
-        <item quantity="other">%1$s already on the server</item>
     </plurals>
     <plurals name="backup_status_wifi">
         <item quantity="one">%1$s waiting for Wi-Fi</item>
@@ -459,21 +455,21 @@
         <item quantity="one">%1$s not taken by the server</item>
         <item quantity="other">%1$s not taken by the server</item>
     </plurals>
-    <string name="backup_status_bytes">%1$s of %2$s</string>
-    <string name="backup_status_last_pass">Last complete pass %1$s</string>
     <string name="backup_status_never">Not checked yet: the first pass waits for the rules</string>
+    <string name="backup_folder_place">On the phone</string>
+    <string name="backup_last_pass">Last complete pass</string>
+    <string name="backup_last_pass_never">Not yet</string>
     <string name="backup_add_folder">Add a folder</string>
-    <string name="backup_add_folder_hint">A folder of the phone, like Download/Photos</string>
+    <string name="backup_add_folder_hint">Its photos and videos are copied to the photo server, into a folder of its own for this phone. Type a folder of the phone, like Download/Photos.</string>
     <string name="backup_add_folder_field">Folder</string>
     <string name="backup_covered">This folder is inside a folder that is already backed up.</string>
+    <string name="backup_raw">RAW files</string>
+    <string name="backup_raw_not_included">Not included</string>
     <string name="backup_add_failed">The backup of this folder could not be turned on (%1$s).</string>
-    <string name="backup_raw_hint">RAW files and sidecars are not backed up: allow All files access.</string>
-    <string name="backup_raw_allow">Allow</string>
     <string name="backup_rules">Rules</string>
-    <string name="backup_rule_unmetered">Only on Wi-Fi and other unmetered networks</string>
+    <string name="backup_rule_unmetered">Only on Wi-Fi</string>
     <string name="backup_rule_charging">Only while charging</string>
     <string name="backup_rule_videos">Videos only while charging</string>
-    <string name="backup_rule_battery">Never while the battery is low.</string>
     <string name="backup_filter_all">All</string>
     <string name="backup_filter_open">Not backed up</string>
     <string name="backup_filter_done">Backed up</string>
@@ -546,7 +542,7 @@
     <string name="save_device_from_server">Photo server</string>
     <string name="save_device_failed">Could not save: %1$s</string>
     <!-- Free up space (ADR 0024 A3, Hoard 2.6.0) -->
-    <string name="backup_reveal_not_grouped">Reveal on this phone is not grouped with Hoard: both apps may back up the same folders.</string>
+    <string name="backup_reveal_not_grouped">Reveal may be backing up the same folders.</string>
     <string name="backup_restarted">The photo server\'s backup of this phone was deleted; Hoard is backing it up again</string>
     <string name="backup_status_waiting_full">Waiting: the photo server\'s drive is full (%1$s free)</string>
     <string name="backup_status_waiting_full_unknown">Waiting: the photo server\'s drive is full</string>
@@ -640,21 +636,26 @@
     <string name="compress_action_backup">Compress videos of this backup</string>
     <string name="compress_target_nas">Library videos: the server replaces the files in the library.</string>
     <string name="compress_target_backup">Backups no longer on a phone: compressed on the server.</string>
-    <string name="compress_profile_label">Profile</string>
+    <string name="compress_profile_label">Quality</string>
     <string name="compress_profile_same">Same look</string>
     <string name="compress_profile_same_desc">HEVC with the look you approved. Recommended.</string>
     <string name="compress_profile_smaller">Smaller</string>
     <string name="compress_profile_smaller_desc" formatted="false">Another 15–25% smaller, slightly softer.</string>
     <string name="compress_profile_av1">AV1</string>
     <string name="compress_profile_av1_desc" formatted="false">About 15–20% smaller than HEVC; plays only where AV1 is decoded in hardware.</string>
-    <string name="compress_estimate_title">Estimate</string>
-    <string name="compress_estimate_sizes">%1$s → about %2$s · about %3$s</string>
     <string name="compress_estimate_pending">Still reading some videos on the server…</string>
     <string name="compress_estimating">Estimating…</string>
+    <string name="compress_outcome">%1$s → about %2$s</string>
+    <string name="compress_outcome_time">about %1$s</string>
+    <plurals name="compress_left_out_title">
+        <item quantity="one">%1$s video is left out</item>
+        <item quantity="other">%1$s videos are left out</item>
+    </plurals>
+    <string name="compress_left_out_why">See why</string>
     <string name="compress_estimate_nothing">Nothing here to compress.</string>
     <string name="compress_warn_hdr10plus">Some videos have HDR10+: its dynamic metadata cannot be kept (HDR10 stays).</string>
     <string name="compress_meta_saved">Per-frame camera data is saved on the server.</string>
-    <string name="compress_originals_to_trash">Originals go to the trash: restore them there until it is emptied (%1$s days).</string>
+    <string name="compress_originals_to_trash">The originals stay in the trash for %1$s days: restore them from there if you need them.</string>
     <string name="compress_start">Start</string>
     <string name="compress_eta">about %1$s left</string>
     <string name="compress_pause">Pause</string>
@@ -664,17 +665,35 @@
     <string name="compress_cancel_confirm_body">Videos not compressed yet stay as they are. Videos already compressed stay compressed; restore them from the trash.</string>
     <string name="compress_auto_title">Compress automatically</string>
     <string name="compress_auto_switch">Compress automatically</string>
-    <string name="compress_auto_desc">New videos in this folder will be compressed after they are backed up (or found on the server). Originals go to the trash.</string>
+    <string name="compress_auto_desc">New videos in this folder will be compressed after they are backed up (or found on the server).</string>
     <string name="compress_auto_on">On: new videos in this folder will be compressed</string>
     <string name="compress_auto_off">Compress automatically is off for this folder</string>
     <string name="compress_auto_turn_off">Turn off</string>
-    <string name="compress_auto_folders_title">Folders compressed automatically</string>
+    <string name="compress_auto_folders_title">Automatic folders</string>
     <string name="compress_auto_none">No folder yet. Turn it on from a folder in Files.</string>
-    <string name="compress_running_title">In progress</string>
+    <string name="compress_running_title">Now</string>
+    <string name="compress_needs_you">Needs you</string>
+    <string name="compress_now_server">Compressing on the server, %1$s of %2$s</string>
+    <string name="compress_now_phone_next">Compressed on the server: the phone replaces them next</string>
+    <string name="compress_now_downloading">Downloading to this phone, %1$s of %2$s</string>
+    <string name="compress_now_checking">Checking the download, %1$s of %2$s</string>
+    <string name="compress_now_replacing">Replacing on this phone, %1$s of %2$s</string>
+    <string name="compress_now_reporting">Telling the server, %1$s of %2$s</string>
+    <string name="compress_largest_title">Largest videos</string>
+    <string name="compress_place_backup">Backup</string>
+    <string name="compress_selected_total">%1$s in total</string>
+    <plurals name="compress_videos">
+        <item quantity="one">%1$s video</item>
+        <item quantity="other">%1$s videos</item>
+    </plurals>
     <string name="compress_history_title">History</string>
-    <string name="compress_no_jobs">Nothing compressed yet. Choose videos in the Gallery or a folder in Files.</string>
-    <string name="compress_totals">%1$s saved · %2$s in the trash</string>
-    <string name="compress_saved">%1$s saved</string>
+    <string name="compress_total_saved">Total saved</string>
+    <string name="compress_total_in_trash">In the trash</string>
+    <string name="compress_total_phone">Freed on this phone</string>
+    <string name="compress_details_size">Size</string>
+    <string name="compress_details_saved">Saved</string>
+    <string name="compress_details_left_out">Not compressed</string>
+    <string name="compress_no_jobs">Nothing compressed yet.</string>
     <string name="compress_restore">Restore original</string>
     <string name="compress_restore_desc">Restore puts the original back and moves the compressed video to the trash.</string>
     <string name="compress_trash_label">Original of a compressed video</string>
@@ -708,7 +727,7 @@
     <string name="compress_start_failed">Could not start the compression.</string>
     <string name="compress_exists">This folder is compressed automatically already.</string>
     <string name="compress_busy">These videos are being compressed already.</string>
-    <string name="compress_none_in_selection">None of these videos can be compressed by the server (videos only on this phone come in a later version).</string>
+    <string name="compress_none_in_selection">None of these videos can be compressed: they are in no library or backed-up folder.</string>
     <string name="compress_refused_write_mount">the server cannot write the library now</string>
     <string name="compress_refused_not_writable">the server could not check it now</string>
     <string name="compress_refused_output_missing">its compressed video is missing, so the original is kept</string>
@@ -717,22 +736,12 @@
     <string name="compress_refused_not_found">the server does not know it any more</string>
     <string name="compress_refused_offline">the photo server cannot be reached</string>
     <string name="compress_refused_other">the server refused (%1$s)</string>
-    <string name="compress_job_auto">Automatic</string>
     <string name="compress_job_paused">Paused</string>
     <string name="compress_job_done">Done</string>
     <string name="compress_job_cancelled">Cancelled</string>
-    <string name="compress_job_current">Now: %1$s%%</string>
     <string name="compress_duration_min">%1$s min</string>
     <string name="compress_duration_hours">%1$s h %2$s min</string>
     <string name="compress_load_failed">Could not reach the photo server.</string>
-    <string name="compress_night_window">Night window and GPU sharing are set on the server\'s setup page.</string>
-    <string name="compress_av1_offered">AV1 is offered (Offer AV1 is on on the server).</string>
-    <string name="compress_av1_hidden">AV1 is not offered (Offer AV1 is off on the server).</string>
-    <string name="compress_gpu">GPU: %1$s</string>
-    <plurals name="compress_estimate_summary">
-        <item quantity="one">%1$s of %2$s video</item>
-        <item quantity="other">%1$s of %2$s videos</item>
-    </plurals>
     <plurals name="compress_estimate_with_subfolders">
         <item quantity="one">%1$s, including %2$s in a sub-folder</item>
         <item quantity="other">%1$s, including %2$s in sub-folders</item>
@@ -797,10 +806,6 @@
         <item quantity="one">Also compress the %1$s video already there</item>
         <item quantity="other">Also compress the %1$s videos already there</item>
     </plurals>
-    <plurals name="compress_in_trash">
-        <item quantity="one">%1$s original in the trash</item>
-        <item quantity="other">%1$s originals in the trash</item>
-    </plurals>
     <plurals name="compress_trash_held_note">
         <item quantity="one">%1$s entry held by a compression in progress stays in the trash.</item>
         <item quantity="other">%1$s entries held by a compression in progress stay in the trash.</item>
@@ -814,20 +819,12 @@
         <item quantity="other">%1$s videos queued for compression</item>
     </plurals>
     <plurals name="compress_left_out">
-        <item quantity="one">%1$s video is only on this phone or an upload: left out</item>
-        <item quantity="other">%1$s videos are only on this phone or uploads: left out</item>
-    </plurals>
-    <plurals name="compress_wait_count">
-        <item quantity="one">%1$s waiting for free space</item>
-        <item quantity="other">%1$s waiting for free space</item>
+        <item quantity="one">%1$s only on this phone, or uploaded</item>
+        <item quantity="other">%1$s only on this phone, or uploaded</item>
     </plurals>
     <plurals name="compress_failed_count">
         <item quantity="one">%1$s failed: %2$s</item>
         <item quantity="other">%1$s failed: %2$s</item>
-    </plurals>
-    <plurals name="compress_skipped_count">
-        <item quantity="one">%1$s skipped</item>
-        <item quantity="other">%1$s skipped</item>
     </plurals>
     <plurals name="compress_attention">
         <item quantity="one">%1$s compression waits for the server\'s write mount</item>
@@ -846,29 +843,23 @@
     <string name="compress_unavailable_library">Library videos: %1$s</string>
     <string name="compress_target_phone">Videos on this phone are replaced by their compressed copies in place: same name, folder and date.</string>
     <string name="compress_warn_other_backup_apps">Other apps see a changed file: a cloud backup app may upload it again.</string>
-    <string name="compress_phone_needs_all_files">Replacing videos on this phone needs All files access (Settings › Files).</string>
+    <string name="compress_phone_needs_all_files">Replacing videos on this phone needs All files access (Settings › Backup and phone folders).</string>
     <string name="compress_phone_needs_android11">Replacing videos on this phone needs Android 11 or later.</string>
     <string name="compress_phone_waiting_permission">Waiting for your permission</string>
-    <string name="compress_phone_title">This phone</string>
     <plurals name="compress_phone_consent">
-        <item quantity="one">%1$s video is ready to replace (saves %2$s here).</item>
-        <item quantity="other">%1$s videos are ready to replace (save %2$s here).</item>
+        <item quantity="one">%1$s video is ready. Replacing it frees %2$s on this phone.</item>
+        <item quantity="other">%1$s videos are ready. Replacing them frees %2$s on this phone.</item>
     </plurals>
     <plurals name="compress_phone_consent_restore">
-        <item quantity="one">%1$s original is ready to go back on this phone (%2$s more here).</item>
-        <item quantity="other">%1$s originals are ready to go back on this phone (%2$s more here).</item>
+        <item quantity="one">%1$s original is ready to go back. It takes %2$s more on this phone.</item>
+        <item quantity="other">%1$s originals are ready to go back. They take %2$s more on this phone.</item>
     </plurals>
-    <string name="compress_phone_consent_why">Android asks you to allow Hoard to change videos another app made (the camera, a drone app). Without it they stay as they are.</string>
-    <string name="compress_phone_allow">Allow</string>
-    <string name="compress_phone_keep">Keep originals</string>
+    <string name="compress_phone_consent_why">Android will ask you to let Hoard change these videos.</string>
+    <string name="compress_phone_allow">Replace</string>
+    <string name="compress_phone_put_back">Put back</string>
+    <string name="compress_phone_keep">Keep the originals</string>
     <string name="compress_phone_replace_now">Replace now</string>
-    <string name="compress_phone_none">No video of this phone is being replaced.</string>
-    <string name="compress_phone_saved">%1$s smaller on this phone</string>
     <string name="compress_phone_sizes">%1$s → %2$s</string>
-    <string name="compress_phone_progress_downloading">Downloading %1$s · %2$s of %3$s</string>
-    <string name="compress_phone_progress_verifying">Checking %1$s</string>
-    <string name="compress_phone_progress_writing">Replacing %1$s</string>
-    <string name="compress_phone_progress_reporting">Telling the server about %1$s</string>
     <string name="compress_phone_state_downloading">Downloading the compressed copy</string>
     <string name="compress_phone_state_retry">Waiting to try again</string>
     <string name="compress_phone_state_verifying">Checking the download</string>
@@ -1033,8 +1024,6 @@
     <!-- Grouped settings, lists and sheets -->
     <string name="settings_licence_group">Licence</string>
     <string name="server_unpair_hint">Hoard forgets the server and what it kept from it; the server keeps everything.</string>
-    <string name="compress_settings_intro">The photo server shrinks videos on its GPU; here are its jobs, the folders it compresses by itself and what it did.</string>
-    <string name="compress_summary">Summary</string>
     <string name="transfers_clear_group">History</string>
     <string name="transfers_clear_title">Clear finished transfers?</string>
     <string name="transfers_clear_body">Removes finished, failed and cancelled transfers from this list. Files stay where they are.</string>

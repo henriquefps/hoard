@@ -48,6 +48,18 @@ import dev.hfps.hoard.server.compress.CompressOverview
 import dev.hfps.hoard.server.compress.CompressSheetState
 import dev.hfps.hoard.server.compress.EstimateSummary
 import kotlinx.serialization.json.Json
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import com.google.common.truth.Truth.assertThat
+import dev.hfps.hoard.app.ui.compress.JobDetailsContent
+import dev.hfps.hoard.app.ui.shell.TabbedLayout
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -94,6 +106,35 @@ class CompressScreenshotTest {
     @Test fun sheetTabletLight() = shoot("compress_sheet_tablet_light", TABLET) { EstimateSheet() }
     @Test fun sheetTabletDark() = shoot("compress_sheet_tablet_dark", TABLET, dark = true) { EstimateSheet() }
 
+    @Test fun sheetTabletDarkPt() = shoot("compress_sheet_tablet_dark_pt", "pt-rBR-$TABLET", dark = true) { EstimateSheet() }
+
+    /** "4 videos are left out", opened. */
+    private fun leftOutPt(name: String) {
+        Shots.setQualifiers("+pt-rBR-$PHONE")
+        compose.setContent { FixedNowTheme(darkTheme = false) { EstimateSheet() } }
+        compose.onNodeWithTag("compress-left-out").performScrollTo().performClick()
+        compose.waitForIdle()
+        captureScreenRoboImage(Shots.path(name))
+    }
+
+    @Test fun sheetLeftOutPhonePt() = leftOutPt("compress_sheet_left_out_phone_pt")
+    @Test fun sheetLeftOutPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        leftOutPt("compress_sheet_left_out_phone_pt_font200")
+    }
+
+    @Test
+    fun theSheetLeadsWithTheOutcomeAndKeepsTheReasonsClosed() {
+        compose.setContent { FixedNowTheme(darkTheme = false) { EstimateSheet() } }
+        compose.onNodeWithText("27.1 GB → about 5.2 GB").assertExists()
+        compose.onNodeWithText("129 of 312 videos, including 4 in sub-folders · about 35 min").assertExists()
+        compose.onNodeWithText("180 already compressed by an older tool").assertDoesNotExist()
+        // The estimate's 183 and the 3 of the selection that no target takes.
+        compose.onNodeWithText("186 videos are left out").performScrollTo().performClick()
+        compose.onNodeWithText("180 already compressed by an older tool", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("3 only on this phone, or uploaded", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun sheetEstimatingPhoneLight() = shoot("compress_sheet_estimating_phone_light") {
         Sheet { CompressSheetContent(CompressSheetState(Compress.TARGET_NAS, profiles + Compress.PROFILE_AV1, profile = Compress.PROFILE_AV1), listOf(Compress.TARGET_NAS), 0, 30, null) }
     }
@@ -113,10 +154,10 @@ class CompressScreenshotTest {
 
     private fun job(id: String, name: String, auto: Boolean = false, state: String = CompressJob.STATE_ACTIVE, done: Int, toDo: Int, saved: Long = 0, inTrash: Long = 0, replaced: Int = 0, paused: Boolean = false) = CompressJob(
         id = id, name = name, auto = auto, state = state, paused = paused, createdAt = 1_763_500_000_000,
-        counts = mapOf("replaced" to replaced, "queued" to toDo),
+        counts = mapOf("replaced" to replaced, "purged" to if (saved > 0) done - 1 else 0, "queued" to toDo),
         skipped = if (toDo == 0) mapOf("older_compression" to 4) else emptyMap(),
         failed = if (state == CompressJob.STATE_DONE) mapOf("verify_quality" to 1) else emptyMap(),
-        bytes = CompressJobBytes(saved = saved, inTrash = inTrash),
+        bytes = CompressJobBytes(original = saved + inTrash + saved / 4, output = saved / 4 + inTrash / 5, saved = saved, inTrash = inTrash),
         progress = CompressProgress(done, toDo, if (toDo > 0) 1_260_000 else null, if (toDo > 0 && !paused) CompressCurrent("12", "i", "encoding", 42) else null),
         select = if (auto) json.parseToJsonElement("""{"folders":[{"folderId":"f","path":"Drone/2024","recursive":true}]}""") else null,
     )
@@ -130,7 +171,75 @@ class CompressScreenshotTest {
         ),
     )
     private val info = CompressInfo(available = true, gpu = "NVIDIA GeForce RTX 4080", trashDays = 30, attention = CompressAttention(stalled = 1))
-    private val settings = CompressSettingsUi(overview, info, CompressOffer.Ready, loading = false)
+    private val largest = listOf("DJI_0412.MP4" to 3_120_000_000L, "DJI_0398.MP4" to 2_870_000_000L, "PXL_20241102_181233.mp4" to 1_480_000_000L, "VID_20240712_101500.mp4" to 912_000_000L)
+        .mapIndexed { i, (name, size) -> LargeVideo("v$i", name, if (i < 2) "videos/Drone/2024" else "DCIM/Camera", size, if (i < 2) Compress.TARGET_NAS else Compress.TARGET_PHONE) }
+    private val settings = CompressSettingsUi(overview, info, CompressOffer.Ready, loading = false, largest = largest)
+
+    /** The page in the shell, which places the bar of what is selected. */
+    @Composable
+    private fun Page(ui: CompressSettingsUi, selected: Set<String> = emptySet()) =
+        TabbedLayout(null, {}) { CompressSettingsContent(ui, onBack = {}, selected = selected) }
+
+    @Test fun settingsPhonePt() = shoot("compress_settings_phone_pt", "pt-rBR-$PHONE") { Page(settings) }
+    @Test fun settingsTabletPt() = shoot("compress_settings_tablet_dark_pt", "pt-rBR-$TABLET", dark = true) { Page(settings) }
+    @Test fun settingsSelectionPhonePt() = shoot("compress_settings_selection_phone_pt", "pt-rBR-$PHONE") { Page(settings, setOf("v0", "v2")) }
+    @Test fun settingsSelectionPhoneDark() = shoot("compress_settings_selection_phone_dark", dark = true) { Page(settings, setOf("v0", "v2")) }
+    @Test fun settingsSelectionTabletPt() = shoot("compress_settings_selection_tablet_pt", "pt-rBR-$TABLET") { Page(settings, setOf("v0", "v2")) }
+    @Test fun settingsPhonePtFont200() {
+        RuntimeEnvironment.setFontScale(2f)
+        shoot("compress_settings_phone_pt_font200", "pt-rBR-w390dp-h2600dp-xhdpi") { Page(settings, setOf("v0")) }
+    }
+
+    @Test fun jobDetailsPhonePt() = shoot("compress_job_details_phone_pt", "pt-rBR-$PHONE") {
+        Sheet("videos/Pocket", "Concluída · 18 de nov. de 2025") { JobDetailsContent(overview.history.single(), emptyList()) }
+    }
+
+    @Test
+    fun aDragSelectsVideosAndCompressTakesThemWithTheirTotal() {
+        var selected by mutableStateOf(emptySet<String>())
+        var asked = emptyList<LargeVideo>()
+        Shots.setQualifiers("+w390dp-h1800dp-xhdpi")
+        compose.setContent {
+            FixedNowTheme(darkTheme = false) {
+                TabbedLayout(null, {}) { CompressSettingsContent(settings, onBack = {}, selected = selected, onSelected = { selected = it }, onCompress = { asked = it }) }
+            }
+        }
+        compose.onNodeWithTag("compress-selected").assertDoesNotExist()
+        compose.onNodeWithTag("compress-video-v3").performClick()
+        compose.waitForIdle()
+        assertThat(selected).containsExactly("v3")
+        compose.onNodeWithTag("selection-clear").performClick()
+        compose.waitForIdle()
+        fun y(id: String) = compose.onNodeWithTag("compress-video-$id").fetchSemanticsNode().boundsInRoot.center - compose.onNodeWithTag("compress-list").fetchSemanticsNode().boundsInRoot.topLeft
+        val (from, to) = y("v0") to y("v2")
+        compose.onNodeWithTag("compress-list").performTouchInput {
+            down(from)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            move()
+            moveTo(to)
+            up()
+        }
+        compose.waitForIdle()
+        assertThat(selected).containsExactly("v0", "v1", "v2")
+        compose.onNodeWithText("3 videos").assertExists()
+        compose.onNodeWithTag("compress-selected-total").assertTextEquals("7 GB in total")
+        compose.onNodeWithTag("compress-selected").performClick()
+        assertThat(asked.map { it.id }).containsExactly("v0", "v1", "v2").inOrder()
+    }
+
+    @Test
+    fun theHistorySaysOneLinePerJobAndItsDetailsOnATap() {
+        Shots.setQualifiers("+w390dp-h2400dp-xhdpi")
+        compose.setContent { FixedNowTheme(darkTheme = false) { CompressSettingsContent(settings, onBack = {}) } }
+        compose.onNodeWithText("19.9 GB").assertExists()
+        // The GPU, AV1 and the night window are the server's setup page's.
+        listOf("GPU", "AV1", "Night").forEach { compose.onNodeWithText(it, substring = true).assertDoesNotExist() }
+        compose.onNodeWithText("1 failed: failed the quality checks").assertDoesNotExist()
+        compose.onNodeWithTag("compress-history-row").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("1 failed: failed the quality checks").assertExists()
+        compose.onNodeWithText("4 already compressed by an older tool").assertExists()
+    }
 
     /** ADR 0025 Amendment (2.9.1): videos waiting for room on the NAS (`no_space`) read as a wait, not failures. */
     private val waitingForSpace = settings.copy(

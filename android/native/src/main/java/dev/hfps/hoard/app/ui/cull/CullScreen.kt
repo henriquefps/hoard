@@ -461,6 +461,7 @@ fun CullFolderScreen(
                             onSelect = ::toggle,
                             onToggleBurst = vm::toggleBurst,
                             onServer = item.shotId in serverShots,
+                            selecting = chosen.isNotEmpty(),
                         )
                     }
                 }
@@ -589,7 +590,7 @@ private fun CullBar(view: CullView, newPicks: Int?, copying: Boolean, onResume: 
     }
 }
 
-/** The grid's ⋯: what is used now and then. */
+/** The grid's ⋯: what is used now and then. An action with nothing to act on is not listed. */
 @Composable
 private fun CullMenu(
     view: CullView,
@@ -614,16 +615,18 @@ private fun CullMenu(
             )
             if (revealAvailable) {
                 val picks = view.picks
-                MenuItem(pluralStringResource(R.plurals.t_reveal_edit_picks, picks.size, picks.size.toString()), PhosphorRegular.SlidersHorizontal, { open = false; onReveal(picks) }, enabled = picks.isNotEmpty())
-                MenuItem(pluralStringResource(R.plurals.t_reveal_edit_shown, view.visible.size, view.visible.size.toString()), PhosphorRegular.SlidersHorizontal, { open = false; onReveal(view.visible) }, enabled = view.visible.isNotEmpty())
+                if (picks.isNotEmpty()) MenuItem(pluralStringResource(R.plurals.t_reveal_edit_picks, picks.size, picks.size.toString()), PhosphorRegular.SlidersHorizontal, { open = false; onReveal(picks) })
+                if (view.visible.isNotEmpty()) MenuItem(pluralStringResource(R.plurals.t_reveal_edit_shown, view.visible.size, view.visible.size.toString()), PhosphorRegular.SlidersHorizontal, { open = false; onReveal(view.visible) })
             }
-            MenuItem(stringResource(R.string.xmp_export_decided), PhosphorRegular.FileText, { open = false; onExportXmp() }, enabled = p.decided > 0)
-            MenuItem(
-                if (view.readOnly) stringResource(R.string.trash_rejects_read_only) else pluralStringResource(R.plurals.trash_rejects_menu, p.rejected, p.rejected.toString()),
-                PhosphorRegular.Trash,
-                { open = false; onTrash() },
-                enabled = p.rejected > 0 && !view.readOnly,
-            )
+            if (p.decided > 0) MenuItem(stringResource(R.string.xmp_export_decided), PhosphorRegular.FileText, { open = false; onExportXmp() })
+            if (p.rejected > 0) {
+                MenuItem(
+                    if (view.readOnly) stringResource(R.string.trash_rejects_read_only) else pluralStringResource(R.plurals.trash_rejects_menu, p.rejected, p.rejected.toString()),
+                    PhosphorRegular.Trash,
+                    { open = false; onTrash() },
+                    enabled = !view.readOnly,
+                )
+            }
             MenuItem(stringResource(R.string.t_cull_assist_settings), PhosphorRegular.Gear, { open = false; onSettings() })
         }
     }
@@ -710,6 +713,8 @@ private fun GridCell(
     onSelect: () -> Unit,
     onToggleBurst: (String) -> Unit,
     onServer: Boolean = false,
+    /** Something is selected: the accent is only the selection's tick, the other marks step back to the scrim. */
+    selecting: Boolean = false,
 ) {
     val shot = view.byId[item.shotId] ?: return
     val serverLabel = stringResource(R.string.gallery_badge_server)
@@ -751,13 +756,13 @@ private fun GridCell(
         // A selected photo steps back inside its cell; its marks stay on it, the check takes the corner (as in the Gallery).
         Box(if (selected) Modifier.fillMaxSize().padding(10.dp).clip(RoundedCornerShape(8.dp)) else Modifier.fillMaxSize()) {
             ShotThumb(images, shot, Modifier.fillMaxSize(), alpha)
-            if (status?.resolved == true) Box(Modifier.fillMaxSize().outline(HfpsTheme.colors.primary))
-            if (suggestion != null) Box(Modifier.fillMaxSize().dashedBorder(if (suggestion.action == SuggestionAction.Keep) HfpsTheme.colors.primary else HfpsTheme.colors.destructive, 0.dp))
+            if (status?.resolved == true && !selecting) Box(Modifier.fillMaxSize().outline(HfpsTheme.colors.primary))
+            if (suggestion != null) Box(Modifier.fillMaxSize().dashedBorder(if (suggestion.action == SuggestionAction.Keep) (if (selecting) ViewerColors.foreground else HfpsTheme.colors.primary) else HfpsTheme.colors.destructive, 0.dp))
             Column(Modifier.align(Alignment.TopEnd).padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.End) {
-                FlagMark(decision)
+                FlagMark(decision, quietPick = selecting)
                 FlagMarks(view.flags[shot.id], burst != null && shot.id in view.bestShots)
             }
-            if (suggestion != null) SuggestionMark(suggestion, Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 28.dp))
+            if (suggestion != null) SuggestionMark(suggestion, Modifier.align(Alignment.BottomStart).padding(start = 4.dp, bottom = 28.dp), quiet = selecting)
             Row(Modifier.align(Alignment.BottomStart).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (view.mixedKinds) KindBadge(shot)
                 // ADR 0022: the paired server holds this shot (a mapped SMB folder).
@@ -765,7 +770,7 @@ private fun GridCell(
             }
             StarsMark(decision.rating, Modifier.align(Alignment.BottomEnd).padding(4.dp))
             // Beside the check of a selected cell.
-            BurstBadge(view, item, burst, status, expanded, selected, onToggleBurst, Modifier.align(Alignment.TopStart).padding(start = if (selected) 18.dp else 4.dp, top = 4.dp))
+            BurstBadge(view, item, burst, status, expanded, selected, selecting, onToggleBurst, Modifier.align(Alignment.TopStart).padding(start = if (selected) 18.dp else 4.dp, top = 4.dp))
         }
         if (selected) {
             Icon(
@@ -780,13 +785,13 @@ private fun GridCell(
 
 /** A burst's place in the grid: its count while stacked (a tap opens it), a frame's position; the first one stacks it again. */
 @Composable
-private fun BurstBadge(view: CullView, item: GridItem, burst: BurstPosition?, status: BurstStatus?, expanded: Boolean, selected: Boolean, onToggleBurst: (String) -> Unit, modifier: Modifier) {
+private fun BurstBadge(view: CullView, item: GridItem, burst: BurstPosition?, status: BurstStatus?, expanded: Boolean, selected: Boolean, quiet: Boolean, onToggleBurst: (String) -> Unit, modifier: Modifier) {
     val stack = item as? GridItem.Stack
     when {
         stack != null && status != null -> {
             val resolved = status.resolved
-            val bg = if (resolved) HfpsTheme.colors.primary else ViewerColors.scrim
-            val fg = if (resolved) HfpsTheme.colors.primaryForeground else ViewerColors.foreground
+            val bg = if (resolved && !quiet) HfpsTheme.colors.primary else ViewerColors.scrim
+            val fg = if (resolved && !quiet) HfpsTheme.colors.primaryForeground else ViewerColors.foreground
             val text = if (resolved) stringResource(R.string.t_cull_burst_mode_resolved_short, status.kept.toString(), stack.size.toString()) else stack.size.toString()
             val description = pluralStringResource(R.plurals.t_cull_assist_expand, stack.size, stack.size.toString()) + " · " +
                 if (resolved) stringResource(R.string.t_cull_burst_mode_resolved, status.kept.toString(), stack.size.toString()) else stringResource(R.string.t_cull_burst_mode_pending, status.decided.toString(), stack.size.toString())
@@ -811,7 +816,7 @@ private fun BurstBadge(view: CullView, item: GridItem, burst: BurstPosition?, st
         burst != null && view.collapse && burst.index == 0 && expanded -> {
             val collapseLabel = stringResource(R.string.t_cull_assist_collapse)
             Box(modifier.clickable { onToggleBurst(burst.burst) }.semantics { contentDescription = collapseLabel }.testTag("collapse-${burst.burst}")) {
-                BurstMark(burst, background = HfpsTheme.colors.primary, foreground = HfpsTheme.colors.primaryForeground)
+                if (quiet) BurstMark(burst) else BurstMark(burst, background = HfpsTheme.colors.primary, foreground = HfpsTheme.colors.primaryForeground)
             }
         }
         burst != null -> BurstMark(burst, modifier)

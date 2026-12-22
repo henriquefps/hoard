@@ -214,12 +214,16 @@ fun RoundMark(icon: ImageVector, label: String, background: Color, foreground: C
     ) { Icon(icon, null, Modifier.size(size * 0.58f), tint = foreground) }
 }
 
-/** The pick (check, primary) or reject (cross, destructive) mark of a shot. */
+/**
+ * The pick (check, primary) or reject (cross, destructive) mark of a shot. [quietPick]: the pick on the scrim of the
+ * other marks, while the accent means "selected".
+ */
 @Composable
-fun FlagMark(decision: Decision, modifier: Modifier = Modifier) {
+fun FlagMark(decision: Decision, modifier: Modifier = Modifier, quietPick: Boolean = false) {
     val flag = decision.flag ?: return
     if (flag == Flag.Pick) {
-        RoundMark(PhosphorRegular.Check, stringResource(R.string.t_cull_flag_picked), HfpsTheme.colors.primary, HfpsTheme.colors.primaryForeground, modifier)
+        val (background, tint) = if (quietPick) ViewerColors.scrim to ViewerColors.foreground else HfpsTheme.colors.primary to HfpsTheme.colors.primaryForeground
+        RoundMark(PhosphorRegular.Check, stringResource(R.string.t_cull_flag_picked), background, tint, modifier)
     } else {
         RoundMark(PhosphorRegular.X, stringResource(R.string.t_cull_flag_rejected), HfpsTheme.colors.destructive, ViewerColors.foreground, modifier)
     }
@@ -246,9 +250,9 @@ fun FlagMarks(flags: List<ShotFlag>?, best: Boolean, modifier: Modifier = Modifi
 
 /** The dashed "suggested" label on a grid cell (never looks like a decision). */
 @Composable
-fun SuggestionMark(suggestion: Suggestion, modifier: Modifier = Modifier) {
+fun SuggestionMark(suggestion: Suggestion, modifier: Modifier = Modifier, quiet: Boolean = false) {
     val keep = suggestion.action == SuggestionAction.Keep
-    val color = if (keep) HfpsTheme.colors.primary else HfpsTheme.colors.destructive
+    val color = if (!keep) HfpsTheme.colors.destructive else if (quiet) ViewerColors.foreground else HfpsTheme.colors.primary
     val reasons = reasonText(suggestion.reasons)
     val label = stringResource(if (keep) R.string.t_cull_assist_suggest_keep else R.string.t_cull_assist_suggest_reject) + ": " + reasons
     Row(
