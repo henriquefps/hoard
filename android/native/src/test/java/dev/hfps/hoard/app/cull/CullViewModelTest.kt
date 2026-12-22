@@ -14,6 +14,7 @@ import dev.hfps.hoard.xmp.XmpFields
 import dev.hfps.hoard.xmp.XmpFlag
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
@@ -53,14 +54,34 @@ class CullViewModelTest {
         }
     }
 
-    private fun vm(backend: FakeCullBackend): CullViewModel {
+    private fun vm(backend: FakeCullBackend, appSettings: dev.hfps.hoard.app.data.AppSettings? = null): CullViewModel {
         val store = androidx.lifecycle.ViewModelStore().also { stores += it }
         val factory = object : androidx.lifecycle.ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
-                CullViewModel(key, backend, db.cull(), settings, compute = Dispatchers.Unconfined, now = { backend.clock + 500 }) as T
+                CullViewModel(key, backend, db.cull(), settings, compute = Dispatchers.Unconfined, now = { backend.clock + 500 }, appSettings = appSettings) as T
         }
         return androidx.lifecycle.ViewModelProvider(store, factory)[CullViewModel::class.java].also { idle(60) }
+    }
+
+    @Test
+    fun `copying the picks puts Continue selecting away until the folder is opened again`() = runBlocking {
+        val app = dev.hfps.hoard.app.data.AppSettings(dev.hfps.hoard.data.SettingsStore(db.settings()))
+        suspend fun offered() = dev.hfps.hoard.app.ui.files.FilesViewModel.resumeOf(db.cull().observeUnfinished().first(), app.resumeDismissedAt.first())
+        val vm = vm(FakeCullBackend(tmp.newFolder()), app)
+        vm.decide(listOf("dsc00001", "dsc00002")) { d, id -> d.withFlag(if (id == "dsc00001") Flag.Pick else Flag.Reject) }
+        idle()
+        assertThat(offered()?.marked).isEqualTo(2)
+        vm.picksCopied()
+        assertThat(offered()).isNull()
+        // The rejects go to the trash after the copy: still the same visit.
+        Thread.sleep(5)
+        vm.hideShots(listOf("dsc00002"))
+        assertThat(offered()).isNull()
+        vm.close()
+        Thread.sleep(5)
+        vm(FakeCullBackend(tmp.newFolder()), app)
+        assertThat(offered()).isNotNull()
     }
 
     @Test

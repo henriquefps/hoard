@@ -66,7 +66,10 @@ data class CullControls(
     val stack: Boolean = true,
     val expanded: Set<String> = emptySet(),
     val suggesting: Boolean = false,
-)
+) {
+    /** The filters of the sheet that are on (the chips show the other one). */
+    val filterCount: Int get() = listOf(filter.minStars > 0, assistFilter != AssistFilter.Any).count { it }
+}
 
 data class AnalysisProgress(val done: Int, val total: Int, val failed: Int, val running: Boolean) {
     val analysing: Boolean get() = done + failed < total
@@ -97,7 +100,11 @@ data class CullView(
     val byId: Map<String, Shot> by lazy { core.shots.associateBy { it.id } }
     val readOnly: Boolean get() = core.access == SmbAccess.READ
 
-    val picks: List<Shot> get() = core.shots.filter { core.decisions[it.id]?.flag == Flag.Pick }
+    /** RAWs, JPEGs and pairs together: only then does a cell say which it is (ADR 0026 B). */
+    val mixedKinds: Boolean by lazy { core.shots.distinctBy { it.kind }.size > 1 }
+
+    val picks: List<Shot> by lazy { core.shots.filter { core.decisions[it.id]?.flag == Flag.Pick } }
+    val rejects: List<Shot> get() = core.shots.filter { core.decisions[it.id]?.flag == Flag.Reject }
 
     companion object {
         fun derive(core: CullCore, controls: CullControls, settings: CullSettings): CullView {
@@ -252,7 +259,7 @@ class CullViewModel(
                 val session = store.session()
                 val decisions = rows.associate { it.shotId to Decision(Flag.of(it.flag), it.rating) }.filterValues { !it.unmarked }
                 core.update { it.copy(status = CullStatus.Ready, shots = opened.shots, access = opened.access, libRaw = opened.libRaw, decisions = decisions, session = session, errorCode = null) }
-                serial { store.touchSession(shotCount = opened.shots.size) }
+                serial { touchSession(shotCount = opened.shots.size) }
                 // Sidecars (ADR 0011): what each shot's sidecar must be newer than, then import the newer ones.
                 val sidecarRows = store.sidecars().associateBy { it.shotId }
                 val decidedAt = rows.associate { it.shotId to it.updatedAt }
@@ -428,7 +435,7 @@ class CullViewModel(
                 undo = c.undo.filter { change -> change.shotIds.none { it in gone } },
             )
         }
-        serial { store.touchSession(shotCount = core.value.shots.size) }
+        serial { touchSession(shotCount = core.value.shots.size) }
     }
 
     /** Shots that no longer exist (deleted rejects): dropped from the list and from the database. */
@@ -443,7 +450,22 @@ class CullViewModel(
             )
         }
         serial { store.forgetShots(shotIds) }
-        serial { store.touchSession(shotCount = core.value.shots.size) }
+        serial { touchSession(shotCount = core.value.shots.size) }
+    }
+
+    /** The picks were copied during this visit ([picksCopied]). */
+    private var copied = false
+
+    /** Records the visit. After the picks were copied, the rest of the visit does not bring back "Continue selecting". */
+    private suspend fun touchSession(shotCount: Int? = null, lastShotId: String? = null, setLastShot: Boolean = false) {
+        store.touchSession(shotCount, lastShotId, setLastShot)
+        if (copied) appSettings?.setResumeDismissedAt(dev.hfps.hoard.data.legacy.isoNow())
+    }
+
+    /** A copy of the picks started: Files stops offering this folder until it is opened again (ADR 0026 C). */
+    suspend fun picksCopied() {
+        copied = true
+        appSettings?.setResumeDismissedAt(dev.hfps.hoard.data.legacy.isoNow())
     }
 
     private var lastShotJob: Job? = null
@@ -452,7 +474,7 @@ class CullViewModel(
         lastShotJob?.cancel()
         lastShotJob = viewModelScope.launch {
             delay(800)
-            runCatching { serial { store.touchSession(lastShotId = shotId, setLastShot = true) } }
+            runCatching { serial { touchSession(lastShotId = shotId, setLastShot = true) } }
             core.update { c -> c.copy(session = c.session?.copy(lastShotId = shotId)) }
         }
     }

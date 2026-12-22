@@ -27,9 +27,9 @@ class CullXmpTest {
     fun `asks Copy picks for one sidecar per copied shot, on the RAW when it is copied`() {
         val order = listOf(shot("A", true, true), shot("B", false, true), shot("C", true, true))
         val decisions = mapOf("a" to Decision(Flag.Pick, 5), "b" to Decision(Flag.Pick, 0), "c" to Decision(Flag.Reject, 0))
-        assertThat(sidecarsFor(planCopy(order, decisions, CopyFiles.Both).items, order, decisions))
+        assertThat(sidecarsFor(planCopy(order.dropLast(1), CopyFiles.Both).items, order, decisions))
             .containsExactly("D/A.ARW", XmpFields(5, XmpFlag.PICK), "D/B.JPG", XmpFields(0, XmpFlag.PICK)).inOrder()
-        assertThat(sidecarsFor(planCopy(order, decisions, CopyFiles.Jpeg).items, order, decisions).keys).containsExactly("D/A.JPG", "D/B.JPG").inOrder()
+        assertThat(sidecarsFor(planCopy(order.dropLast(1), CopyFiles.Jpeg).items, order, decisions).keys).containsExactly("D/A.JPG", "D/B.JPG").inOrder()
     }
 
     @Test

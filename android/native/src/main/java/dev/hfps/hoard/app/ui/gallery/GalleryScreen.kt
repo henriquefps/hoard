@@ -94,6 +94,7 @@ import dev.hfps.hoard.app.gallery.GridRow
 import dev.hfps.hoard.app.gallery.Kind
 import dev.hfps.hoard.app.gallery.OffPhone
 import dev.hfps.hoard.app.gallery.Source
+import dev.hfps.hoard.app.ui.common.FilterButton
 import dev.hfps.hoard.app.ui.common.MenuItem
 import dev.hfps.hoard.app.ui.common.ScreenBottomBar
 import dev.hfps.hoard.app.ui.common.StateMessage
@@ -388,17 +389,7 @@ fun GalleryContent(
             } else {
                 HfpsTopBar(title = stringResource(R.string.gallery_title)) {
                     HfpsIconButton(PhosphorRegular.MagnifyingGlass, stringResource(R.string.gallery_search), { searching = true }, modifier = Modifier.testTag("gallery-search"))
-                    Box {
-                        HfpsIconButton(if (filter.active) PhosphorFill.Funnel else PhosphorRegular.Funnel, stringResource(R.string.gallery_filters), onFilters, active = filter.active, modifier = Modifier.testTag("gallery-filters"))
-                        if (filter.count > 0) {
-                            Text(
-                                filter.count.toString(),
-                                style = HfpsTheme.typography.ui.copy(fontSize = 10.sp),
-                                color = HfpsTheme.colors.primaryForeground,
-                                modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).clip(CircleShape).background(HfpsTheme.colors.primary).padding(horizontal = 5.dp),
-                            )
-                        }
-                    }
+                    FilterButton(filter.count, onFilters, Modifier.testTag("gallery-filters"))
                     GalleryMenu(
                         onDevices = onDevices.takeIf { ui.devices.isNotEmpty() || ui.filter.where != null },
                         onGoTo = { goTo = true }.takeIf { (ui.layout?.marks?.size ?: 0) > 1 },

@@ -69,31 +69,44 @@ it does not. What he reported, and what the code does today:
 
 ### B. Culling
 
-- **Top bar**: back, the folder with "120 photos · 18 picked" under it, filter (with a count when active), ⋯ (Suggest,
-  Edit picks in Reveal, Edit shown in Reveal, Export XMP, Move rejects to trash, Culling settings). The flag, play and
-  sparkle icons and the header's gear and stack icons go.
-- **Header**: one row of chips, All / Unmarked / Picked / Rejected with their counts. A thin progress line sits under
-  the top bar. Stars, analysis, sort and "Stack bursts" live in one filter sheet, applied as they change.
-  "All shots analysed" is not shown; analysis is mentioned only while it runs or when it failed.
+- **Top bar**: back, the folder with "120 photos · 18 picked" under it, filter (with a count when stars or analysis
+  filter), ⋯ (Suggest, Edit picks in Reveal, Edit shown in Reveal, Export XMP, Move rejects to trash, Culling settings).
+  The flag, play and sparkle icons and the header's gear and stack icons go.
+- **Header**: one row of chips, All / Unmarked / Picked / Rejected with their counts; it scrolls away with the grid. A
+  thin progress line sits under the top bar. Stars, analysis, sort and "Stack bursts" (in time order) live in one filter
+  sheet, applied as they change. "All shots analysed" is not shown; analysis is mentioned only while it runs or when it
+  failed.
 - **Bottom bar**: always there. Nothing picked: one primary button, "Start" or "Continue". With picks: "Copy 18 picks" as
   the primary button, and "Continue" as the secondary one while unmarked photos remain. Rejects to trash stay in ⋯.
 - **Selection**: long press and drag (A). Actions: Pick, Reject, Copy, More (Clear marks, Edit in Reveal, Export XMP,
-  Move to trash). Pick, Reject and Clear on a selection are one undo step. Selecting a stacked burst selects its frames,
-  and the count says photos. A burst opens and closes by its badge.
+  Move to trash). Pick, Reject and Clear (flags and stars) on a selection are one undo step and end it. Selecting a
+  stacked burst selects its frames, and the count says photos. A burst opens and closes by its badge. Only the selected
+  photos that the filters show count, and are acted on.
 - **Marks**: the RAW+JPG badge only in a folder with mixed kinds. Analysis marks are small scrim badges with a coloured
   icon, not filled circles. An unresolved burst has no coloured frame, just its count badge.
-- **Messages in the viewer** follow A, so ✕, stars and ✓ are never covered. "Undo" also stays in the top bar.
+- **Viewer**: messages follow A, so ✕, stars and ✓ are never covered, and fit one line on a phone next to "Undo". The top
+  bar has Undo, Details and ⋯; Compare is in ⋯, and in a burst in the bottom row. The photo's flag shows only on the
+  bottom buttons.
 - **Copying only what is new**:
-  - When the copy sheet opens (and after the destination or file choice changes) the destination folder is listed once
-    and each file compared: same name (ignoring case), same size **and** same modified time (2 s tolerance, for FAT)
-    is "already there". Any doubt (time unknown on either side, a listing that fails) counts as **not** there.
+  - When the copy sheet opens (and after the destination or file choice changes) the destination folder and the source
+    folder are listed once, read-only, and each file compared as both are at that moment: same name (ignoring case), same
+    size **and** same modified time (2 s tolerance, for FAT) is "already there". Any doubt counts as **not** there: a time
+    unknown on either side (FAT's 1980 "no time" included), a file missing from the source listing, a listing that fails
+    or takes over 10 s, a destination only another app can list. Culling's own list of the source is as old as its
+    opening, so a photo edited in place since then would pass for the old copy.
   - The sheet leads with the result: "5 new photos · 13 already there", and copies the 5. A switch, "Copy the ones
     already there too", is off. A file with the same name but other content goes through the usual conflict question.
-  - A photo is "copied" only when every file it would copy is there. With all of them there, the bottom button becomes
+  - A photo is "copied" only when every file it would copy is there (both files of a RAW+JPG pair; a copy writes no
+    sidecars, ADR 0011). When one is missing, only that one is copied. With all of them there, the bottom button becomes
     "Picks copied", still opens the sheet, and the sheet says so.
-  - The bottom button's number is new picks when the remembered destination answers in the background, else all picks.
+  - The bottom button's number is new picks ("Copy 5 new picks") when the remembered destination answers in the
+    background, else all picks. It is asked again when the app comes back, a transfer ends or a sheet closes.
+  - While a transfer into that same folder is on its way (queued, running, or waiting for a conflict answer), the button
+    says "Copying…" and opens Transfers, and the sheet says a copy is already running there and copies nothing: what is not
+    copied yet would count as new, and a second copy would duplicate it. A failed or cancelled transfer does not block.
   - This never marks, hides or deletes a photo, and never feeds a delete: it only shortens a copy.
   - The sheet copies the selection when opened from one, whatever the marks.
+  - A copy that cannot start says so in the sheet, which stays open (a message would be behind it).
 - The remembered destination and options stay as they are. The sheet shows the destination as its first row.
 
 ### C. Files
@@ -111,7 +124,7 @@ it does not. What he reported, and what the code does today:
   at least one not yet), within 7 days of that visit and if its location is reachable (a machine's route answers; on the
   phone or a drive, the folder is still there), is one row at the top of Files ("100MSDCF · 24 of 120"), dismissable.
   A folder only looked at is never offered and does not hide an older session. Dismissed, a session stays away until its
-  folder is opened for culling again.
+  folder is opened for culling again. Starting a copy of the picks dismisses it too.
 - Files top bar: Transfers while one runs or failed recently, and ⋯ (Transfers, Trash, Settings).
 - A drive's line is its kind and free space ("SD card · 535 MB free"), or "Read-only"; the bar shows how full it is.
 - The Files hub uses grouped cards. The folder list is full width, without a frame.
@@ -189,5 +202,6 @@ five options shown in place).
 2.11.0: A, C, E. 2.12.0: B, D (they use A). Each part is one PR. They can ship together if they are ready together.
 
 Every PR: goldens for each changed screen on phone and tablet, light and dark, pt-BR and one at 200 % font; an emulator
-run of its gestures; both locales; no data-path change except the read-only destination listing in B, which gets JVM tests
-for name, case, size, time tolerance, unknown time, listing failure, and one file of a pair missing.
+run of its gestures; both locales; no data-path change except the read-only listing of a copy's two folders in B, which gets JVM
+tests for name, case, size, time tolerance, unknown time, listing failure, a file missing from the source listing, and one
+file of a pair missing.

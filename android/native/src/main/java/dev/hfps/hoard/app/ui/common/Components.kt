@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.hfps.hoard.app.R
 import dev.hfps.hoard.app.files.FileKind
 import dev.hfps.hoard.app.route.RouteState
@@ -65,6 +66,8 @@ import dev.hfps.hoard.designsystem.components.HfpsIntro
 import dev.hfps.hoard.designsystem.components.HfpsSheetActions
 import dev.hfps.hoard.designsystem.components.PrimaryButton
 import dev.hfps.hoard.designsystem.components.SecondaryButton
+import dev.hfps.hoard.designsystem.components.HfpsIconButton
+import dev.hfps.hoard.designsystem.icons.PhosphorFill
 import dev.hfps.hoard.designsystem.icons.PhosphorRegular
 import dev.hfps.hoard.designsystem.theme.HfpsTheme
 import kotlinx.coroutines.Dispatchers
@@ -295,6 +298,22 @@ fun HoardDialog(
         HfpsSheetActions {
             dismiss?.invoke()
             confirm()
+        }
+    }
+}
+
+/** A grid's filters in its top bar, with how many are on. */
+@Composable
+fun FilterButton(count: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box {
+        HfpsIconButton(if (count > 0) PhosphorFill.Funnel else PhosphorRegular.Funnel, stringResource(R.string.gallery_filters), onClick, active = count > 0, modifier = modifier)
+        if (count > 0) {
+            Text(
+                count.toString(),
+                style = HfpsTheme.typography.ui.copy(fontSize = 10.sp),
+                color = HfpsTheme.colors.primaryForeground,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp).clip(CircleShape).background(HfpsTheme.colors.primary).padding(horizontal = 5.dp),
+            )
         }
     }
 }

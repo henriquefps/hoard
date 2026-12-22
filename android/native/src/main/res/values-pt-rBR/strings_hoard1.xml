@@ -127,7 +127,6 @@
     <string name="t_conflict_skip_hint">Deixa o arquivo existente como está.</string>
     <string name="t_cull_assist_accept">Aceitar</string>
     <string name="t_cull_assist_accept_burst">Aceitar para a sequência toda</string>
-    <string name="t_cull_assist_analysed">Todas as fotos analisadas</string>
     <string name="t_cull_assist_analysing">Analisando %1$s de %2$s</string>  <!-- args: 1=done, 2=total -->
     <string name="t_cull_assist_best">Melhor da sequência</string>
     <string name="t_cull_assist_blur_hint">Mais alto marca também fotos um pouco suaves; mais baixo só as claramente desfocadas.</string>
@@ -172,7 +171,7 @@
     <string name="t_cull_assist_sensitivity_high">Alta</string>
     <string name="t_cull_assist_sensitivity_low">Baixa</string>
     <string name="t_cull_assist_sensitivity_medium">Média</string>
-    <string name="t_cull_assist_settings">Ajustes da assistência</string>
+    <string name="t_cull_assist_settings">Ajustes da seleção</string>
     <string name="t_cull_assist_settings_hint">Como o Hoard marca fotos e agrupa sequências. Marcas e sugestões nunca decidem por você.</string>
     <string name="t_cull_assist_settings_title">Assistência na seleção</string>
     <string name="t_cull_assist_shadows">%1$s de sombras sem detalhe</string>  <!-- args: 1=value -->
@@ -193,7 +192,7 @@
     <string name="t_cull_auto_advance">Ir para a próxima foto após escolher ou descartar</string>
     <string name="t_cull_burst">Sequência, quadro %1$s de %2$s</string>  <!-- args: 1=index, 2=size -->
     <string name="t_cull_burst_mode_accept_suggestion">Aceitar sugestão da sequência</string>
-    <string name="t_cull_burst_mode_already_kept">Já escolhida: os outros quadros já estão decididos</string>
+    <string name="t_cull_burst_mode_already_kept">Já escolhida, nada a mudar</string>
     <string name="t_cull_burst_mode_compare">Comparar com a melhor</string>
     <string name="t_cull_burst_mode_exit">Voltar à pasta</string>
     <string name="t_cull_burst_mode_keep">Ficar com esta</string>
@@ -267,15 +266,13 @@
     <string name="t_cull_filmstrip">Tira de miniaturas</string>
     <string name="t_cull_filter_all">Todas</string>
     <string name="t_cull_filter_any_stars">Qualquer nota</string>
-    <string name="t_cull_filter_label">Mostrar</string>
     <string name="t_cull_filter_picked">Escolhidas</string>
     <string name="t_cull_filter_rejected">Descartadas</string>
     <string name="t_cull_filter_stars">Estrelas</string>
-    <string name="t_cull_filter_unmarked">Não decididas</string>
-    <string name="t_cull_finish">Concluir</string>
+    <string name="t_cull_filter_unmarked">Sem marca</string>
     <string name="t_cull_flag_picked">Escolhida</string>
     <string name="t_cull_flag_rejected">Descartada</string>
-    <string name="t_cull_flag_unmarked">Não decidida</string>
+    <string name="t_cull_flag_unmarked">Sem marca</string>
     <string name="t_cull_grid">Fotos</string>
     <string name="t_cull_kind_jpeg">JPG</string>
     <string name="t_cull_kind_pair">RAW+JPG</string>
@@ -290,7 +287,7 @@
     <string name="t_cull_reading_exif">Lendo horários de captura…</string>
     <string name="t_cull_reject">Descartar</string>
     <string name="t_cull_resume">Continuar</string>
-    <string name="t_cull_save_failed">Não foi possível salvar essa decisão. Tente de novo.</string>
+    <string name="t_cull_save_failed">Decisão não salva. Tente de novo.</string>
     <string name="t_cull_source_screen_raw_half">RAW, metade do tamanho</string>
     <string name="t_cull_source_screen_raw_preview">Prévia embutida</string>
     <string name="t_cull_source_screen_rendered">JPEG da câmera</string>
@@ -827,15 +824,15 @@
         <item quantity="many">%1$s fotos não puderam ser analisadas</item>
         <item quantity="other">%1$s fotos não puderam ser analisadas</item>
     </plurals>
-    <plurals name="t_cull_burst_mode_kept">  <!-- args: 1=name, 2=count -->
-        <item quantity="one">Ficou com %1$s; %2$s outro quadro descartado</item>
-        <item quantity="many">Ficou com %1$s; %2$s outros quadros descartados</item>
-        <item quantity="other">Ficou com %1$s; %2$s outros quadros descartados</item>
+    <plurals name="t_cull_burst_mode_kept">  <!-- args: 1=count -->
+        <item quantity="one">Ficou 1, descartada %1$s</item>
+        <item quantity="many">Ficou 1, descartadas %1$s</item>
+        <item quantity="other">Ficou 1, descartadas %1$s</item>
     </plurals>
     <plurals name="t_cull_burst_mode_rejected">  <!-- args: 1=count -->
-        <item quantity="one">%1$s foto da sequência descartada</item>
-        <item quantity="many">%1$s fotos da sequência descartadas</item>
-        <item quantity="other">%1$s fotos da sequência descartadas</item>
+        <item quantity="one">%1$s foto descartada</item>
+        <item quantity="many">%1$s fotos descartadas</item>
+        <item quantity="other">%1$s fotos descartadas</item>
     </plurals>
     <plurals name="t_cull_chips_eyes_open">  <!-- args: 1=count -->
         <item quantity="one">Olhos abertos</item>
@@ -851,21 +848,6 @@
         <item quantity="one">%1$s escolhida não tem RAW: o JPEG dela é copiado no lugar.</item>
         <item quantity="many">%1$s escolhidas não têm RAW: os JPEGs delas são copiados no lugar.</item>
         <item quantity="other">%1$s escolhidas não têm RAW: os JPEGs delas são copiados no lugar.</item>
-    </plurals>
-    <plurals name="t_cull_copy_menu">  <!-- args: 1=count -->
-        <item quantity="one">Copiar %1$s escolhida para…</item>
-        <item quantity="many">Copiar %1$s escolhidas para…</item>
-        <item quantity="other">Copiar %1$s escolhidas para…</item>
-    </plurals>
-    <plurals name="t_cull_copy_start">  <!-- args: 1=count -->
-        <item quantity="one">Copiar %1$s arquivo</item>
-        <item quantity="many">Copiar %1$s arquivos</item>
-        <item quantity="other">Copiar %1$s arquivos</item>
-    </plurals>
-    <plurals name="t_cull_copy_summary">  <!-- args: 1=shots, 2=files, 3=size -->
-        <item quantity="one">%1$s fotos escolhidas, %2$s arquivo, %3$s</item>
-        <item quantity="many">%1$s fotos escolhidas, %2$s arquivos, %3$s</item>
-        <item quantity="other">%1$s fotos escolhidas, %2$s arquivos, %3$s</item>
     </plurals>
     <plurals name="t_cull_delete_body">  <!-- args: 1=shots, 2=files, 3=size, 4=where -->
         <item quantity="one">%1$s fotos, %2$s arquivo (%3$s) %4$s. Um par RAW + JPEG apaga os dois arquivos.</item>

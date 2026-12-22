@@ -127,7 +127,6 @@
     <string name="t_conflict_skip_hint">Leaves the existing file alone.</string>
     <string name="t_cull_assist_accept">Accept</string>
     <string name="t_cull_assist_accept_burst">Accept for the whole burst</string>
-    <string name="t_cull_assist_analysed">All shots analysed</string>
     <string name="t_cull_assist_analysing">Analysing %1$s of %2$s</string>  <!-- args: 1=done, 2=total -->
     <string name="t_cull_assist_best">Best in burst</string>
     <string name="t_cull_assist_blur_hint">Higher flags slightly soft shots too; lower only clearly blurred ones.</string>
@@ -172,7 +171,7 @@
     <string name="t_cull_assist_sensitivity_high">High</string>
     <string name="t_cull_assist_sensitivity_low">Low</string>
     <string name="t_cull_assist_sensitivity_medium">Medium</string>
-    <string name="t_cull_assist_settings">Assist settings</string>
+    <string name="t_cull_assist_settings">Culling settings</string>
     <string name="t_cull_assist_settings_hint">How Hoard flags shots and groups bursts. Flags and suggestions never decide for you.</string>
     <string name="t_cull_assist_settings_title">Culling assist</string>
     <string name="t_cull_assist_shadows">%1$s crushed shadows</string>  <!-- args: 1=value -->
@@ -193,7 +192,7 @@
     <string name="t_cull_auto_advance">Move to the next shot after a pick or reject</string>
     <string name="t_cull_burst">Burst, frame %1$s of %2$s</string>  <!-- args: 1=index, 2=size -->
     <string name="t_cull_burst_mode_accept_suggestion">Accept burst suggestion</string>
-    <string name="t_cull_burst_mode_already_kept">Already kept: the other frames are decided</string>
+    <string name="t_cull_burst_mode_already_kept">Already kept, nothing to change</string>
     <string name="t_cull_burst_mode_compare">Compare with the best</string>
     <string name="t_cull_burst_mode_exit">Back to the folder</string>
     <string name="t_cull_burst_mode_keep">Keep this one</string>
@@ -267,15 +266,13 @@
     <string name="t_cull_filmstrip">Filmstrip</string>
     <string name="t_cull_filter_all">All</string>
     <string name="t_cull_filter_any_stars">Any stars</string>
-    <string name="t_cull_filter_label">Show</string>
     <string name="t_cull_filter_picked">Picked</string>
     <string name="t_cull_filter_rejected">Rejected</string>
     <string name="t_cull_filter_stars">Stars</string>
-    <string name="t_cull_filter_unmarked">Not decided</string>
-    <string name="t_cull_finish">Finish</string>
+    <string name="t_cull_filter_unmarked">Unmarked</string>
     <string name="t_cull_flag_picked">Picked</string>
     <string name="t_cull_flag_rejected">Rejected</string>
-    <string name="t_cull_flag_unmarked">Not decided</string>
+    <string name="t_cull_flag_unmarked">Unmarked</string>
     <string name="t_cull_grid">Shots</string>
     <string name="t_cull_kind_jpeg">JPG</string>
     <string name="t_cull_kind_pair">RAW+JPG</string>
@@ -290,7 +287,7 @@
     <string name="t_cull_reading_exif">Reading capture times…</string>
     <string name="t_cull_reject">Reject</string>
     <string name="t_cull_resume">Continue</string>
-    <string name="t_cull_save_failed">Could not save that decision. Try again.</string>
+    <string name="t_cull_save_failed">Decision not saved. Try again.</string>
     <string name="t_cull_source_screen_raw_half">RAW, half size</string>
     <string name="t_cull_source_screen_raw_preview">Embedded preview</string>
     <string name="t_cull_source_screen_rendered">Camera JPEG</string>
@@ -816,13 +813,13 @@
         <item quantity="one">%1$s shot could not be analysed</item>
         <item quantity="other">%1$s shots could not be analysed</item>
     </plurals>
-    <plurals name="t_cull_burst_mode_kept">  <!-- args: 1=name, 2=count -->
-        <item quantity="one">Kept %1$s and rejected %2$s other frame</item>
-        <item quantity="other">Kept %1$s and rejected %2$s other frames</item>
+    <plurals name="t_cull_burst_mode_kept">  <!-- args: 1=count -->
+        <item quantity="one">Kept 1, rejected %1$s</item>
+        <item quantity="other">Kept 1, rejected %1$s</item>
     </plurals>
     <plurals name="t_cull_burst_mode_rejected">  <!-- args: 1=count -->
-        <item quantity="one">Rejected %1$s photo of the burst</item>
-        <item quantity="other">Rejected %1$s photos of the burst</item>
+        <item quantity="one">Rejected %1$s photo</item>
+        <item quantity="other">Rejected %1$s photos</item>
     </plurals>
     <plurals name="t_cull_chips_eyes_open">  <!-- args: 1=count -->
         <item quantity="one">Eyes open</item>
@@ -835,18 +832,6 @@
     <plurals name="t_cull_copy_fallback_raw">  <!-- args: 1=count -->
         <item quantity="one">%1$s pick has no RAW: its JPEG is copied instead.</item>
         <item quantity="other">%1$s picks have no RAW: their JPEGs are copied instead.</item>
-    </plurals>
-    <plurals name="t_cull_copy_menu">  <!-- args: 1=count -->
-        <item quantity="one">Copy %1$s pick to…</item>
-        <item quantity="other">Copy %1$s picks to…</item>
-    </plurals>
-    <plurals name="t_cull_copy_start">  <!-- args: 1=count -->
-        <item quantity="one">Copy %1$s file</item>
-        <item quantity="other">Copy %1$s files</item>
-    </plurals>
-    <plurals name="t_cull_copy_summary">  <!-- args: 1=shots, 2=files, 3=size -->
-        <item quantity="one">%1$s picked shots, %2$s file, %3$s</item>
-        <item quantity="other">%1$s picked shots, %2$s files, %3$s</item>
     </plurals>
     <plurals name="t_cull_delete_body">  <!-- args: 1=shots, 2=files, 3=size, 4=where -->
         <item quantity="one">%1$s shots, %2$s file (%3$s) %4$s. A RAW + JPEG pair deletes both files.</item>

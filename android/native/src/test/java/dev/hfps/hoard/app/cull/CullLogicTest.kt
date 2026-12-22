@@ -100,9 +100,11 @@ class CullLogicTest {
         "x1" to Decision(Flag.Reject, 0),
     )
 
+    private val copyPicks = copyShots.filter { copyDecisions[it.id]?.flag == Flag.Pick }
+
     @Test
     fun `copies every file of a pick with RAW + JPEG`() {
-        val plan = planCopy(copyShots, copyDecisions, CopyFiles.Both)
+        val plan = planCopy(copyPicks, CopyFiles.Both)
         assertThat(plan.items.map { it.file.name }).containsExactly("p1.ARW", "p1.JPG", "p1.HIF", "r1.ARW", "j1.JPG").inOrder()
         assertThat(plan.shots).isEqualTo(3)
         assertThat(plan.fallbacks).isEqualTo(0)
@@ -111,10 +113,10 @@ class CullLogicTest {
 
     @Test
     fun `copies one kind, falling back to the only file a shot has`() {
-        val raw = planCopy(copyShots, copyDecisions, CopyFiles.Raw)
+        val raw = planCopy(copyPicks, CopyFiles.Raw)
         assertThat(raw.items.map { it.file.name to it.fallback }).containsExactly("p1.ARW" to false, "r1.ARW" to false, "j1.JPG" to true).inOrder()
         assertThat(raw.fallbacks).isEqualTo(1)
-        val jpeg = planCopy(copyShots, copyDecisions, CopyFiles.Jpeg)
+        val jpeg = planCopy(copyPicks, CopyFiles.Jpeg)
         assertThat(jpeg.items.map { it.file.name }).containsExactly("p1.JPG", "r1.ARW", "j1.JPG").inOrder()
         assertThat(jpeg.fallbacks).isEqualTo(1)
     }
@@ -129,11 +131,24 @@ class CullLogicTest {
     }
 
     @Test
-    fun `deletes every file of each rejected shot`() {
-        val plan = planDeleteRejects(copyShots, copyDecisions)
+    fun `trashes every file of each shot`() {
+        val plan = planTrash(copyShots.filter { it.id == "x1" })
         assertThat(plan.shots).containsExactly("x1")
-        assertThat(plan.files.map { it.name }).containsExactly("x1.ARW", "x1.JPG").inOrder()
+        assertThat(plan.paths).containsExactly("f/x1.ARW", "f/x1.JPG").inOrder()
         assertThat(plan.bytes).isEqualTo(31L)
+    }
+
+    @Test
+    fun `selecting a stacked burst selects its frames`() {
+        // a, [b c d] stacked, e
+        val items = listOf(GridItem.Single("a", 0), GridItem.Stack("b", "c", 2, 3), GridItem.Single("e", 4))
+        val members = mapOf("b" to listOf("b", "c", "d"))
+        assertThat(items.map { it.key }).containsExactly("a", "stack:b", "e").inOrder()
+        val drag = selectCells(items, members, emptySet(), setOf("a", "stack:b"))
+        assertThat(drag).containsExactly("a", "b", "c", "d")
+        // The range shrinks back; a shot no cell shows (hidden by a filter) stays selected.
+        assertThat(selectCells(items, members, drag + "z", setOf("a"))).containsExactly("a", "z")
+        assertThat(selectCells(items, members, setOf("e"), setOf("e", "stack:b"))).containsExactly("e", "b", "c", "d")
     }
 
     @Test
