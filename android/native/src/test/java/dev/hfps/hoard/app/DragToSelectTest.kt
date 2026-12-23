@@ -33,7 +33,7 @@ class DragToSelectTest {
     @get:Rule val compose = createComposeRule()
 
     private val grid = LazyGridState()
-    private val ui = GalleryUi(layout(GallerySamples.big(600), byMonth = false))
+    private var ui by mutableStateOf(GalleryUi(layout(GallerySamples.big(600), byMonth = false)))
     private var columns by mutableIntStateOf(4)
     private var selection by mutableStateOf(GallerySelection())
     private var opened: String? = null
@@ -84,6 +84,28 @@ class DragToSelectTest {
         assertThat(selection.keys).containsExactlyElementsIn(keys(1..4))
         assertThat(opened).isNull()
         assertThat(grid.firstVisibleItemIndex).isEqualTo(0)
+    }
+
+    @Test fun whatArrivesOrLeavesAboveDuringADragChangesNothingTheFingerDidNotPass() {
+        start()
+        val passed = keys(1..8)
+        val (from, far, back) = Triple(at(1), at(8), at(4))
+        touch { longPress(from) }
+        touch { moveTo(back) }
+        // A sync: a newer day of six, above everything on screen.
+        ui = GalleryUi(layout(GallerySamples.big(606), byMonth = false))
+        settle()
+        assertThat(grid.firstVisibleItemIndex).isGreaterThan(0)
+        touch { moveTo(far) }
+        assertThat(selection.keys).containsExactlyElementsIn(passed)
+        touch { moveTo(back) }
+        assertThat(selection.keys).containsExactlyElementsIn(passed.take(4))
+        // The shot the drag started on is gone: the range stays as it was.
+        ui = GalleryUi(layout(GallerySamples.big(606).filterNot { it.key == passed.first() }, byMonth = false))
+        settle()
+        touch { moveTo(far) }
+        assertThat(selection.keys).containsExactlyElementsIn(passed.take(4))
+        touch { up() }
     }
 
     @Test fun aSidewaysDragSelectsOrClearsOnlyWhileSelecting() {

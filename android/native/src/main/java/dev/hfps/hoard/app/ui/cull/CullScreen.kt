@@ -428,7 +428,7 @@ fun CullFolderScreen(
                         grid,
                         // The header is item 0.
                         cells = { grid.dragCells { it in 1..view.items.size } },
-                        keyAt = { view.items.getOrNull(it - 1)?.key },
+                        keys = remember(view.items) { listOf(null) + view.items.map { it.key } },
                         selected = view.items.filter { selected.containsAll(it.shotIds(view.members)) }.mapTo(HashSet()) { it.key },
                         onSelected = { selected = selectCells(view.items, view.members, selected, it) },
                     ),

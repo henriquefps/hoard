@@ -257,7 +257,7 @@ fun CompressSettingsContent(
         listModifier = Modifier.testTag("compress-list").dragToSelect(
             list,
             cells = { list.dragCells { it - FIRST_VIDEO in videos.indices } },
-            keyAt = { videos.getOrNull(it - FIRST_VIDEO)?.id },
+            keys = remember(videos) { List(FIRST_VIDEO) { null } + videos.map { it.id } },
             selected = selected,
             onSelected = onSelected,
         ),

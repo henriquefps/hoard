@@ -429,7 +429,7 @@ fun BrowseScreen(viewModel: BrowseViewModel, state: BrowseUiState, actions: File
                 Modifier.fillMaxSize().testTag("browse-list").dragToSelect(
                     listState,
                     cells = { listState.dragCells(isRow) },
-                    keyAt = { state.visible.getOrNull(it - FIRST_ROW)?.path },
+                    keys = remember(state.visible) { List(FIRST_ROW) { null } + state.visible.map { it.path } },
                     selected = state.selected,
                     onSelected = viewModel::setSelected,
                 ),

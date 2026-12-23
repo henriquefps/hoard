@@ -98,6 +98,9 @@ private val MAX_SPEED = 1400.dp // per second
  * - while something is selected, a drag that starts sideways selects too, or clears when it starts on a selected item;
  * - near the top and bottom edges the list scrolls by itself and the range keeps growing.
  *
+ * [keys] is the key by layout index, null for what cannot be selected, and is never changed in place: a drag keeps the
+ * order it started with, so what a sync brings in meanwhile is in no range.
+ *
  * It watches the gesture before the items and the list (Initial pass) and takes it over only once it is a selection:
  * taps, vertical drags and a second finger (pinch) before that go on as usual. An outer modifier that consumes the
  * touch first (the fast scroller) keeps it. The items give accessibility its long click themselves.
@@ -106,13 +109,13 @@ private val MAX_SPEED = 1400.dp // per second
 fun Modifier.dragToSelect(
     state: ScrollableState,
     cells: () -> List<DragCell>,
-    keyAt: (Int) -> String?,
+    keys: List<String?>,
     selected: Set<String>,
     onSelected: (Set<String>) -> Unit,
 ): Modifier {
     val haptics = LocalHapticFeedback.current
     val currentCells by rememberUpdatedState(cells)
-    val currentKeyAt by rememberUpdatedState(keyAt)
+    val currentKeys by rememberUpdatedState(keys)
     val currentSelected by rememberUpdatedState(selected)
     val currentOnSelected by rememberUpdatedState(onSelected)
     return pointerInput(state) {
@@ -123,20 +126,25 @@ fun Modifier.dragToSelect(
                 if (down.isConsumed || state.isScrollInProgress) return@awaitEachGesture
                 val start = currentCells().firstOrNull { down.position in it }?.index ?: return@awaitEachGesture
                 // The list may change under the finger (a sync): the drag keeps the order it started with.
-                val keys = currentKeyAt
-                val startKey = keys(start) ?: return@awaitEachGesture
+                val order = currentKeys
+                val startKey = order.getOrNull(start) ?: return@awaitEachGesture
                 val before = currentSelected
                 val select = when (awaitStart(down.id, down.position, sideways = before.isNotEmpty())) {
                     Start.None -> return@awaitEachGesture
                     Start.LongPress -> true
                     Start.Sideways -> startKey !in before
                 }
-                val drag = DragSelection(before, start, select, keys)
+                val drag = DragSelection(before, start, select, order::getOrNull)
                 var finger = down.position
                 var moved = false
                 fun follow() {
-                    val index = cellAt(currentCells(), finger, start) ?: return
-                    if (index == drag.at) return
+                    // The cells are the list's as it is now: from there to the drag's order by key.
+                    val now = currentKeys
+                    val anchor = now.find(startKey, start)
+                    if (anchor < 0) return
+                    val cell = cellAt(currentCells(), finger, anchor) ?: return
+                    val index = order.find(now.getOrNull(cell) ?: return, cell)
+                    if (index < 0 || index == drag.at) return
                     if (drag.moveTo(index) > 0) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     currentOnSelected(drag.selection)
                 }
@@ -178,6 +186,9 @@ fun Modifier.dragToSelect(
         }
     }
 }
+
+/** Where [key] is, searched only when it has left [hint]: no search per finger move while the list stays as it was. */
+private fun List<String?>.find(key: String, hint: Int): Int = if (getOrNull(hint) == key) hint else indexOf(key)
 
 private enum class Start { None, LongPress, Sideways }
 
