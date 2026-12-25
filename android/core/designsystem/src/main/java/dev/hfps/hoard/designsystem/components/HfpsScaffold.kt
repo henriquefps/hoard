@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.MutableWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
@@ -126,7 +127,10 @@ fun HfpsMediaScaffold(
             .onConsumedWindowInsetsChanged { left.insets = bottom.exclude(it) },
     ) {
         Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) { topBar() }
-        Box(Modifier.weight(1f).fillMaxWidth()) { content(PaddingValues(bottom = left.asPaddingValues().calculateBottomPadding() + LocalBottomCover.current)) }
+        // Read at layout, not here: what is left of the inset is known after the composition that changes it, and a grid
+        // at its end would jump by the inset (next to the rail, when a selection's bar leaves).
+        val padding = left.add(WindowInsets(bottom = LocalBottomCover.current)).asPaddingValues()
+        Box(Modifier.weight(1f).fillMaxWidth()) { content(padding) }
     }
 }
 

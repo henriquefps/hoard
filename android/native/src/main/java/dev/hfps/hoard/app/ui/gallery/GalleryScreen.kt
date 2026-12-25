@@ -596,7 +596,7 @@ fun GalleryGrid(
             .dragToSelect(
                 grid,
                 cells = { grid.dragCells { layout.rows.getOrNull(it) is GridRow.Cell } },
-                keyAt = { (layout.rows.getOrNull(it) as? GridRow.Cell)?.id },
+                keys = remember(layout) { layout.rows.map { (it as? GridRow.Cell)?.id } },
                 selected = selection.keys,
                 onSelected = { onSelection(dev.hfps.hoard.app.gallery.GallerySelection(it)) },
             )

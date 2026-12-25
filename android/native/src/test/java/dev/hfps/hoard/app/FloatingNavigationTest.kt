@@ -1,5 +1,7 @@
 package dev.hfps.hoard.app
 
+import android.os.Looper
+import android.view.View
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -33,9 +37,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import dev.hfps.hoard.app.gallery.FakeThumbs
+import dev.hfps.hoard.app.gallery.GallerySamples
+import dev.hfps.hoard.app.gallery.GallerySelection
+import dev.hfps.hoard.app.gallery.layout
 import dev.hfps.hoard.app.ui.common.HideNavigationWith
 import dev.hfps.hoard.app.ui.common.LocalToaster
 import dev.hfps.hoard.app.ui.common.MessageHost
@@ -43,6 +54,8 @@ import dev.hfps.hoard.app.ui.common.NavigationHiding
 import dev.hfps.hoard.app.ui.common.ScreenBottomBar
 import dev.hfps.hoard.app.ui.common.Toaster
 import dev.hfps.hoard.app.ui.common.rememberToaster
+import dev.hfps.hoard.app.ui.gallery.GalleryContent
+import dev.hfps.hoard.app.ui.gallery.GalleryUi
 import dev.hfps.hoard.app.ui.shell.Tab
 import dev.hfps.hoard.app.ui.shell.TabbedLayout
 import dev.hfps.hoard.designsystem.components.LocalBottomCover
@@ -232,6 +245,48 @@ class FloatingNavigationTest {
         compose.waitForIdle()
         assertThat(paste().bottom).isEqualTo(compose.onNodeWithTag("bar").getBoundsInRoot().top)
         assertThat(compose.onNodeWithTag("list").getBoundsInRoot().bottom).isEqualTo(paste().top)
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-hdpi")
+    fun nextToTheRailEndingASelectionAtTheEndMovesNothing() {
+        val grid = LazyGridState()
+        val ui = GalleryUi(layout(GallerySamples.big(600), byMonth = false))
+        var selection by mutableStateOf(GallerySelection())
+        lateinit var view: View
+        compose.setContent {
+            view = LocalView.current
+            FixedNowTheme(darkTheme = true) {
+                TabbedLayout(Tab.Gallery, {}) {
+                    GalleryContent(ui, FakeThumbs, grid = grid, selection = selection, onSelection = { selection = it })
+                }
+            }
+        }
+        fun settle() {
+            repeat(5) { shadowOf(Looper.getMainLooper()).idle() }
+            compose.waitForIdle()
+        }
+        // A navigation bar of 72 px (48 dp).
+        compose.runOnIdle {
+            val bars = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 72)).build()
+            ViewCompat.dispatchApplyWindowInsets(view, bars)
+        }
+        settle()
+        compose.runOnIdle { runBlocking { grid.scrollToItem(ui.layout!!.rows.lastIndex) } }
+        settle()
+        fun lastTop(): Float {
+            val item = grid.layoutInfo.visibleItemsInfo.last()
+            assertThat(item.index).isEqualTo(ui.layout!!.rows.lastIndex)
+            return compose.onNodeWithTag("gallery-grid").fetchSemanticsNode().boundsInRoot.top + item.offset.y
+        }
+        val at = lastTop()
+        assertThat(at + grid.layoutInfo.visibleItemsInfo.last().size.height).isAtMost(view.height - 72f)
+        selection = GallerySelection(setOf(ui.layout!!.entries.last().key))
+        settle()
+        compose.onNodeWithText("Files").assertExists()
+        assertThat(lastTop()).isEqualTo(at)
+        selection = GallerySelection()
+        settle()
+        assertThat(lastTop()).isEqualTo(at)
     }
 
     @Test fun itsTabsAreLargeEnoughAndSayWhatTheyAre() {
