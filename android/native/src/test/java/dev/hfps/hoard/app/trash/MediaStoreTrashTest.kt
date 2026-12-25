@@ -1,6 +1,7 @@
 package dev.hfps.hoard.app.trash
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import dev.hfps.hoard.data.TrashEntryEntity
 import dev.hfps.hoard.data.TrashStates
 import kotlinx.coroutines.runBlocking
@@ -30,6 +31,15 @@ class FakeMediaStore : MediaStoreOps {
     val requests = ArrayList<Pair<MediaRequest, Int>>()
     var scans = 0
     private var next = 1
+    /** The threads provider calls ran on. */
+    val threads = HashSet<Thread>()
+    private fun called() { threads += Thread.currentThread() }
+    /** The provider cannot be read (a failed query, a null cursor). */
+    var failReads = false
+    /** Reads fail from the next change on: the step is done, its result cannot be read back. */
+    var failReadsAfterChange = false
+    private fun read() { called(); if (failReads) throw java.io.IOException("no cursor") }
+    private fun change() { called(); if (failReadsAfterChange) failReads = true }
 
     fun add(path: String, owned: Boolean = false, size: Long = 10): String {
         val uri = "content://media/external_primary/images/media/${next++}"
@@ -37,18 +47,28 @@ class FakeMediaStore : MediaStoreOps {
         return uri
     }
 
-    override fun find(path: String) = byUri.values.firstOrNull { it.path == path && !it.trashed }
+    override fun find(paths: List<String>): Map<String, MediaRow> {
+        read()
+        return byUri.values.filter { it.path in paths && !it.trashed }.associateBy { it.path }
+    }
 
     override suspend fun scan(path: String): MediaRow? {
+        called()
         if (path !in unindexed) return null
         scans++
         unindexed -= path
         return byUri.getValue(add(path))
     }
 
-    override fun get(uri: String) = byUri[uri]
+    override fun get(uris: List<String>): Map<String, MediaRow> {
+        read()
+        return uris.mapNotNull { u -> byUri[u]?.let { u to it } }.toMap()
+    }
 
-    override fun exists(path: String) = path in other || byUri.values.any { it.path == path && !it.trashed }
+    override fun exists(path: String): Boolean {
+        called()
+        return path in other || byUri.values.any { it.path == path && !it.trashed }
+    }
 
     private fun set(uris: List<String>, trashed: Boolean) =
         uris.forEach { u -> byUri[u]?.let { byUri[u] = it.copy(trashed = trashed, expiresAt = if (trashed) 2_592_000_000L else null) } }
@@ -57,6 +77,7 @@ class FakeMediaStore : MediaStoreOps {
     var plainDirect = true
 
     override fun updateTrashed(uris: List<String>, trashed: Boolean): Boolean {
+        change()
         val rows = uris.mapNotNull { byUri[it] }
         if (rows.any { !it.owned && it.isMedia } && !directAllowed) return false
         if (rows.any { !it.owned && !it.isMedia } && !plainDirect) return false
@@ -68,6 +89,7 @@ class FakeMediaStore : MediaStoreOps {
     var directMediaDeletes = 0
 
     override fun delete(uris: List<String>): Boolean {
+        change()
         val rows = uris.mapNotNull { byUri[it] }
         if (rows.any { !it.owned && it.isMedia } && !directAllowed) return false
         if (rows.any { !it.owned && !it.isMedia } && !plainDirect) return false
@@ -77,6 +99,7 @@ class FakeMediaStore : MediaStoreOps {
     }
 
     override suspend fun request(kind: MediaRequest, uris: List<String>): Boolean {
+        change()
         require(uris.size <= MediaTrashLogic.MAX_PER_REQUEST)
         require(uris.all { byUri[it]?.isMedia != false }) { "All requested items must be Media items" }
         requests += kind to uris.size
@@ -293,5 +316,84 @@ class MediaStoreTrashTest {
         assertThat(ms.requests).isEmpty()
         assertThat(ms.byUri.values.single().path).isEqualTo("DCIM/Camera/A.JPG")
         assertThat(index.rows.values.single().originalPath).isEqualTo("DCIM/Camera/A.JPG")
+    }
+
+    @Test
+    fun `no provider call runs on the caller's thread`() = runBlocking<Unit> {
+        ms.add("DCIM/Camera/A.JPG")
+        ms.add("Pictures/Hoard/b.jpg", owned = true)
+        ms.unindexed += "DCIM/Camera/A.xmp"
+        val p = TrashPlanner.merge(listOf(plan("DCIM/Camera", listOf(f("DCIM/Camera/A.JPG"), f("DCIM/Camera/A.xmp")), listOf("DCIM/Camera/A.JPG")), plan("Pictures/Hoard", listOf(f("Pictures/Hoard/b.jpg")), listOf("Pictures/Hoard/b.jpg"))))
+        val main = Thread.currentThread()
+        fun check(step: String) {
+            assertWithMessage(step).that(ms.threads).isNotEmpty()
+            assertWithMessage(step).that(ms.threads).doesNotContain(main)
+            ms.threads.clear()
+        }
+        backend.trash(p, { false }) {}
+        check("trash")
+        backend.reconcile(index.rows.values.toList())
+        check("reconcile")
+        backend.restore(index.rows.values.toList())
+        check("restore")
+        backend.trash(p, { false }) {}
+        ms.threads.clear()
+        backend.autoEmpty(index.rows.values.toList(), limitMs = 2_000)
+        check("auto-empty")
+        backend.empty(index.rows.values.toList()) { false }
+        check("empty")
+    }
+
+    @Test
+    fun `a read that fails forgets nothing and reports nothing as deleted`() = runBlocking<Unit> {
+        ms.add("DCIM/Camera/A.JPG")
+        ms.add("Pictures/Hoard/b.jpg", owned = true)
+        val p = TrashPlanner.merge(listOf(plan("DCIM/Camera", listOf(f("DCIM/Camera/A.JPG")), listOf("DCIM/Camera/A.JPG")), plan("Pictures/Hoard", listOf(f("Pictures/Hoard/b.jpg")), listOf("Pictures/Hoard/b.jpg"))))
+        fun rows() = index.rows.values.toList()
+        fun states() = rows().map { it.state }
+        fun healthy() { ms.failReads = false; ms.failReadsAfterChange = false }
+
+        // The rows cannot be found: nothing moves.
+        ms.failReads = true
+        assertThat(backend.trash(p, { false }) {}.refused.map { it.reason }).containsExactly(TrashRefusal.FAILED, TrashRefusal.FAILED)
+        assertThat(ms.byUri.values.none { it.trashed }).isTrue()
+
+        // Moved, then unreadable: the rows stay `moving` for the next reconcile.
+        healthy()
+        ms.failReadsAfterChange = true
+        backend.trash(p, { false }) {}
+        assertThat(states()).containsExactly(TrashStates.MOVING, TrashStates.MOVING)
+        backend.reconcile(rows())
+        assertThat(states()).containsExactly(TrashStates.MOVING, TrashStates.MOVING)
+        healthy()
+        backend.reconcile(rows())
+        assertThat(states()).containsExactly(TrashStates.TRASHED, TrashStates.TRASHED)
+
+        ms.failReads = true
+        assertThat(backend.restore(rows()).all { it is RestoreOutcome.Failed }).isTrue()
+        assertThat(backend.empty(rows()) { false }).isEmpty()
+        assertThat(backend.autoEmpty(rows(), limitMs = 2_000)).isEmpty()
+        assertThat(states()).containsExactly(TrashStates.TRASHED, TrashStates.TRASHED)
+        assertThat(ms.byUri).hasSize(2)
+
+        // Deleted, then unreadable: not counted and not forgotten until it can be read.
+        healthy()
+        ms.failReadsAfterChange = true
+        assertThat(backend.empty(rows()) { false }).isEmpty()
+        assertThat(states()).containsExactly(TrashStates.PURGING, TrashStates.PURGING)
+        healthy()
+        backend.reconcile(rows())
+        assertThat(rows()).isEmpty()
+    }
+
+    @Test
+    fun `cancel while the rows are being found moves nothing`() = runBlocking<Unit> {
+        val files = (1..250).map { n -> f("DCIM/Camera/IMG_%03d.JPG".format(n)).also { ms.add(it.path) } }
+        var seen = 0
+        val report = backend.trash(plan("DCIM/Camera", files, files.map { it.path }), { seen >= 120 }) { if (it.currentName != null) seen++ }
+        assertThat(report.cancelled).hasSize(250)
+        assertThat(ms.byUri.values.none { it.trashed }).isTrue()
+        assertThat(ms.requests).isEmpty()
+        assertThat(index.rows).isEmpty()
     }
 }
