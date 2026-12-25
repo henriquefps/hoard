@@ -73,6 +73,87 @@ const num = (n) => new Intl.NumberFormat(lang).format(n || 0);
 const when = (ms) => (ms ? new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(new Date(ms)) : t("never"));
 
 // --- shell ---------------------------------------------------------------------------------------------------
+// --- grouped pages ------------------------------------------------------------------------------------------------
+// The hfps kit's grouped structure (settings/GUIDE.md, as Orca Agents' phone app): every page is an intro line, then
+// groups (an eyebrow, a card of rows, a footnote); destructive actions sit alone in the last group and confirm in a sheet.
+
+const intro = (text) => h("p.intro", text);
+
+/** A group: its eyebrow, the card of rows, footnotes under it. Nothing when it has no rows. */
+function group(rows, { title, note, warn } = {}) {
+  const list = [].concat(rows).flat(Infinity).filter(Boolean);
+  if (!list.length) return null;
+  const notes = [].concat(note || []).filter(Boolean);
+  return h("section.group", title ? h("h2.eyebrow", title) : null, h("div.list", list), notes.map((n) => h("p.note" + (warn ? ".warn" : ""), n)));
+}
+
+/**
+ * A row. `icon` for navigation and action rows only; `value` is the current value (muted, right); `chevron` when it
+ * opens a sheet; `tone`: "danger" (red, the destructive row), "brand" (an action), "warn" (a warning icon).
+ */
+function row(title, o = {}) {
+  const tag = o.href ? "a" : o.onclick ? "button" : "div";
+  const cls = ["opt", o.icon ? "has-icon" : "", o.tone || ""].filter(Boolean).join(".");
+  return h(`${tag}.${cls}`, {
+    type: tag === "button" ? "button" : null, href: o.href, target: o.newTab ? "_blank" : null, rel: o.newTab ? "noopener" : null,
+    onclick: o.onclick, disabled: o.disabled, "data-act": o.act,
+  },
+  o.icon ? icon(o.icon) : null,
+  h("span.grow", h("span.label" + (o.wrap ? ".wrap" : "") + (o.mono ? ".mono" : ""), title), o.sub ? h("span.sub", o.sub) : null, o.extra || null),
+  o.badge || null,
+  o.value !== undefined && o.value !== null && o.value !== "" ? h("span.val" + (o.monoValue ? ".mono" : ""), o.value) : null,
+  o.chevron ? mark("caret-right") : null, o.newTab ? mark("arrow-up-right") : null);
+}
+const mark = (name) => { const s = icon(name); s.setAttribute("class", "icon mark"); return s; };
+
+/** On/off: the whole row toggles the switch at its end; saves on change. */
+function switchRow(title, sub, checked, onchange, { disabled } = {}) {
+  const el = h("button.opt", { type: "button", role: "switch", "aria-checked": String(!!checked), disabled },
+    h("span.grow", h("span.label.wrap", title), sub ? h("span.sub", sub) : null), h("span.toggle", { "aria-hidden": "true" }));
+  el.addEventListener("click", () => {
+    const on = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", String(on));
+    onchange(on);
+  });
+  return el;
+}
+
+/** One option of a choice group: a check at the end of the chosen one. */
+const choiceRow = (title, checked, onclick, sub) => h("button.opt", { type: "button", role: "radio", "aria-checked": String(!!checked), onclick },
+  h("span.grow", h("span.label.wrap", title), sub ? h("span.sub", sub) : null), (() => { const s = icon("check"); s.setAttribute("class", "icon check"); return s; })());
+
+/** A labelled field inside a group. */
+function fieldRow(label, input, hint) {
+  if (!input.id) input.id = "f-" + Math.random().toString(36).slice(2);
+  return h("div.field", h("label", { for: input.id }, label), input, hint ? h("p.hint", hint) : null);
+}
+
+/** A sheet (<dialog>): title and subtitle, then `content` (groups), closed by Escape, the backdrop or close(). */
+function sheet(title, subtitle, content) {
+  const dlg = h("dialog.sheet", { "aria-label": title }, h("div.grab", { "aria-hidden": "true" }), h("h2", title), subtitle ? h("p.subtitle", subtitle) : null);
+  const close = () => { dlg.close(); };
+  dlg.addEventListener("close", () => dlg.remove());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) close(); });
+  dlg.append(...[].concat(typeof content === "function" ? content(close) : content).flat().filter(Boolean));
+  document.body.append(dlg);
+  dlg.showModal();
+  close.dialog = dlg;
+  return close;
+}
+
+/** Cancel first, the action last (a filled red button when it destroys something). */
+function actions(close, label, run, { danger = true } = {}) {
+  const go = h(`button.button.${danger ? "danger" : "primary"}`, { type: "button", "data-act": "confirm" }, label);
+  go.addEventListener("click", async () => { go.disabled = true; try { await run(); } finally { close(); } });
+  return h("div.acts", h("button.button", { type: "button", onclick: close }, t("cancel")), go);
+}
+
+/** A confirmation: title, what happens, Cancel and the action. */
+function confirmSheet(title, body, label, run, opts) {
+  sheet(title, null, (close) => [h("p.body-text", body), actions(close, label, run, opts)]);
+}
+
+// --- shell ---------------------------------------------------------------------------------------------------
 
 const TABS = [
   ["status", "tabStatus", "pulse"], ["devices", "tabDevices", "device-mobile"],
@@ -80,6 +161,7 @@ const TABS = [
   ["compress", "tabCompress", "hard-drives"],
 ];
 const page = () => document.getElementById("page");
+const show = (...nodes) => page().replaceChildren(...nodes.flat(Infinity).filter(Boolean));
 let timers = [];
 
 function applyChrome() {
@@ -104,23 +186,20 @@ async function route(forceState) {
   timers.forEach(clearInterval);
   timers = [];
   let state;
-  try { state = await api("GET", "state"); } catch (e) { page().replaceChildren(h("p.error", e.message)); return; }
+  try { state = await api("GET", "state"); } catch (e) { show(h("p.error", e.message)); return; }
   if (state.setup) { renderTabs("", false); return renderSetup(); }
   if (!state.signedIn || forceState === true) { renderTabs("", false); return renderSignIn(); }
   const key = (location.hash || "#status").slice(1);
   renderTabs(key, true);
   const view = { status: renderStatus, devices: renderDevices, storage: renderStorage, nas: renderNas, backup: renderBackup, compress: renderCompress }[key] || renderStatus;
-  try { await view(); } catch (e) { page().replaceChildren(h("p.error", e.message)); }
+  try { await view(); } catch (e) { show(h("p.error", e.message)); }
 }
 
-function field(label, attrs, hint) {
-  const id = "f-" + Math.random().toString(36).slice(2);
-  return [h("label", { for: id }, label), h("input.input", { id, ...attrs }), hint ? h("p.hint", hint) : null];
-}
+function input(attrs) { return h("input.input", attrs); }
 
 function renderSetup() {
-  const err = h("p.error", { role: "alert" });
-  const form = h("form.form", {
+  const err = h("p.note.warn", { role: "alert" });
+  const form = h("form", {
     onsubmit: async (ev) => {
       ev.preventDefault();
       const f = new FormData(form);
@@ -128,86 +207,87 @@ function renderSetup() {
       try { await api("POST", "setup", { code: f.get("code"), password: f.get("password") }); location.hash = "#storage"; route(); } catch (e) { err.textContent = e.message; }
     },
   },
-  field(t("setupCode"), { name: "code", required: true, autocomplete: "one-time-code", inputmode: "numeric", class: "input mono" }, t("setupCodeHint")),
-  field(t("password"), { name: "password", type: "password", required: true, minlength: 12, autocomplete: "new-password" }, t("passwordHint")),
-  field(t("passwordAgain"), { name: "again", type: "password", required: true, minlength: 12, autocomplete: "new-password" }),
-  h("button.button.primary", { type: "submit" }, t("setupButton")), err);
-  page().replaceChildren(h("div.section", h("h2", t("setupTitle")), h("p.muted", t("setupIntro")), form));
+  group([
+    fieldRow(t("setupCode"), input({ name: "code", required: true, autocomplete: "one-time-code", inputmode: "numeric", class: "input mono" }), t("setupCodeHint")),
+    fieldRow(t("password"), input({ name: "password", type: "password", required: true, minlength: 12, autocomplete: "new-password" }), t("passwordHint")),
+    fieldRow(t("passwordAgain"), input({ name: "again", type: "password", required: true, minlength: 12, autocomplete: "new-password" })),
+  ]), err, h("div.acts", h("button.button.primary", { type: "submit" }, t("setupButton"))));
+  show(h("h1", t("setupTitle")), intro(t("setupIntro")), form);
 }
 
 function renderSignIn() {
-  const err = h("p.error", { role: "alert" });
-  const form = h("form.form", {
+  const err = h("p.note.warn", { role: "alert" });
+  const form = h("form", {
     onsubmit: async (ev) => {
       ev.preventDefault();
       try { await api("POST", "login", { password: new FormData(form).get("password") }); route(); } catch (e) { err.textContent = e.message; }
     },
-  }, field(t("password"), { name: "password", type: "password", required: true, autocomplete: "current-password" }),
-  h("button.button.primary", { type: "submit" }, t("signIn")), err);
-  page().replaceChildren(h("div.section", h("h2", t("signInTitle")), h("p.muted", t("signInIntro")), form));
+  }, group(fieldRow(t("password"), input({ name: "password", type: "password", required: true, autocomplete: "current-password" }))), err,
+  h("div.acts", h("button.button.primary", { type: "submit" }, t("signIn"))));
+  show(h("h1", t("signInTitle")), intro(t("signInIntro")), form);
 }
+
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const empty = (text) => h("div.opt", h("span.grow", h("span.label.wrap.muted", text)));
+const pair = (n, b) => `${num(n)} · ${bytes(b)}`;
 
 // --- status ---------------------------------------------------------------------------------------------------
 
 async function renderStatus() {
   const s = await api("GET", "status");
   const c = s.counts, b = s.blobs || {};
-  const metric = (label, value) => h("div.metric", h("div.eyebrow", label), h("div.value", value));
   const ca = s.compressAttention || {};
   const errors = [...(s.folderErrors || []).map((f) => `${f.folder}: ${t("state" + cap(f.state))}`),
     ...(ca.stalled ? [t("compressStalled", { n: num(ca.stalled), since: when(ca.stalledSince) })] : []),
     ...(ca.untrackedTrash ? [t("compressUntracked", { n: num(ca.untrackedTrash) })] : []),
     ...(s.errors || []).slice().reverse().map((e) => `${when(e.at)} · ${e.route} · ${e.code || "internal"}`)];
-  const settingsErr = h("p.error", { role: "alert" });
-  const name = h("input.input", { value: s.settings.serverName, maxlength: 60 });
-  const url = h("input.input", { value: s.settings.publicUrl || location.origin, type: "url" });
-  const proxy = h("input", { type: "checkbox", checked: s.settings.adminViaProxy, disabled: !s.direct });
-  const pwErr = h("p.error", { role: "alert" });
-  const pwForm = h("form.form", {
+  const settingsErr = h("p.note.warn", { role: "alert" });
+  const name = input({ value: s.settings.serverName, maxlength: 60 });
+  const url = input({ value: s.settings.publicUrl || location.origin, type: "url" });
+  let proxy = s.settings.adminViaProxy;
+  const pwErr = h("p.note.warn", { role: "alert" });
+  const pwForm = h("form", {
     onsubmit: async (ev) => {
       ev.preventDefault();
       const f = new FormData(pwForm);
       try { await api("PUT", "password", { current: f.get("current"), password: f.get("password") }); pwForm.reset(); pwErr.textContent = ""; toast(t("saved")); } catch (e) { pwErr.textContent = e.message; }
     },
-  }, field(t("currentPassword"), { name: "current", type: "password", required: true, autocomplete: "current-password" }),
-  field(t("newPassword"), { name: "password", type: "password", required: true, minlength: 12, autocomplete: "new-password" }, t("passwordHint")),
-  h("button.button", { type: "submit" }, t("changePassword")), pwErr);
+  }, group([
+    fieldRow(t("currentPassword"), input({ name: "current", type: "password", required: true, autocomplete: "current-password" })),
+    fieldRow(t("newPassword"), input({ name: "password", type: "password", required: true, minlength: 12, autocomplete: "new-password" }), t("passwordHint")),
+    h("button.opt.brand.has-icon", { type: "submit" }, icon("key"), h("span.grow", h("span.label", t("changePassword")))),
+  ], { title: t("changePassword"), note: t("changePasswordHint") }), pwErr);
 
-  page().replaceChildren(
-    h("div.section",
-      h("div.section-head", h("h2", t("statusTitle")), s.indexing ? h("span.badge.warn", t("indexingNow")) : null),
-      s.storageConfigured ? null : h("p", h("span.badge.warn", t("backupNotSet"))),
-      h("div.metrics",
-        metric(t("photos"), num(c.photos)), metric(t("versions"), num(c.versions)), metric(t("devices"), num(c.devices)),
-        metric(t("originals"), `${num(b.originalCount)} · ${bytes(b.originalBytes)}`),
-        metric(t("previews"), `${num(b.previewCount)} · ${bytes(b.previewBytes)}`),
-        metric(t("nasFiles"), num(c.nasFiles)), metric(t("pendingUploads"), num(c.pendingUploads)))),
-    h("div.section", h("h2", t("recentErrors")),
-      errors.length ? h("div.list", errors.map((e) => h("div.row", icon("warning-circle"), h("div.main.mono", e)))) : h("p.muted", t("noErrors"))),
-    h("div.section", h("h2", t("settingsTitle")),
-      h("div.form",
-        h("label", t("serverName")), name,
-        h("label", t("publicUrl")), url, h("p.hint", t("publicUrlHint")),
-        h("label.switch", proxy, h("span", t("allowProxy"), h("p.hint", s.direct ? t("allowProxyHint") : t("allowProxyLocalOnly")))),
-        h("button.button.primary", {
-          onclick: async () => {
-            const body = { serverName: name.value, publicUrl: url.value };
-            if (s.direct) body.adminViaProxy = proxy.checked;
-            try { await api("PUT", "settings", body); settingsErr.textContent = ""; toast(t("saved")); } catch (e) { settingsErr.textContent = e.message; }
-          },
-        }, t("save")), settingsErr)),
-    h("div.section", h("h2", t("changePassword")), pwForm),
-    h("div.section", h("p.muted.mono", `${t("version")} ${s.version} · ${t("serverId")} ${s.serverId}`)));
+  show(
+    h("h1", t("statusTitle")), intro(t("statusIntro")),
+    group([
+      row(t("photos"), { value: num(c.photos) }), row(t("versions"), { value: num(c.versions) }), row(t("devices"), { value: num(c.devices) }),
+      row(t("originals"), { value: pair(b.originalCount, b.originalBytes) }), row(t("previews"), { value: pair(b.previewCount, b.previewBytes) }),
+      row(t("nasFiles"), { value: num(c.nasFiles) }), row(t("pendingUploads"), { value: num(c.pendingUploads) }),
+    ], { title: t("libraryTitle"), note: [s.indexing ? t("indexingNow") : null, s.storageConfigured ? null : t("backupNotSet")] }),
+    group(errors.length ? errors.map((e) => row(e, { icon: "warning-circle", tone: "warn", wrap: true, mono: true })) : empty(t("noErrors")), { title: t("recentErrors") }),
+    group([
+      fieldRow(t("serverName"), name),
+      fieldRow(t("publicUrl"), url, t("publicUrlHint")),
+      switchRow(t("allowProxy"), s.direct ? t("allowProxyHint") : t("allowProxyLocalOnly"), proxy, (on) => { proxy = on; }, { disabled: !s.direct }),
+      row(t("save"), {
+        icon: "check", tone: "brand",
+        onclick: async () => {
+          const body = { serverName: name.value, publicUrl: url.value };
+          if (s.direct) body.adminViaProxy = proxy;
+          try { await api("PUT", "settings", body); settingsErr.textContent = ""; toast(t("saved")); } catch (e) { settingsErr.textContent = e.message; }
+        },
+      }),
+    ], { title: t("settingsTitle"), note: t("settingsHint") }), settingsErr,
+    pwForm,
+    group([row(t("version"), { value: s.version }), row(t("serverId"), { value: s.serverId, monoValue: true })], { title: t("aboutTitle") }));
 }
-
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // --- devices ----------------------------------------------------------------------------------------------------
 
 async function renderDevices() {
   const { devices } = await api("GET", "devices");
   const status = await api("GET", "status");
-  const pairArea = h("div");
   // ADR 0017: devices (app installations) grouped by the physical device they run on.
   const groups = new Map();
   for (const d of [...devices].reverse()) {
@@ -220,62 +300,64 @@ async function renderDevices() {
     try { await api("POST", `devices/${encodeURIComponent(d.id)}/physical`, { physicalDeviceId: to || null }); route(); }
     catch (e) { toast(e.code === "conflict" ? t("moveSameApp") : e.message); route(); }
   };
-  const moveSelect = (d) => {
+  const appName = (d) => (d.app ? `${d.app[0].toUpperCase()}${d.app.slice(1)}` : null);
+  const title = (d) => [appName(d), d.name].filter(Boolean).join(" · ");
+  const deviceSheet = (d) => {
     const own = d.physicalDeviceId || d.id;
     const others = [...groups.entries()].filter(([id, ms]) => id !== own && ms.some((m) => !m.revokedAt));
-    if (!others.length && groups.get(own).length < 2) return null;
-    const sel = h("select.select.compact", { "aria-label": t("moveTo"), onchange: () => move(d, sel.value === "__own" ? "" : sel.value) },
-      h("option", { value: own, selected: true }, t("moveTo")),
-      others.map(([id, ms]) => h("option", { value: id }, groupName(ms))),
-      groups.get(own).length > 1 ? h("option", { value: "__own" }, t("moveOwn")) : null);
-    return sel;
+    const canMove = !d.revokedAt && (others.length || groups.get(own).length > 1);
+    sheet(title(d), [d.platform, d.appVersion].filter(Boolean).join(" · "), (close) => [
+      group([row(t("lastSync"), { value: when(d.lastSyncAt) }), row(t("added"), { value: when(d.createdAt) }),
+        d.revokedAt ? row(t("revoked"), { value: when(d.revokedAt) }) : null]),
+      canMove ? h("div", { role: "radiogroup" }, group([
+        choiceRow(groupName(groups.get(own)), true, close),
+        others.map(([id, ms]) => choiceRow(groupName(ms), false, () => { close(); move(d, id); })),
+        groups.get(own).length > 1 ? choiceRow(t("moveOwn"), false, () => { close(); move(d, ""); }) : null,
+      ], { title: t("moveTo"), note: t("moveHint") })) : null,
+      d.revokedAt ? null : group(row(t("revoke"), {
+        icon: "x", tone: "danger", act: "revoke",
+        onclick: () => { close(); confirmSheet(t("revokeTitle", { name: title(d) }), t("revokeConfirm"), t("revoke"), async () => {
+          try { await api("POST", `devices/${encodeURIComponent(d.id)}/revoke`); route(); } catch (e) { toast(e.message); }
+        }); },
+      }), { title: t("revokeGroup"), note: t("revokeHint") }),
+    ]);
   };
-  const appName = (d) => (d.app ? `${d.app[0].toUpperCase()}${d.app.slice(1)}` : null);
-  const deviceRow = (d) => h("div.row",
-    icon("device-mobile"),
-    h("div.main",
-      h("div.name", [appName(d), d.name].filter(Boolean).join(" · ")),
-      h("div.meta", [d.platform, d.appVersion].filter(Boolean).join(" · "), " · ", `${t("lastSync")}: ${when(d.lastSyncAt)}`, " · ", `${t("added")}: ${when(d.createdAt)}`)),
-    h("div.actions", d.revokedAt ? h("span.badge.idle", t("revoked")) : [moveSelect(d), h("button.button.danger", {
-      onclick: async () => {
-        if (!confirm(t("revokeConfirm"))) return;
-        try { await api("POST", `devices/${encodeURIComponent(d.id)}/revoke`); route(); } catch (e) { toast(e.message); }
-      },
-    }, t("revoke"))]));
+  const deviceRow = (d) => row(title(d), {
+    icon: "device-mobile", chevron: true, act: "device", onclick: () => deviceSheet(d),
+    sub: [[d.platform, d.appVersion].filter(Boolean).join(" · "), `${t("lastSync")}: ${when(d.lastSyncAt)}`].filter(Boolean).join(" · "),
+    badge: d.revokedAt ? h("span.badge.idle", t("revoked")) : null,
+  });
   const rows = [...groups.values()].reverse().map((members) => {
     const live = members.find((d) => !d.revokedAt) || members[0];
     const model = [live.manufacturer, live.model].filter(Boolean).join(" ");
-    return h("div.list",
-      h("div.group-head", h("span.eyebrow", t("physicalDevice")), h("span.name", groupName(members)), model ? h("span.muted", model) : null),
-      members.map(deviceRow));
+    return group(members.map(deviceRow), { title: [groupName(members), model].filter(Boolean).join(" · ") });
   });
-  const url = h("input.input", { type: "url", value: status.settings.publicUrl || location.origin });
+  const url = input({ type: "url", value: status.settings.publicUrl || location.origin });
   const startPair = async () => {
     try {
       const p = await api("POST", "pairings", { url: url.value });
-      const note = h("p.hint", t("pairExpires", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(new Date(p.expiresAt)) }));
-      pairArea.replaceChildren(h("div.pair",
-        h("img", { src: p.qr, alt: t("pairTitle"), width: 240, height: 240 }),
-        h("div.text", h("p", t("pairScan")), h("p.mono.muted", url.value), note,
-          h("button.button", { onclick: () => { timers.forEach(clearInterval); pairArea.replaceChildren(); } }, t("close")))));
+      const note = h("p.note", t("pairExpires", { time: new Intl.DateTimeFormat(lang, { timeStyle: "short" }).format(new Date(p.expiresAt)) }));
+      const close = sheet(t("pairTitle"), t("pairScan"), (close) => [
+        h("div.qr", h("img", { src: p.qr, alt: t("pairTitle"), width: 240, height: 240 })),
+        group(row(t("publicUrl"), { value: url.value, monoValue: true })), note,
+        h("div.acts", h("button.button", { type: "button", onclick: close }, t("close"))),
+      ]);
+      const stop = () => timers.forEach(clearInterval);
+      close.dialog.addEventListener("close", stop);
       timers.push(setInterval(async () => {
         try {
           const st = await api("GET", `pairings/${encodeURIComponent(p.id)}`);
-          if (st.used) { toast(t("pairDone", { name: st.deviceName || "" })); route(); }
-          else if (st.expired) { timers.forEach(clearInterval); note.textContent = t("pairExpired"); }
+          if (st.used) { stop(); close(); toast(t("pairDone", { name: st.deviceName || "" })); route(); }
+          else if (st.expired) { stop(); note.textContent = t("pairExpired"); }
         } catch { /* keep polling */ }
       }, 2000));
-    } catch (e) { pairArea.replaceChildren(h("p.error", e.message)); }
+    } catch (e) { toast(e.message); }
   };
-  page().replaceChildren(
-    h("div.section",
-      h("div.section-head", h("h2", t("devicesTitle"))),
-      h("p.muted", t("devicesIntro")),
-      rows.length ? h("div.groups", rows) : h("p.empty", t("noDevices"))),
-    h("div.section", h("h2", t("pairTitle")),
-      h("div.form", h("label", t("publicUrl")), url, h("p.hint", t("pairUrlHint")),
-        h("button.button.primary", { onclick: startPair, icon: "qr-code" }, t("showQr"))),
-      pairArea));
+  show(
+    h("h1", t("devicesTitle")), intro(t("devicesIntro")),
+    rows.length ? rows : group(empty(t("noDevices"))),
+    group([fieldRow(t("publicUrl"), url, t("pairUrlHint")), row(t("showQr"), { icon: "qr-code", tone: "brand", act: "pair", onclick: startPair })],
+      { title: t("pairTitle") }));
 }
 
 // --- storage ----------------------------------------------------------------------------------------------------
@@ -284,61 +366,58 @@ async function renderStorage() {
   const s = await api("GET", "storage");
   const b = s.blobs || {};
   const usedByServer = (b.originalBytes || 0) + (b.previewBytes || 0);
+  const bar = s.totalBytes ? h("div.bar", h("span")) : null;
+  if (bar) bar.firstChild.style.width = `${Math.round(((s.totalBytes - s.freeBytes) / s.totalBytes) * 100)}%`; // CSSOM: the CSP has no inline styles
   const current = s.backupRoot
-    ? h("div.list", h("div.row", icon("hard-drives"),
-      h("div.main", h("div.name.mono", s.backupRoot),
-        s.available ? null : h("span.badge.bad", t("unavailable")),
-        s.totalBytes ? [h("div.bar", h("span")), h("div.meta", t("free", { free: bytes(s.freeBytes), total: bytes(s.totalBytes) }), " · ", `${t("used")}: ${bytes(usedByServer)}`)] : null)))
-    : h("p", h("span.badge.warn", t("backupNotSet")));
-  const bar = current.querySelector?.(".bar > span");
-  if (bar && s.totalBytes) bar.style.width = `${Math.round(((s.totalBytes - s.freeBytes) / s.totalBytes) * 100)}%`;
-  const rows = (s.candidates || []).map((c) => h("div.row", icon("folder-simple"),
-    h("div.main", h("div.name.mono", c.path), h("div.meta", c.writable ? "" : t("readOnly") + " · ", c.totalBytes ? t("free", { free: bytes(c.freeBytes), total: bytes(c.totalBytes) }) : "")),
-    h("div.actions", c.path === s.backupRoot ? h("span.badge.ok", t("current")) : h("button.button", {
-      disabled: !c.writable || (s.locked && s.backupRoot),
-      onclick: async () => { try { await api("PUT", "storage", { path: c.path }); route(); } catch (e) { toast(e.message); } },
-    }, t("choose")))));
-  page().replaceChildren(
-    h("div.section", h("h2", t("storageTitle")), h("p.muted", t("storageIntro")), current,
-      s.locked && s.backupRoot ? h("p.hint", t("storageLocked")) : null),
+    ? group(row(s.backupRoot, {
+      icon: "hard-drives", mono: true, wrap: true,
+      sub: s.totalBytes ? `${t("free", { free: bytes(s.freeBytes), total: bytes(s.totalBytes) })} · ${t("used")}: ${bytes(usedByServer)}` : null,
+      badge: s.available ? null : h("span.badge.bad", t("unavailable")), extra: bar,
+    }), { title: t("current"), note: s.locked ? t("storageLocked") : null })
+    : group(row(t("backupNotSet"), { icon: "warning-circle", tone: "warn", wrap: true }), { title: t("current") });
+  const choose = (c) => confirmSheet(t("chooseTitle"), `${c.path}\n\n${t("chooseBody")}`, t("choose"), async () => {
+    try { await api("PUT", "storage", { path: c.path }); route(); } catch (e) { toast(e.message); }
+  }, { danger: false });
+  const rows = (s.candidates || []).map((c) => {
+    const isCurrent = c.path === s.backupRoot;
+    const usable = c.writable && !(s.locked && s.backupRoot) && !isCurrent;
+    return row(c.path, {
+      icon: "folder-simple", mono: true, wrap: true, onclick: usable ? () => choose(c) : null, chevron: usable,
+      sub: [c.writable ? "" : t("readOnly"), c.totalBytes ? t("free", { free: bytes(c.freeBytes), total: bytes(c.totalBytes) }) : ""].filter(Boolean).join(" · "),
+      badge: isCurrent ? h("span.badge.ok", t("current")) : null,
+    });
+  });
+  show(
+    h("h1", t("storageTitle")), intro(t("storageIntro")), current,
     s.previews ? renderPreviews(s.previews) : null,
     s.edits ? renderEdits(s.edits) : null,
-    h("div.section", h("h2", t("available")), rows.length ? h("div.list", rows) : h("p.empty", t("noCandidates"))));
+    group(rows.length ? rows : empty(t("noCandidates")), { title: t("available"), note: rows.length ? t("availableHint") : null }));
 }
 
 // Gallery previews (ADR 0015): what is made, its size, the queue.
 function renderPreviews(p) {
-  const metric = (label, value, hint) => h("div.metric", h("div.eyebrow", label), h("div.value", value), hint ? h("div.meta", hint) : null);
   const img = p.jobs.image || {}, proxy = p.jobs.proxy || {};
   const queued = (img.pending || 0) + (img.running || 0) + (proxy.pending || 0) + (proxy.running || 0);
   const failed = (img.failed || 0) + (proxy.failed || 0);
-  const errors = Object.entries(p.errors || {}).map(([e, n]) => h("div.row", icon("warning-circle"), h("div.main.mono", `${num(n)} · ${e}`)));
-  return h("div.section",
-    h("div.section-head", h("h2", t("previewsTitle")), p.toolsAvailable ? null : h("span.badge.warn", t("previewsNoTools"))),
-    h("p.muted", t("previewsIntro")),
-    h("div.metrics",
-      metric(t("previewsImages"), `${num(img.ready)} · ${bytes(img.bytes)}`, img.stale ? t("previewsStale", { n: num(img.stale) }) : null),
-      metric(t("previewsProxies"), `${num(proxy.ready)} · ${bytes(proxy.bytes)}`, proxy.stale ? t("previewsStale", { n: num(proxy.stale) }) : null),
-      metric(t("previewsQueue"), num(queued), t("previewsRunning", { n: num((img.running || 0) + (proxy.running || 0)) })),
-      metric(t("previewsFailed"), num(failed))),
-    h("p.meta.mono", p.dir, p.totalBytes ? ` · ${t("free", { free: bytes(p.freeBytes), total: bytes(p.totalBytes) })}` : ""),
-    errors.length ? h("div.list", errors) : null);
+  return group([
+    p.toolsAvailable ? null : row(t("previewsNoTools"), { icon: "warning-circle", tone: "warn" }),
+    row(t("previewsImages"), { value: pair(img.ready, img.bytes), sub: img.stale ? t("previewsStale", { n: num(img.stale) }) : null }),
+    row(t("previewsProxies"), { value: pair(proxy.ready, proxy.bytes), sub: proxy.stale ? t("previewsStale", { n: num(proxy.stale) }) : null }),
+    row(t("previewsQueue"), { value: num(queued), sub: t("previewsRunning", { n: num((img.running || 0) + (proxy.running || 0)) }) }),
+    row(t("previewsFailed"), { value: num(failed) }),
+    Object.entries(p.errors || {}).map(([e, n]) => row(`${num(n)} · ${e}`, { icon: "warning-circle", tone: "warn", mono: true, wrap: true })),
+  ], { title: t("previewsTitle"), note: [t("previewsIntro"), `${p.dir}${p.totalBytes ? ` · ${t("free", { free: bytes(p.freeBytes), total: bytes(p.totalBytes) })}` : ""}`] });
 }
 
 // Reveal's edited previews (ADR 0020): the uploads, the previews made from them.
 function renderEdits(e) {
-  const metric = (label, value, hint) => h("div.metric", h("div.eyebrow", label), h("div.value", value), hint ? h("div.meta", hint) : null);
   const st = e.stats || {};
-  return h("div.section",
-    h("h2", t("editsTitle")),
-    h("p.muted", t("editsIntro")),
-    h("div.metrics",
-      metric(t("editsCount"), num(st.edits || 0), t("editsItems", { n: num(st.items || 0), c: num(st.virtualCopies || 0) })),
-      metric(t("editsUploads"), `${num(st.images || 0)} · ${bytes(st.bytes || 0)}`),
-      metric(t("editsPreviews"), `${num(st.previews || 0)} · ${bytes(st.previewBytes || 0)}`,
-        st.pending ? t("editsPending", { n: num(st.pending) }) : null),
-      metric(t("previewsFailed"), num(st.failed || 0))),
-    h("p.meta.mono", e.dir, ` · ${bytes(e.diskBytes || 0)}`));
+  return group([
+    row(t("editsCount"), { value: num(st.edits || 0), sub: t("editsItems", { n: num(st.items || 0), c: num(st.virtualCopies || 0) }) }),
+    row(t("editsUploads"), { value: pair(st.images || 0, st.bytes || 0) }),
+    row(t("editsPreviews"), { value: pair(st.previews || 0, st.previewBytes || 0), sub: st.pending ? t("editsPending", { n: num(st.pending) }) : null }),
+    row(t("previewsFailed"), { value: num(st.failed || 0) }),
+  ], { title: t("editsTitle"), note: [t("editsIntro"), `${e.dir} · ${bytes(e.diskBytes || 0)}`] });
 }
 
 // --- NAS ---------------------------------------------------------------------------------------------------------
@@ -347,28 +426,29 @@ async function renderNas() {
   const s = await api("GET", "nas");
   const badge = (st) => h("span.badge." + ({ ready: "ok", indexing: "warn", pending: "idle", error: "bad", unavailable: "bad" }[st] || "idle"), t("state" + cap(st)));
   const indexedPaths = new Set(s.folders.map((f) => f.path));
-  const rows = s.folders.map((f) => h("div.row", icon("folder-simple"),
-    h("div.main", h("div.name", f.name), h("div.meta", h("span.mono", f.path), " · ", t("files", { n: num(f.fileCount) }), " · ", when(f.indexedAt))),
-    badge(f.state),
-    h("div.actions", h("button.button", {
-      onclick: async () => {
-        if (!confirm(t("removeConfirm"))) return;
+  const folderSheet = (f) => sheet(f.name, f.path, (close) => [
+    group([row(t("filesLabel"), { value: num(f.fileCount) }), row(t("indexedAt"), { value: when(f.indexedAt) }), row(t("stateLabel"), { badge: badge(f.state) })]),
+    group(row(t("remove"), {
+      icon: "x", tone: "danger", act: "remove",
+      onclick: () => { close(); confirmSheet(t("removeTitle", { name: f.name }), t("removeConfirm"), t("remove"), async () => {
         try { await api("DELETE", `nas/${encodeURIComponent(f.id)}`); route(); } catch (e) { toast(e.message); }
-      },
-    }, t("remove")))));
-  const candidates = (s.candidates || []).filter((c) => !indexedPaths.has(c.path)).map((c) => h("div.row", icon("folder-simple"),
-    h("div.main", h("div.name.mono", c.path), h("div.meta", c.writable ? "" : t("readOnly"))),
-    h("div.actions", h("button.button", {
-      icon: "plus",
-      onclick: async () => { try { await api("POST", "nas", { path: c.path }); route(); } catch (e) { toast(e.message); } },
-    }, t("add")))));
-  page().replaceChildren(
-    h("div.section",
-      h("div.section-head", h("h2", t("nasTitle")),
-        h("button.button", { icon: "arrows-clockwise", onclick: async () => { await api("POST", "nas/reindex"); toast(t("indexingNow")); setTimeout(route, 1500); } }, t("reindex"))),
-      h("p.muted", t("nasIntro")),
-      rows.length ? h("div.list", rows) : h("p.empty", t("noFolders"))),
-    h("div.section", h("h2", t("available")), candidates.length ? h("div.list", candidates) : h("p.empty", t("noCandidates"))));
+      }); },
+    }), { title: t("removeGroup"), note: t("removeConfirm") }),
+  ]);
+  const rows = s.folders.map((f) => row(f.name, {
+    icon: "folder-simple", chevron: true, act: "folder", onclick: () => folderSheet(f),
+    sub: `${f.path} · ${t("files", { n: num(f.fileCount) })} · ${when(f.indexedAt)}`, badge: badge(f.state),
+  }));
+  const candidates = (s.candidates || []).filter((c) => !indexedPaths.has(c.path)).map((c) => row(c.path, {
+    icon: "plus", tone: "brand", mono: true, wrap: true, sub: c.writable ? null : t("readOnly"),
+    onclick: async () => { try { await api("POST", "nas", { path: c.path }); route(); } catch (e) { toast(e.message); } },
+  }));
+  show(
+    h("h1", t("nasTitle")), intro(t("nasIntro")),
+    group([rows.length ? rows : empty(t("noFolders")),
+      row(t("reindex"), { icon: "arrows-clockwise", tone: "brand", sub: t("reindexHint"), onclick: async () => { await api("POST", "nas/reindex"); toast(t("indexingNow")); setTimeout(route, 1500); } })],
+    { title: t("indexed") }),
+    group(candidates.length ? candidates : empty(t("noCandidates")), { title: t("available"), note: candidates.length ? t("addHint") : null }));
   if (s.indexing || s.folders.some((f) => f.state === "indexing" || f.state === "pending")) timers.push(setInterval(route, 3000));
 }
 
@@ -376,64 +456,65 @@ async function renderNas() {
 
 async function renderBackup() {
   const s = await api("GET", "backup");
-  const metric = (label, value, hint) => h("div.metric", h("div.eyebrow", label), h("div.value", value), hint ? h("div.meta", hint) : null);
-  const keep = h("input", {
-    type: "checkbox", checked: s.keepNasCopies,
-    onchange: async () => { try { await api("PUT", "backup/settings", { keepNasCopies: keep.checked }); toast(t("saved")); } catch (e) { toast(e.message); route(); } },
-  });
   const phones = s.phones.map((p) => {
     const u = p.usage || {};
     const roots = p.roots.map((r) => {
       const st = r.stats || {};
       const state = r.stopped ? ["idle", "backupStopped"] : r.paused ? ["warn", "backupPaused"] : r.active ? ["ok", "backupActive"] : ["idle", "backupInactive"];
-      return h("div.row", icon("folder-simple"),
-        h("div.main", h("div.name.mono", (r.volume === "primary" ? "" : `SD card ${r.volume}/`) + (r.path || "/")),
-          h("div.meta", t("backupRootFiles", { n: num(st.files), stored: num(st.stored), nas: num(st.nas), waiting: num(st.waiting) }),
-            " · ", bytes(st.bytes), " · ", `${t("backupLastReport")}: ${when(r.lastReportAt)}`)),
-        h("span.badge." + state[0], t(state[1])));
+      return row((r.volume === "primary" ? "" : `SD card ${r.volume}/`) + (r.path || "/"), {
+        icon: "folder-simple", mono: true, badge: h("span.badge." + state[0], t(state[1])),
+        sub: `${t("backupRootFiles", { n: num(st.files), stored: num(st.stored), nas: num(st.nas), waiting: num(st.waiting) })} · ${bytes(st.bytes)} · ${t("backupLastReport")}: ${when(r.lastReportAt)}`,
+      });
     });
-    const rename = async () => {
-      const name = prompt(t("backupRenamePrompt"), p.folder);
-      if (!name || name === p.folder) return;
-      try { await api("PUT", `backup/${encodeURIComponent(p.physicalDeviceId)}/folder`, { folder: name }); route(); } catch (e) { toast(e.message); }
+    const rename = () => {
+      const name = input({ value: p.folder, maxlength: 120 });
+      sheet(t("backupRename"), p.name, (close) => [
+        group(fieldRow(t("backupFolder"), name), { note: t("backupRenamePrompt") }),
+        actions(close, t("save"), async () => {
+          if (!name.value || name.value === p.folder) return;
+          try { await api("PUT", `backup/${encodeURIComponent(p.physicalDeviceId)}/folder`, { folder: name.value }); route(); } catch (e) { toast(e.message); }
+        }, { danger: false }),
+      ]);
     };
-    const purge = async () => {
+    const purge = () => {
+      if (p.compressJournals) { toast(t("backupPurgeJournal")); return; }
       let msg = t("backupPurgeConfirm", { name: p.name, entries: num(u.entries) });
       if (u.pinned) msg += "\n\n" + t("backupPurgePinned", { pinned: num(u.pinned) });
       if (p.compressedKept) msg += "\n\n" + t("backupPurgeCompressed", { n: num(p.compressedKept) });
-      if (p.compressJournals) { toast(t("backupPurgeJournal")); return; }
       msg += "\n\n" + t("backupPurgeForeign", { folder: p.folder });
-      if (!confirm(msg)) return;
-      try {
-        const res = await api("POST", `backup/${encodeURIComponent(p.physicalDeviceId)}/purge`, { confirmPinned: u.pinned || 0, confirmCompressed: p.compressedKept || 0 });
-        toast(res.keptFiles ? t("backupPurgedKept", { n: num(res.keptFiles), folder: p.folder }) : t("backupPurged"));
-        route();
-      }
-      catch (e) { toast(e.message); route(); }
+      confirmSheet(t("backupPurge"), msg, t("backupPurge"), async () => {
+        try {
+          const res = await api("POST", `backup/${encodeURIComponent(p.physicalDeviceId)}/purge`, { confirmPinned: u.pinned || 0, confirmCompressed: p.compressedKept || 0 });
+          toast(res.keptFiles ? t("backupPurgedKept", { n: num(res.keptFiles), folder: p.folder }) : t("backupPurged"));
+          route();
+        } catch (e) { toast(e.message); route(); }
+      });
     };
-    return h("div.list",
-      h("div.group-head", h("span.eyebrow", t("physicalDevice")), h("span.name", p.name),
-        h("span.badge." + (p.live ? "ok" : "idle"), t(p.live ? "backupLive" : "backupNotLive"))),
-      h("div.row", icon("hard-drives"), h("div.main", h("div.meta", `${t("backupFolder")}: `, h("span.mono", p.folder))),
-        h("div.actions", h("button.button", { onclick: rename }, t("backupRename")), h("button.button.danger", { onclick: purge, icon: "trash" }, t("backupPurge")))),
-      h("div.metrics",
-        metric(t("backupOwn"), `${num(u.ownFiles)} · ${bytes(u.ownBytes)}`),
-        metric(t("backupShared"), `${num(u.sharedFiles)} · ${bytes(u.sharedBytes)}`, t("backupSharedHint")),
-        metric(t("backupNas"), `${num(u.nasFiles)} · ${bytes(u.nasBytes)}`),
-        metric(t("backupPinned"), num(u.pinned), u.pinned ? t("backupPinnedHint") : null),
-        metric(t("backupDeleted"), num(u.deletedFromPhone)),
-        metric(t("backupWaiting"), num(u.waiting))),
-      roots);
+    const manage = () => sheet(p.name, `${t("backupFolder")}: ${p.folder}`, (close) => [
+      group(row(t("backupRename"), { icon: "pencil-simple", sub: t("backupRenameHint"), act: "rename", onclick: () => { close(); rename(); } })),
+      group(row(t("backupPurge"), { icon: "trash", tone: "danger", act: "purge", onclick: () => { close(); purge(); } }),
+        { title: t("backupPurgeGroup"), note: t("backupPurgeHint", { folder: p.folder }) }),
+    ]);
+    return group([
+      row(p.folder, { icon: "hard-drives", mono: true, sub: t("backupFolder"), chevron: true, act: "phone", onclick: manage,
+        badge: h("span.badge." + (p.live ? "ok" : "idle"), t(p.live ? "backupLive" : "backupNotLive")) }),
+      row(t("backupOwn"), { value: pair(u.ownFiles, u.ownBytes) }),
+      row(t("backupShared"), { value: pair(u.sharedFiles, u.sharedBytes), sub: t("backupSharedHint") }),
+      row(t("backupNas"), { value: pair(u.nasFiles, u.nasBytes) }),
+      row(t("backupPinned"), { value: num(u.pinned), sub: u.pinned ? t("backupPinnedHint") : null }),
+      row(t("backupDeleted"), { value: num(u.deletedFromPhone) }),
+      row(t("backupWaiting"), { value: num(u.waiting) }),
+      roots,
+    ], { title: p.name });
   });
-  page().replaceChildren(
-    h("div.section",
-      h("div.section-head", h("h2", t("backupTitle"))),
-      h("p.muted", t("backupIntro")),
-      s.available ? null : h("p", h("span.badge.warn", t("backupNotSet"))),
-      s.lost ? h("p", h("span.badge.bad", t("backupLost", { n: num(s.lost) }))) : null,
-      phones.length ? h("div.groups", phones) : h("p.empty", t("backupNone"))),
-    h("div.section", h("h2", t("settingsTitle")),
-      h("div.form", h("label.switch", keep, h("span", t("backupKeepNas"), h("p.hint", t("backupKeepNasHint")))))));
+  show(
+    h("h1", t("backupTitle")), intro(t("backupIntro")),
+    s.available ? null : group(row(t("backupNotSet"), { icon: "warning-circle", tone: "warn", wrap: true })),
+    s.lost ? group(row(t("backupLost", { n: num(s.lost) }), { icon: "warning-circle", tone: "warn", wrap: true })) : null,
+    phones.length ? phones : group(empty(t("backupNone"))),
+    group(switchRow(t("backupKeepNas"), t("backupKeepNasHint"), s.keepNasCopies, async (on) => {
+      try { await api("PUT", "backup/settings", { keepNasCopies: on }); toast(t("saved")); } catch (e) { toast(e.message); route(); }
+    }), { title: t("settingsTitle") }));
 }
 
 // --- video compression (ADR 0025) ----------------------------------------------------------------------------------
@@ -450,78 +531,74 @@ async function renderCompress() {
   const g = s.gpu || {};
   const a = s.accounting || {};
   const att = s.attention || {};
-  const metric = (label, value, hint) => h("div.metric", h("div.eyebrow", label), h("div.value", value), hint ? h("div.meta", hint) : null);
   const save = async (body) => { try { await api("PUT", "compress/settings", body); toast(t("saved")); } catch (e) { toast(e.message); route(); } };
-  const pause = h("input", { type: "checkbox", checked: s.pauseWhileBusy, onchange: () => save({ pauseWhileBusy: pause.checked }) });
-  const av1 = h("input", { type: "checkbox", checked: s.offerAv1, onchange: () => save({ offerAv1: av1.checked }) });
-  const windowOn = h("input", { type: "checkbox", checked: !!s.window });
-  const windowText = h("input.input.mono", { value: s.window || "01:00-08:00", maxlength: 11, disabled: !s.window });
-  windowOn.addEventListener("change", () => { windowText.disabled = !windowOn.checked; save({ window: windowOn.checked ? windowText.value : "" }); });
+  const windowText = input({ value: s.window || "01:00-08:00", maxlength: 11, disabled: !s.window, class: "input mono" });
   windowText.addEventListener("change", () => save({ window: windowText.value }));
-  const days = h("input.input", { type: "number", min: 1, max: 3650, value: s.trashDays });
+  const days = input({ type: "number", min: 1, max: 3650, value: s.trashDays });
   days.addEventListener("change", () => save({ trashDays: Number(days.value) }));
   const reason = (r) => t("compressReason_" + r) === "compressReason_" + r ? r : t("compressReason_" + r);
   const counts = (m) => Object.entries(m || {}).map(([k, v]) => `${reason(k)}: ${num(v)}`).join(" · ") || "—";
-  const jobs = (s.jobs || []).map((j) => h("div.row", icon(j.auto ? "arrows-clockwise" : "folder-simple"),
-    h("div.main", h("div.name", j.name || (j.auto ? t("compressAuto") : t("compressJob")), " · ", j.profile),
-      h("div.meta", `${when(j.createdAt)} · ${t("compressDone", { done: num(j.progress.done), all: num(j.progress.done + j.progress.toDo) })} · `,
-        `${t("compressSaved")}: ${bytes(j.bytes.saved)} · ${t("compressInTrash")}: ${bytes(j.bytes.inTrash)}`)),
-    h("span.badge." + (j.state === "active" ? "ok" : j.state === "paused" ? "warn" : "idle"), t("compressJob_" + j.state))));
-  const items = (s.items || []).map((it) => h("div.row", icon("folder-simple"),
-    h("div.main", h("div.name.mono", it.name || it.itemId),
-      h("div.meta", [it.state, it.reason ? reason(it.reason) : null, it.outSize ? `${bytes(it.size)} → ${bytes(it.outSize)}` : bytes(it.size),
-        it.q ? `cq ${it.q}` : null, it.vmaf ? `VMAF ${it.vmaf.mean} (${it.vmaf.mode})` : null, it.decoder || null].filter(Boolean).join(" · "))),
-    it.logAvailable ? h("div.actions", h("a.button", { href: `api/compress/items/${encodeURIComponent(it.id)}/log`, target: "_blank", rel: "noopener" }, t("compressLog"))) : null));
-  const force = async (it) => {
+  const ok = (yes) => h("span.badge." + (yes ? "ok" : "warn"), t(yes ? "compressAvailable" : "compressUnavailable"));
+  const jobs = (s.jobs || []).map((j) => row(`${j.name || (j.auto ? t("compressAuto") : t("compressJob"))} · ${j.profile}`, {
+    icon: j.auto ? "arrows-clockwise" : "folder-simple",
+    sub: `${when(j.createdAt)} · ${t("compressDone", { done: num(j.progress.done), all: num(j.progress.done + j.progress.toDo) })} · ${t("compressSaved")}: ${bytes(j.bytes.saved)} · ${t("compressInTrash")}: ${bytes(j.bytes.inTrash)}`,
+    badge: h("span.badge." + (j.state === "active" ? "ok" : j.state === "paused" ? "warn" : "idle"), t("compressJob_" + j.state)),
+  }));
+  const items = (s.items || []).map((it) => row(it.name || it.itemId, {
+    icon: it.logAvailable ? "file-text" : null, mono: true,
+    href: it.logAvailable ? `api/compress/items/${encodeURIComponent(it.id)}/log` : null, newTab: it.logAvailable,
+    sub: [it.state, it.reason ? reason(it.reason) : null, it.outSize ? `${bytes(it.size)} → ${bytes(it.outSize)}` : bytes(it.size),
+      it.q ? `cq ${it.q}` : null, it.vmaf ? `VMAF ${it.vmaf.mean} (${it.vmaf.mode})` : null, it.decoder || null].filter(Boolean).join(" · "),
+  }));
+  const force = (it) => {
     const name = it.name || it.itemId;
     const msg = it.state === "ready" ? t("compressForceReady", { name }) : t("compressForceRestore", { name, days: num(s.trashDays) });
-    if (!confirm(msg)) return;
-    try { await api("POST", `compress/items/${encodeURIComponent(it.id)}/force-cancel`); toast(t("compressForced")); }
-    catch (e) { toast(e.message); }
-    route();
+    confirmSheet(t("compressForceTitle", { name }), msg, t("compressForce"), async () => {
+      try { await api("POST", `compress/items/${encodeURIComponent(it.id)}/force-cancel`); toast(t("compressForced")); }
+      catch (e) { toast(e.message); }
+      route();
+    });
   };
-  const waiting = (s.waiting || []).map((it) => h("div.row", icon("warning-circle"),
-    h("div.main", h("div.name.mono", it.name || it.itemId),
-      h("div.meta", [it.state, it.direction || null, it.stalledAt ? `${t("compressOldest")}: ${when(it.stalledAt)}` : null].filter(Boolean).join(" · "))),
-    h("div.actions", h("button.button", { onclick: () => force(it) }, t("compressForce")))));
-  page().replaceChildren(
-    h("div.section",
-      h("div.section-head", h("h2", t("compressTitle")),
-        h("button.button", { icon: "arrows-clockwise", onclick: async () => { await api("POST", "compress/detect").catch(() => {}); route(); } }, t("compressCheck"))),
-      h("p.muted", t("compressIntro")),
-      s.feature ? h("p", h("span.badge.ok", t("compressFeatureOn"))) : h("p", h("span.badge.warn", t("compressFeatureOff", {
-        why: targetWhy(s.featureReason || g.reason || "no_gpu") }))),
-      h("p.hint", t("compressHoardRule")),
-      att.stalled ? h("p", h("span.badge.bad", t("compressStalled", { n: num(att.stalled), since: when(att.stalledSince) }))) : null,
-      att.untrackedTrash ? h("p", h("span.badge.bad", t("compressUntracked", { n: num(att.untrackedTrash) }))) : null,
-      h("div.list",
-        h("div.row", icon(g.available ? "check" : "warning-circle"), h("div.main",
-          h("div.name", g.available ? `${g.gpu || "GPU"} · ${t("compressDriver")} ${g.driver || "?"}` : t("compressNoGpu_" + (g.reason || "no_gpu"))),
-          h("div.meta", `${t("compressCodecs")}: ${(g.codecs || []).join(", ") || "—"} · VMAF ${g.vmaf ? "✓" : "✗"} · CUDA ${g.cudaDecode ? "✓" : "✗"} · exiftool ${g.exiftool ? "✓" : "✗"} · ${t("compressChecked")} ${when(g.checkedAt)}`)),
-          h("span.badge." + (g.available ? "ok" : "warn"), t(g.available ? "compressAvailable" : "compressUnavailable"))),
-        h("div.row", icon("hard-drives"), h("div.main", h("div.name", t("compressWriteMount")), h("div.meta", t(s.nasWrite ? "compressWriteMountOk" : "compressWriteMountMissing"))),
-          h("span.badge." + (s.nasWrite ? "ok" : "idle"), t(s.nasWrite ? "compressAvailable" : "compressUnavailable"))),
-        ...["nas", "phone", "backup"].map((k) => {
-          const tg = (s.targets || {})[k] || {};
-          return h("div.row", icon(tg.ok ? "check" : "warning-circle"), h("div.main", h("div.name", t("compressTarget_" + k)),
-            h("div.meta", tg.ok ? t("compressTargetOk") : targetWhy(tg.reason))),
-            h("span.badge." + (tg.ok ? "ok" : "warn"), t(tg.ok ? "compressAvailable" : "compressUnavailable")));
-        })),
-      h("div.metrics",
-        metric(t("compressSessions"), num(s.sessions)),
-        metric(t("compressSaved"), bytes(a.saved)),
-        metric(t("compressInTrash"), `${num(a.inTrash)} · ${bytes(a.inTrashBytes)}`, a.oldestInTrash ? `${t("compressOldest")}: ${when(a.oldestInTrash)}` : null),
-        metric(t("compressGpuTime"), `${num(Math.round((a.gpuMs || 0) / 60000))} min`)),
-      h("p.muted", `${t("compressSkipped")}: ${counts(a.skipped)}`), h("p.muted", `${t("compressFailed")}: ${counts(a.failed)}`)),
-    h("div.section", h("h2", t("settingsTitle")),
-      h("div.form",
-        h("label.switch", pause, h("span", t("compressPause"), h("p.hint", t("compressPauseHint")))),
-        h("label.switch", windowOn, h("span", t("compressWindow"), h("p.hint", t("compressWindowHint")))), windowText,
-        h("label.switch", av1, h("span", t("compressAv1"), h("p.hint", t("compressAv1Hint")))),
-        h("label", t("compressTrashDays")), days, h("p.hint", t("compressTrashDaysHint")))),
-    ...(waiting.length ? [h("div.section", h("h2", t("compressWaiting")), h("p.hint", t("compressWaitingHint")), h("div.list", waiting))] : []),
-    h("div.section", h("h2", t("compressJobs")), jobs.length ? h("div.list", jobs) : h("p.empty", t("compressNoJobs"))),
-    h("div.section", h("h2", t("compressItems")), items.length ? h("div.list", items) : h("p.empty", t("compressNoJobs"))));
+  const waiting = (s.waiting || []).map((it) => row(it.name || it.itemId, {
+    icon: "warning-circle", tone: "warn", mono: true, chevron: true, act: "force", onclick: () => force(it),
+    sub: [it.state, it.direction || null, it.stalledAt ? `${t("compressOldest")}: ${when(it.stalledAt)}` : null].filter(Boolean).join(" · "),
+  }));
+  show(
+    h("h1", t("compressTitle")), intro(t("compressIntro")),
+    group([
+      row(s.feature ? t("compressFeatureOn") : t("compressFeatureOff", { why: targetWhy(s.featureReason || g.reason || "no_gpu") }),
+        { icon: s.feature ? "check" : "warning-circle", tone: s.feature ? null : "warn", wrap: true }),
+      att.stalled ? row(t("compressStalled", { n: num(att.stalled), since: when(att.stalledSince) }), { icon: "warning-circle", tone: "warn", wrap: true }) : null,
+      att.untrackedTrash ? row(t("compressUntracked", { n: num(att.untrackedTrash) }), { icon: "warning-circle", tone: "warn", wrap: true }) : null,
+      row(g.available ? `${g.gpu || "GPU"} · ${t("compressDriver")} ${g.driver || "?"}` : t("compressNoGpu_" + (g.reason || "no_gpu")), {
+        wrap: true, badge: ok(g.available),
+        sub: `${t("compressCodecs")}: ${(g.codecs || []).join(", ") || "—"} · VMAF ${g.vmaf ? "✓" : "✗"} · CUDA ${g.cudaDecode ? "✓" : "✗"} · exiftool ${g.exiftool ? "✓" : "✗"} · ${t("compressChecked")} ${when(g.checkedAt)}`,
+      }),
+      row(t("compressWriteMount"), { wrap: true, sub: t(s.nasWrite ? "compressWriteMountOk" : "compressWriteMountMissing"), badge: ok(s.nasWrite) }),
+      ["nas", "phone", "backup"].map((k) => {
+        const tg = (s.targets || {})[k] || {};
+        return row(t("compressTarget_" + k), { wrap: true, sub: tg.ok ? t("compressTargetOk") : targetWhy(tg.reason), badge: ok(tg.ok) });
+      }),
+      row(t("compressCheck"), { icon: "arrows-clockwise", tone: "brand", onclick: async () => { await api("POST", "compress/detect").catch(() => {}); route(); } }),
+    ], { title: t("compressServerTitle"), note: t("compressHoardRule") }),
+    group([
+      row(t("compressSessions"), { value: num(s.sessions) }),
+      row(t("compressSaved"), { value: bytes(a.saved) }),
+      row(t("compressInTrash"), { value: pair(a.inTrash, a.inTrashBytes), sub: a.oldestInTrash ? `${t("compressOldest")}: ${when(a.oldestInTrash)}` : null }),
+      row(t("compressGpuTime"), { value: `${num(Math.round((a.gpuMs || 0) / 60000))} min` }),
+      row(t("compressSkipped"), { sub: counts(a.skipped) }),
+      row(t("compressFailed"), { sub: counts(a.failed) }),
+    ], { title: t("compressTotalsTitle") }),
+    group([
+      switchRow(t("compressPause"), t("compressPauseHint"), s.pauseWhileBusy, (on) => save({ pauseWhileBusy: on })),
+      switchRow(t("compressWindow"), t("compressWindowHint"), !!s.window, (on) => { windowText.disabled = !on; save({ window: on ? windowText.value : "" }); }),
+      fieldRow(t("compressWindowTimes"), windowText),
+      switchRow(t("compressAv1"), t("compressAv1Hint"), s.offerAv1, (on) => save({ offerAv1: on })),
+      fieldRow(t("compressTrashDays"), days, t("compressTrashDaysHint")),
+    ], { title: t("settingsTitle") }),
+    waiting.length ? group(waiting, { title: t("compressWaiting"), note: t("compressWaitingHint") }) : null,
+    group(jobs.length ? jobs : empty(t("compressNoJobs")), { title: t("compressJobs") }),
+    group(items.length ? items : empty(t("compressNoJobs")), { title: t("compressItems") }));
   if ((s.jobs || []).some((j) => j.state === "active" && j.progress.toDo > 0)) timers.push(setInterval(route, 5000));
 }
 

@@ -3,23 +3,22 @@ import {
   ArrowCounterClockwiseIcon,
   ArrowsInIcon,
   CaretDownIcon,
-  CaretRightIcon,
-  DeviceMobileIcon,
+  DotsThreeIcon,
   FilmStripIcon,
-  FolderSimpleIcon,
   ImageIcon,
   LockSimpleIcon,
   PaintBrushIcon,
   TrashIcon,
   XIcon,
 } from "@phosphor-icons/react"
+import type { TFunction } from "i18next"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { ConfirmSheet, DestructiveButton, Group, GroupedPage, Intro, ListRow, Sheet, SheetActions, SwitchRow } from "@/components/grouped"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Spinner } from "@/components/ui/spinner"
 import { listTrash, refreshCompress, type TrashEntry, trashSaves, useCompress } from "@/lib/compress"
@@ -39,7 +38,7 @@ import {
   type UnitRef,
   unitsOf,
 } from "@/lib/trash"
-import { Confirm } from "../compress/parts"
+import { cn } from "@/lib/utils"
 
 type Pending = { kind: "delete" | "empty"; units: UnitRef[]; count: number; size: number } | null
 
@@ -62,6 +61,7 @@ export function TrashPage() {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [pending, setPending] = useState<Pending>(null)
   const [busy, setBusy] = useState(false)
+  const [menu, setMenu] = useState<TrashGroup | null>(null)
 
   // Loaded on open, after this page's own actions and on Refresh only, one load at a time (0.15.0: no polling; the
   // whole trash, page after page, used to be fetched on every compression poll and on a timer).
@@ -174,7 +174,7 @@ export function TrashPage() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {selected.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-3" role="toolbar" aria-label={t("select.toolbar")} data-testid="trash-toolbar">
+        <div className="mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 md:mx-4" role="toolbar" aria-label={t("select.toolbar")} data-testid="trash-toolbar">
           <Button variant="ghost" size="icon" onClick={() => setChosen(new Set())} aria-label={t("select.clear")}>
             <XIcon />
           </Button>
@@ -198,63 +198,62 @@ export function TrashPage() {
           </Button>
         </div>
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-testid="trash">
-        <div className="flex flex-wrap items-end gap-3 border-b px-4 py-4 md:px-6">
-          <div className="min-w-0">
-            <p className="eyebrow">{t("trash.eyebrow")}</p>
-            <h1 className="text-lg font-semibold">{t("trash.title")}</h1>
-            <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-testid="trash-totals">
-              {t("trash.totals", { count: figures.count, formatted: formatNumber(figures.count, lang), size: formatBytes(figures.size, lang) })}
-              {" · "}
-              {t("trash.autoEmpty", { count: trashDays })}
-            </p>
-          </div>
-          <Button variant="ghost" className="ml-auto" disabled={busy} onClick={load} data-testid="trash-refresh">
-            <ArrowClockwiseIcon data-icon="inline-start" />
-            {t("trash.refresh")}
-          </Button>
-          {figures.count > 0 && (
-            <Button
-              variant="outline"
-              className="text-destructive"
-              disabled={busy}
-              onClick={() => setPending({ kind: "empty", units: [], ...figures })}
-              data-testid="trash-empty"
-            >
-              <TrashIcon data-icon="inline-start" />
-              {t("trash.empty")}
-            </Button>
-          )}
-        </div>
+      <GroupedPage testId="trash">
+        <h1 className="mx-0.5 mb-1 text-lg font-semibold">{t("trash.title")}</h1>
+        <Intro>{t("trash.intro")}</Intro>
+
+        <Group footnote={t("trash.autoEmptyNote", { count: trashDays })}>
+          <ListRow
+            title={t("trash.total")}
+            value={<span data-testid="trash-totals">{t("trash.totals", { count: figures.count, formatted: formatNumber(figures.count, lang), size: formatBytes(figures.size, lang) })}</span>}
+          />
+          <ListRow icon={ArrowClockwiseIcon} tone="brand" title={t("trash.refresh")} subtitle={t("trash.refreshHint")} disabled={busy} onClick={load} testId="trash-refresh" />
+        </Group>
 
         {days.map((d) => (
-          <section key={d.day} className="border-b" aria-label={d.day} data-testid="trash-day" data-day={d.day}>
-            <div className="flex flex-wrap items-baseline gap-2 px-4 pt-4 pb-2 md:px-6">
-              <h2 className="eyebrow">{formatDay(d.day, lang)}</h2>
-              <span className="text-sm text-muted-foreground tabular-nums">
-                {t("trash.groupCount", { count: d.shots, formatted: formatNumber(d.shots, lang), size: formatBytes(d.size, lang) })}
-              </span>
-            </div>
-            <ul>
-              {d.groups.map((g) => (
-                <GroupRow
-                  key={g.key}
-                  group={g}
-                  open={open.has(g.key)}
-                  onToggle={() => setOpen((prev) => toggleSet(prev, g.key))}
-                  chosen={chosen}
-                  onChoose={toggle}
-                  busy={busy}
-                  onRestore={() => void restore(g.units)}
-                  onDelete={() => setPending({ kind: "delete", units: g.units, count: g.shots.length - g.held, size: groupFreeable(g) })}
-                />
-              ))}
-            </ul>
-          </section>
+          <Group
+            key={d.day}
+            title={formatDay(d.day, lang)}
+            footnote={t("trash.groupCount", { count: d.shots, formatted: formatNumber(d.shots, lang), size: formatBytes(d.size, lang) })}
+            testId="trash-day"
+            data-day={d.day}
+          >
+            {d.groups.map((g) => (
+              <GroupRow
+                key={g.key}
+                group={g}
+                open={open.has(g.key)}
+                onToggle={() => setOpen((prev) => toggleSet(prev, g.key))}
+                chosen={chosen}
+                onChoose={toggle}
+                onMenu={() => setMenu(g)}
+              />
+            ))}
+          </Group>
         ))}
-      </div>
 
-      <Confirm
+        {figures.count > 0 && (
+          <Group title={t("trash.emptyGroup")} footnote={t("trash.emptyGroupHint")}>
+            <ListRow icon={TrashIcon} tone="danger" title={t("trash.empty")} disabled={busy} onClick={() => setPending({ kind: "empty", units: [], ...figures })} testId="trash-empty" />
+          </Group>
+        )}
+      </GroupedPage>
+
+      <GroupSheet
+        group={menu}
+        busy={busy}
+        onClose={() => setMenu(null)}
+        onRestore={(g) => {
+          setMenu(null)
+          void restore(g.units)
+        }}
+        onDelete={(g) => {
+          setMenu(null)
+          setPending({ kind: "delete", units: g.units, count: g.shots.length - g.held, size: groupFreeable(g) })
+        }}
+      />
+
+      <ConfirmSheet
         open={pending?.kind === "delete"}
         title={t("trash.deleteTitle", { count: pending?.count ?? 0 })}
         body={t("trash.deleteBody", { count: pending?.count ?? 0, size: formatBytes(pending?.size ?? 0, lang) })}
@@ -314,73 +313,111 @@ function formatDay(day: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)))
 }
 
+function placeOf(g: TrashGroup, t: TFunction) {
+  return g.source === "server" ? t("trash.serverPlace", { device: g.device || t("compress.backup.phone") }) : g.folderName || t("trash.nasFolder")
+}
+
+/** A place of a day: select all of it, open its shots under it, its ⋯ sheet (Restore, Delete permanently). */
 function GroupRow({
   group: g,
   open,
   onToggle,
   chosen,
   onChoose,
-  busy,
-  onRestore,
-  onDelete,
+  onMenu,
 }: {
   group: TrashGroup
   open: boolean
   onToggle: () => void
   chosen: ReadonlySet<string>
   onChoose: (keys: string[], on: boolean) => void
-  busy: boolean
-  onRestore: () => void
-  onDelete: () => void
+  onMenu: () => void
 }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const keys = g.units.map(refKey)
   const all = keys.length > 0 && keys.every((k) => chosen.has(k))
   const some = keys.some((k) => chosen.has(k))
-  const Icon = g.source === "server" ? DeviceMobileIcon : FolderSimpleIcon
-  const place = g.source === "server" ? t("trash.serverPlace", { device: g.device || t("compress.backup.phone") }) : g.folderName || t("trash.nasFolder")
+  const place = placeOf(g, t)
   return (
-    <li className="border-t first:border-t-0" data-testid="trash-group" data-source={g.source}>
-      <div className="flex flex-wrap items-center gap-3 px-4 py-2.5 md:px-6">
-        {keys.length > 0 ? (
-          <Checkbox checked={all ? true : some ? "indeterminate" : false} onCheckedChange={(v) => onChoose(keys, v === true)} aria-label={t("trash.selectGroup", { place })} />
-        ) : (
-          <span className="size-4" />
-        )}
-        <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={onToggle} aria-expanded={open} data-testid="trash-group-toggle">
-          {open ? <CaretDownIcon className="size-4 shrink-0" /> : <CaretRightIcon className="size-4 shrink-0" />}
-          <Icon className="size-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate">
-            <span className="font-medium">{place}</span>
-            {g.dir && <span className="font-mono text-[0.8125rem] text-muted-foreground"> / {g.dir}</span>}
-          </span>
-        </button>
-        <span className="text-sm text-muted-foreground tabular-nums" data-testid="trash-group-count">
-          {t("trash.groupCount", { count: g.shots.length, formatted: formatNumber(g.shots.length, lang), size: formatBytes(g.size, lang) })}
-          {g.held > 0 && ` · ${t("trash.heldCount", { count: g.held })}`}
+    <div data-testid="trash-group" data-source={g.source} data-icon-row="">
+      <div className="flex min-h-12 items-center gap-3 pr-1.5 pl-[15px]">
+        <span className="grid size-5 shrink-0 place-items-center">
+          {keys.length > 0 && (
+            <Checkbox checked={all ? true : some ? "indeterminate" : false} onCheckedChange={(v) => onChoose(keys, v === true)} aria-label={t("trash.selectGroup", { place })} />
+          )}
         </span>
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-3 self-stretch py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          onClick={onToggle}
+          aria-expanded={open}
+          data-testid="trash-group-toggle"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-[0.9375rem]">
+              <span className="font-medium">{place}</span>
+              {g.dir && <span className="font-mono text-[0.8125rem] text-muted-foreground"> / {g.dir}</span>}
+            </span>
+            <span className="text-[0.8125rem] text-muted-foreground tabular-nums" data-testid="trash-group-count">
+              {t("trash.groupCount", { count: g.shots.length, formatted: formatNumber(g.shots.length, lang), size: formatBytes(g.size, lang) })}
+              {g.held > 0 && ` · ${t("trash.heldCount", { count: g.held })}`}
+            </span>
+          </span>
+          <CaretDownIcon className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden />
+        </button>
         {g.units.length > 0 && (
-          <div className="flex gap-1.5">
-            <Button variant="ghost" size="sm" disabled={busy} onClick={onRestore} data-testid="trash-group-restore">
-              <ArrowCounterClockwiseIcon data-icon="inline-start" />
-              {t("trash.restore")}
-            </Button>
-            <Button variant="ghost" size="sm" className="text-destructive" disabled={busy} onClick={onDelete} data-testid="trash-group-delete">
-              <TrashIcon data-icon="inline-start" />
-              {t("trash.deletePermanently")}
-            </Button>
-          </div>
+          <Button variant="ghost" size="icon" onClick={onMenu} aria-label={t("trash.groupMenu", { place })} data-testid="trash-group-menu">
+            <DotsThreeIcon weight="bold" />
+          </Button>
         )}
       </div>
       {open && (
-        <ul className="border-t bg-muted/30">
+        <div className="border-t bg-muted/30 [&>*+*]:border-t">
           {g.shots.map((e) => (
             <EntryRow key={e.id} entry={e} group={g} chosen={chosen} onChoose={onChoose} />
           ))}
-        </ul>
+        </div>
       )}
-    </li>
+    </div>
+  )
+}
+
+/** A place's actions: Restore, then Delete permanently alone in the last group. */
+function GroupSheet({
+  group: g,
+  busy,
+  onClose,
+  onRestore,
+  onDelete,
+}: {
+  group: TrashGroup | null
+  busy: boolean
+  onClose: () => void
+  onRestore: (g: TrashGroup) => void
+  onDelete: (g: TrashGroup) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const lang = i18n.language
+  return (
+    <Sheet
+      open={!!g}
+      onClose={onClose}
+      title={g ? placeOf(g, t) + (g.dir ? ` / ${g.dir}` : "") : ""}
+      subtitle={g ? t("trash.groupCount", { count: g.shots.length, formatted: formatNumber(g.shots.length, lang), size: formatBytes(g.size, lang) }) : null}
+      testId="trash-group-sheet"
+    >
+      {g && (
+        <>
+          <Group>
+            <ListRow icon={ArrowCounterClockwiseIcon} title={t("trash.restore")} subtitle={t("trash.restoreHint")} disabled={busy} onClick={() => onRestore(g)} testId="trash-group-restore" />
+          </Group>
+          <Group title={t("trash.deleteGroup")} footnote={t("trash.deleteGroupHint")}>
+            <ListRow icon={TrashIcon} tone="danger" title={t("trash.deletePermanently")} disabled={busy} onClick={() => onDelete(g)} testId="trash-group-delete" />
+          </Group>
+        </>
+      )}
+    </Sheet>
   )
 }
 
@@ -392,7 +429,7 @@ function EntryRow({ entry: e, group: g, chosen, onChoose }: { entry: TrashEntry;
   const held = !!unit?.held
   const Icon = e.kind === "video" ? FilmStripIcon : ImageIcon
   return (
-    <li className="flex gap-3 border-b px-4 py-2.5 last:border-b-0 md:pl-12" data-testid="trash-entry" data-name={e.name}>
+    <div className="flex gap-3 py-2.5 pr-[15px] pl-[47px]" data-testid="trash-entry" data-name={e.name}>
       {held ? (
         <LockSimpleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-label={t("compress.trash.held")} />
       ) : (
@@ -429,7 +466,7 @@ function EntryRow({ entry: e, group: g, chosen, onChoose }: { entry: TrashEntry;
           <p className="text-sm text-muted-foreground">{t("trash.until", { date: formatDateTime(unit.purgeAfter, lang) })}</p>
         ) : null}
       </div>
-    </li>
+    </div>
   )
 }
 
@@ -447,60 +484,56 @@ function EmptyDialog({ open, entries, onClose, onEmpty }: { open: boolean; entri
   const chosen = groups.filter((x) => !off.has(x.g)).map((x) => x.g)
   const total = emptyFigures(entries, chosen)
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent showCloseButton={false} data-testid="empty-dialog">
-        <DialogHeader>
-          <DialogTitle className="text-lg">{t("trash.emptyTitleConfirm")}</DialogTitle>
-          <DialogDescription className="text-[0.9375rem]">{t("trash.emptyChoose")}</DialogDescription>
-        </DialogHeader>
-        <ul className="flex flex-col gap-3">
-          {groups.map(({ g, count, size }) => (
-            <li key={g} className="flex items-start gap-3" data-testid="empty-group" data-group={g}>
-              <Checkbox
-                id={`empty-${g}`}
-                checked={!off.has(g)}
-                onCheckedChange={(v) => setOff((prev) => { const n = new Set(prev); if (v === true) n.delete(g); else n.add(g); return n })}
-                className="mt-0.5"
-              />
-              <label htmlFor={`empty-${g}`} className="flex flex-col">
-                <span className="font-medium">{t(`trash.group.${g}`)}</span>
-                <span className="text-sm text-muted-foreground tabular-nums">
-                  {t("trash.groupCount", { count, formatted: formatNumber(count, lang), size: formatBytes(size, lang) })}
-                  {" · "}
-                  {t(`trash.groupHint.${g}`)}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <p className="text-[0.9375rem]" data-testid="empty-total">
-          {total.count > 0
-            ? t("trash.emptyBody", { count: total.count, formatted: formatNumber(total.count, lang), size: formatBytes(total.size, lang) })
-            : t("trash.emptyNone")}
-        </p>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t("compress.close")}
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={busy || total.count === 0}
-            data-testid="empty-action"
-            onClick={async () => {
-              setBusy(true)
-              try {
-                await onEmpty(chosen)
-              } finally {
-                setBusy(false)
-                onClose()
+    <Sheet open={open} onClose={onClose} title={t("trash.emptyTitleConfirm")} subtitle={t("trash.emptyChoose")} testId="empty-dialog">
+      <Group
+        title={t("trash.emptyWhat")}
+        footnote={
+          <span className="text-[0.9375rem] text-foreground" data-testid="empty-total">
+            {total.count > 0
+              ? t("trash.emptyBody", { count: total.count, formatted: formatNumber(total.count, lang), size: formatBytes(total.size, lang) })
+              : t("trash.emptyNone")}
+          </span>
+        }
+      >
+        {groups.map(({ g, count, size }) => (
+          <div key={g} data-testid="empty-group" data-group={g}>
+            <SwitchRow
+              title={t(`trash.group.${g}`)}
+              subtitle={`${t("trash.groupCount", { count, formatted: formatNumber(count, lang), size: formatBytes(size, lang) })} · ${t(`trash.groupHint.${g}`)}`}
+              checked={!off.has(g)}
+              onChange={(on) =>
+                setOff((prev) => {
+                  const n = new Set(prev)
+                  if (on) n.delete(g)
+                  else n.add(g)
+                  return n
+                })
               }
-            }}
-          >
-            {busy && <Spinner data-icon="inline-start" />}
-            {t("trash.empty")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+            />
+          </div>
+        ))}
+      </Group>
+      <SheetActions>
+        <Button variant="outline" onClick={onClose}>
+          {t("common.cancel")}
+        </Button>
+        <DestructiveButton
+          disabled={total.count === 0}
+          busy={busy}
+          data-testid="empty-action"
+          onClick={async () => {
+            setBusy(true)
+            try {
+              await onEmpty(chosen)
+            } finally {
+              setBusy(false)
+              onClose()
+            }
+          }}
+        >
+          {t("trash.empty")}
+        </DestructiveButton>
+      </SheetActions>
+    </Sheet>
   )
 }

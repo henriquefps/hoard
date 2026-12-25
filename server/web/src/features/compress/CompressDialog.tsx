@@ -1,10 +1,9 @@
-import { ArrowsInIcon, InfoIcon, TrashIcon, WarningIcon } from "@phosphor-icons/react"
+import { ArrowsInIcon, InfoIcon, WarningIcon, XIcon } from "@phosphor-icons/react"
 import { useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { Block, ChoiceRow, Group, ListRow, Sheet, SheetActions, SwitchRow } from "@/components/grouped"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Spinner } from "@/components/ui/spinner"
 import { ApiError } from "@/lib/api"
 import {
@@ -56,10 +55,20 @@ const MAX_RETRIES = 15
  * shows the server's reason instead of the estimate.
  */
 export function CompressDialog({ request, info, onClose }: { request: CompressRequest | null; info: CompressInfo | null; onClose: () => void }) {
+  const { t } = useTranslation()
+  const auto = request?.mode === "auto"
+  const targets = [...new Set(request?.parts.map((p) => p.target) ?? [])]
   return (
-    <Dialog open={!!request} onOpenChange={(o) => !o && onClose()}>
+    <Sheet
+      open={!!request}
+      onClose={onClose}
+      title={request ? (auto ? t("compress.auto.heading", { name: request.label }) : t("compress.heading", { name: request.label })) : ""}
+      subtitle={request ? (auto ? t("compress.auto.desc") : targets.map((tg) => t(`compress.target.${tg}`)).join(" ")) : null}
+      testId="compress-dialog"
+      size="lg"
+    >
       {request && info && <CompressBody key={JSON.stringify(request.parts) + request.mode} request={request} info={info} onClose={onClose} />}
-    </Dialog>
+    </Sheet>
   )
 }
 
@@ -71,7 +80,6 @@ function CompressBody({ request, info, onClose }: { request: CompressRequest; in
   const [profile, setProfile] = useState(() => defaultProfile(info))
   const [quality, setQuality] = useState<Quality>("floor")
   const [vmaf, setVmaf] = useState(95)
-  const [advanced, setAdvanced] = useState(false)
   const [est, setEst] = useState<{ key: string; estimate: Estimate | null; failed: string | null } | null>(null)
   const [also, setAlso] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -175,142 +183,120 @@ function CompressBody({ request, info, onClose }: { request: CompressRequest; in
   const tot = estimate?.totals
   const skips = tot ? skipList(tot.skip) : []
   const leftOut = (request.leftOut ?? 0) + (tot?.skip.not_in_target ?? 0)
-  const targets = [...new Set(request.parts.map((p) => p.target))]
   const canStart = !busy && !!estimate && (!blocked || blocked.ok) && parts.length > 0 && (auto || estimate.totals.encode > 0 || estimate.pending > 0)
 
   return (
-    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" data-testid="compress-dialog">
-      <DialogHeader>
-        <p className="eyebrow">{auto ? t("compress.auto.title") : t("compress.title")}</p>
-        <DialogTitle className="text-lg">{auto ? t("compress.auto.heading", { name: request.label }) : t("compress.heading", { name: request.label })}</DialogTitle>
-        <DialogDescription>
-          {auto ? t("compress.auto.desc") : targets.map((tg) => t(`compress.target.${tg}`)).join(" ")}
-        </DialogDescription>
-      </DialogHeader>
-
+    <>
       {blocked && !blocked.ok ? (
-        <p role="alert" className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-[0.9375rem]" data-testid="compress-unavailable">
-          <WarningIcon className="mt-0.5 size-4 shrink-0 text-warning" />
-          {t(unavailableKey(blocked.reason))}
-        </p>
+        <Group>
+          <ListRow icon={WarningIcon} title={t(unavailableKey(blocked.reason))} titleClassName="whitespace-normal" testId="compress-unavailable" />
+        </Group>
       ) : (
         <>
           {!auto && profiles.length > 1 && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="eyebrow mb-2">{t("compress.profile.label")}</legend>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
-                {profiles.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={profile === p.id}
-                    onClick={() => setProfile(p.id)}
-                    className={cn(
-                      "flex flex-col items-start gap-0.5 rounded-lg border p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                      profile === p.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"
-                    )}
-                  >
-                    <span className="text-[0.9375rem] font-medium">{t(`compress.profile.${profileKey(p.id)}`)}</span>
-                    <span className="text-sm text-muted-foreground">{t(`compress.profile.${profileKey(p.id)}Desc`)}</span>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <Group title={t("compress.profile.label")} role="radiogroup">
+              {profiles.map((p) => (
+                <ChoiceRow
+                  key={p.id}
+                  title={t(`compress.profile.${profileKey(p.id)}`)}
+                  subtitle={t(`compress.profile.${profileKey(p.id)}Desc`)}
+                  checked={profile === p.id}
+                  onSelect={() => setProfile(p.id)}
+                />
+              ))}
+            </Group>
           )}
 
-          <section aria-live="polite" className="flex flex-col gap-2" data-testid="compress-estimate">
-            <p className="eyebrow">{t("compress.estimate.title")}</p>
-            {failed ? (
-              <p className="text-[0.9375rem] text-destructive">{failed === "load" ? t("compress.estimate.failed") : t(unavailableKey(failed))}</p>
-            ) : !tot ? (
-              <p className="flex items-center gap-2 text-[0.9375rem] text-muted-foreground">
-                <Spinner className="size-4" />
-                {t("compress.estimate.estimating")}
-              </p>
-            ) : (
-              <>
-                <p className="text-[0.9375rem] font-medium" data-testid="compress-summary">
-                  {tot.encode > 0
-                    ? t("compress.estimate.summary", {
-                        count: tot.items - (tot.skip.not_in_target ?? 0),
-                        encode: formatNumber(tot.encode, lang),
-                        total: formatNumber(tot.items - (tot.skip.not_in_target ?? 0), lang),
-                        size: formatBytes(tot.size, lang),
-                        est: formatBytes(tot.estSize, lang),
-                        time: formatEta(tot.estMs, t),
-                      })
-                    : t("compress.estimate.nothing")}
+          <Group title={t("compress.estimate.title")} footnote={t("compress.trash.note", { count: info.trashDays ?? 30 })} testId="compress-estimate">
+            <Block aria-live="polite">
+              {failed ? (
+                <p className="text-[0.9375rem] text-destructive">{failed === "load" ? t("compress.estimate.failed") : t(unavailableKey(failed))}</p>
+              ) : !tot ? (
+                <p className="flex items-center gap-2 text-[0.9375rem] text-muted-foreground">
+                  <Spinner className="size-4" />
+                  {t("compress.estimate.estimating")}
                 </p>
-                {estimate.pending > 0 && <p className="text-sm text-muted-foreground">{t("compress.estimate.pending", { count: estimate.pending })}</p>}
-                {skips.length > 0 && (
-                  <ul className="flex flex-col gap-0.5 text-sm text-muted-foreground" data-testid="compress-skips">
-                    {skips.map((s) => (
-                      <li key={s.reason}>{t("compress.estimate.skipped", { count: s.count, reason: t(skipKey(s.reason), { count: s.count }) })}</li>
-                    ))}
-                  </ul>
-                )}
-                {leftOut > 0 && <p className="text-sm text-muted-foreground">{t("compress.estimate.leftOut", { count: leftOut })}</p>}
-                {(tot?.encode ?? 0) > 0 && <SpaceNote space={estimate.space} lang={lang} />}
-                {estimate.warnings.includes("hdr10plus") && <Note icon="warn">{t("compress.estimate.warnings.hdr10plus")}</Note>}
-                {estimate.warnings.includes("pcm_audio") && <Note>{t("compress.estimate.warnings.pcm_audio")}</Note>}
-                {estimate.warnings.includes("av1_playback") && <Note icon="warn">{t("compress.estimate.warnings.av1_playback")}</Note>}
-                {estimate.warnings.includes("per_frame_metadata") && <Note>{t("compress.estimate.warnings.per_frame_metadata")}</Note>}
-              </>
-            )}
-          </section>
+              ) : (
+                <>
+                  <p className="text-[0.9375rem] font-medium" data-testid="compress-summary">
+                    {tot.encode > 0
+                      ? t("compress.estimate.summary", {
+                          count: tot.items - (tot.skip.not_in_target ?? 0),
+                          encode: formatNumber(tot.encode, lang),
+                          total: formatNumber(tot.items - (tot.skip.not_in_target ?? 0), lang),
+                          size: formatBytes(tot.size, lang),
+                          est: formatBytes(tot.estSize, lang),
+                          time: formatEta(tot.estMs, t),
+                        })
+                      : t("compress.estimate.nothing")}
+                  </p>
+                  {estimate.pending > 0 && <p className="text-muted-foreground">{t("compress.estimate.pending", { count: estimate.pending })}</p>}
+                  {skips.length > 0 && (
+                    <ul className="flex flex-col gap-0.5 text-muted-foreground" data-testid="compress-skips">
+                      {skips.map((s) => (
+                        <li key={s.reason}>{t("compress.estimate.skipped", { count: s.count, reason: t(skipKey(s.reason), { count: s.count }) })}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {leftOut > 0 && <p className="text-muted-foreground">{t("compress.estimate.leftOut", { count: leftOut })}</p>}
+                  {(tot?.encode ?? 0) > 0 && <SpaceNote space={estimate.space} lang={lang} />}
+                  {estimate.warnings.includes("hdr10plus") && <Note icon="warn">{t("compress.estimate.warnings.hdr10plus")}</Note>}
+                  {estimate.warnings.includes("pcm_audio") && <Note>{t("compress.estimate.warnings.pcm_audio")}</Note>}
+                  {estimate.warnings.includes("av1_playback") && <Note icon="warn">{t("compress.estimate.warnings.av1_playback")}</Note>}
+                  {estimate.warnings.includes("per_frame_metadata") && <Note>{t("compress.estimate.warnings.per_frame_metadata")}</Note>}
+                </>
+              )}
+            </Block>
+          </Group>
 
           {auto ? (
-            <>
-              {tot && tot.encode > 0 && (
-                <label className="flex items-start gap-2 text-[0.9375rem]">
-                  <Checkbox checked={also} onCheckedChange={(v) => setAlso(v === true)} className="mt-0.5" data-testid="compress-also" />
-                  {t("compress.auto.existing", { count: tot.encode })}
-                </label>
-              )}
-            </>
+            tot &&
+            tot.encode > 0 && (
+              <Group>
+                <SwitchRow
+                  title={t("compress.auto.existing", { count: tot.encode })}
+                  subtitle={t("compress.auto.existingHint")}
+                  checked={also}
+                  onChange={setAlso}
+                  testId="compress-also"
+                />
+              </Group>
+            )
           ) : (
-            <details open={advanced} onToggle={(e) => setAdvanced((e.target as HTMLDetailsElement).open)} className="rounded-lg border px-3 py-2">
-              <summary className="cursor-pointer text-sm font-medium">{t("compress.quality.advanced")}</summary>
-              <div className="mt-2 flex flex-col gap-2" role="radiogroup" aria-label={t("compress.quality.label")}>
-                {(["floor", "fixed", "target"] as const).map((q) => (
-                  <label key={q} className="flex items-start gap-2 text-sm">
-                    <input type="radio" name="quality" checked={quality === q} onChange={() => setQuality(q)} className="mt-0.5 accent-primary" />
-                    <span>
-                      <span className="font-medium">{t(`compress.quality.${q}`)}</span>
-                      <span className="block text-muted-foreground">{t(`compress.quality.${q}Desc`)}</span>
-                    </span>
-                  </label>
-                ))}
-                {quality === "target" && (
-                  <label className="ml-6 flex items-center gap-2 text-sm">
+            <Group title={t("compress.quality.label")} footnote={t("compress.quality.hint")} role="radiogroup">
+              {(["floor", "fixed", "target"] as const).map((q) => (
+                <ChoiceRow key={q} title={t(`compress.quality.${q}`)} subtitle={t(`compress.quality.${q}Desc`)} checked={quality === q} onSelect={() => setQuality(q)} />
+              ))}
+              {quality === "target" && (
+                <Block className="flex-row items-center justify-between gap-3">
+                  <label htmlFor="compress-vmaf" className="text-[0.9375rem]">
                     {t("compress.quality.vmaf")}
-                    <input
-                      type="number"
-                      min={90}
-                      max={99}
-                      value={vmaf}
-                      onChange={(e) => setVmaf(Math.min(99, Math.max(90, Number(e.target.value) || 95)))}
-                      className="h-8 w-20 rounded-md border border-input bg-card px-2 tabular-nums"
-                    />
                   </label>
-                )}
-              </div>
-            </details>
+                  <input
+                    id="compress-vmaf"
+                    type="number"
+                    min={90}
+                    max={99}
+                    value={vmaf}
+                    onChange={(e) => setVmaf(Math.min(99, Math.max(90, Number(e.target.value) || 95)))}
+                    className="h-9 w-20 rounded-md border border-input bg-background px-2 text-right tabular-nums"
+                  />
+                </Block>
+              )}
+            </Group>
           )}
-
-          <Note icon="trash">{t("compress.trash.note", { count: info.trashDays ?? 30 })}</Note>
         </>
       )}
 
-      <DialogFooter>
-        {auto && request.autoJob && (
-          <Button variant="outline" className="sm:mr-auto" disabled={busy} onClick={() => void turnOff()} data-testid="compress-turn-off">
-            {t("compress.auto.turnOff")}
-          </Button>
-        )}
+      {auto && request.autoJob && (
+        <Group>
+          <ListRow icon={XIcon} title={t("compress.auto.turnOff")} subtitle={t("compress.auto.turnOffHint")} disabled={busy} onClick={() => void turnOff()} testId="compress-turn-off" />
+        </Group>
+      )}
+
+      <SheetActions>
         <Button variant="outline" onClick={onClose}>
-          {t("compress.close")}
+          {t("common.cancel")}
         </Button>
         {(!blocked || blocked.ok) && (
           <Button disabled={!canStart || (auto && !!request.autoJob && !also)} onClick={() => void start()} data-testid="compress-start">
@@ -318,17 +304,17 @@ function CompressBody({ request, info, onClose }: { request: CompressRequest; in
             {auto ? (request.autoJob ? t("compress.auto.compressExisting") : t("compress.auto.turnOn")) : t("compress.start")}
           </Button>
         )}
-      </DialogFooter>
-    </DialogContent>
+      </SheetActions>
+    </>
   )
 }
 
 const profileKey = (id: string) => (id === "hevc-cq30" ? "smaller" : id.startsWith("av1") ? "av1" : "same")
 
-function Note({ children, icon }: { children: React.ReactNode; icon?: "warn" | "trash" }) {
-  const Icon = icon === "warn" ? WarningIcon : icon === "trash" ? TrashIcon : InfoIcon
+function Note({ children, icon }: { children: React.ReactNode; icon?: "warn" }) {
+  const Icon = icon === "warn" ? WarningIcon : InfoIcon
   return (
-    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+    <p className="flex items-start gap-2 text-muted-foreground">
       <Icon className={cn("mt-0.5 size-4 shrink-0", icon === "warn" && "text-warning")} />
       <span>{children}</span>
     </p>

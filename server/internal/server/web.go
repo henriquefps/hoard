@@ -73,7 +73,7 @@ func (s *Server) routesWeb(mux *http.ServeMux) {
 	gated := s.webGate(http.HandlerFunc(s.serveWebApp))
 	// The app's own routes (client-side) and its files.
 	for _, p := range []string{"GET /folders", "GET /folders/{rest...}", "GET /items/{rest...}", "GET /compression",
-		"GET /compression/{rest...}", "GET /trash", "GET /assets/{file...}",
+		"GET /compression/{rest...}", "GET /trash", "GET /settings", "GET /assets/{file...}",
 		"GET /favicon.svg", "GET /manifest.webmanifest"} {
 		mux.Handle(p, gated)
 	}

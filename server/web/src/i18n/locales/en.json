@@ -4,7 +4,8 @@
   },
   "common": {
     "loading": "Loading",
-    "retry": "Try again"
+    "retry": "Try again",
+    "cancel": "Cancel"
   },
   "nav": {
     "label": "Sections",
@@ -24,7 +25,6 @@
   },
   "account": {
     "menu": "Settings",
-    "version": "hoard-server {{version}}",
     "language": "Language",
     "setup": "Setup page",
     "signOut": "Sign out"
@@ -234,7 +234,6 @@
     }
   },
   "folders": {
-    "eyebrow": "Library",
     "uploads": "Uploaded from devices",
     "unknown": "Unknown folder",
     "expand": "Expand {{name}}",
@@ -251,10 +250,16 @@
       "disabled": "Off",
       "removed": "Removed"
     },
-    "backups": "Phone backups"
+    "backups": "Phone backups",
+    "intro": "The NAS folders the server indexes, with how many items each has. A folder opens the gallery filtered to it; its ⋯ compresses its videos.",
+    "nas": "NAS folders",
+    "uploadsGroup": "Devices",
+    "backupsHint": "What phones back up to the server; ⋯ compresses their videos on the server.",
+    "compressHint": "Estimates first, then starts a job; originals go to the trash.",
+    "autoOn": "On: new videos here are compressed.",
+    "autoOff": "Off: new videos here stay as they are."
   },
   "trash": {
-    "eyebrow": "Server",
     "title": "Trash",
     "loadFailed": "Could not load the trash.",
     "emptyTitle": "The trash is empty",
@@ -265,8 +270,6 @@
     "empty": "Empty trash",
     "totals_one": "{{formatted}} shot · {{size}}",
     "totals_other": "{{formatted}} shots · {{size}}",
-    "autoEmpty_one": "what the server trashed is emptied after {{count}} day",
-    "autoEmpty_other": "what the server trashed is emptied after {{count}} days",
     "groupCount_one": "{{formatted}} shot · {{size}}",
     "groupCount_other": "{{formatted}} shots · {{size}}",
     "heldCount_one": "{{count}} held by a compression",
@@ -357,7 +360,10 @@
       "failedTitle_one": "{{formatted}} was not moved ({{moved}} moved):",
       "failedTitle_other": "{{formatted}} were not moved ({{moved}} moved):",
       "retry_one": "Retry the failed one",
-      "retry_other": "Retry the {{count}} failed ones"
+      "retry_other": "Retry the {{count}} failed ones",
+      "what": "What moves",
+      "warnings": "Before you move",
+      "failedGroup": "Not moved"
     },
     "emptyChoose": "Choose what to empty. Each group is deleted for good; a group left unchecked stays in the trash.",
     "emptyNone": "Nothing is checked.",
@@ -371,11 +377,22 @@
       "hoard": "what your phone or tablet put in the trash, also before this version",
       "compressed": "the compressed videos stay; the originals go for good"
     },
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "intro": "Every shot moved to the trash, by day and place. Restore puts a shot back where it was; Delete permanently and Empty trash free the space for good.",
+    "total": "In the trash",
+    "autoEmptyNote_one": "What the server trashed is emptied after {{count}} day. What Hoard trashed on your devices stays until you empty it.",
+    "autoEmptyNote_other": "What the server trashed is emptied after {{count}} days. What Hoard trashed on your devices stays until you empty it.",
+    "refreshHint": "Reads the trash again, with what a walk of the NAS found since.",
+    "emptyGroup": "Empty",
+    "emptyGroupHint": "Deletes what is in the trash for good, group by group, after you confirm. Shots a compression holds stay.",
+    "groupMenu": "More for {{place}}",
+    "restoreHint": "Puts every shot of this place back where it was.",
+    "deleteGroup": "Delete",
+    "deleteGroupHint": "Deletes these shots for good, with Reveal's edits of them. They cannot be restored.",
+    "emptyWhat": "What is emptied"
   },
   "compress": {
     "title": "Compress videos",
-    "eyebrow": "Server",
     "heading": "Compress {{name}}",
     "action": "Compress videos",
     "actionFolder": "Compress videos in this folder",
@@ -402,7 +419,6 @@
       "av1Desc": "AV1 cq 34: 14–22 % smaller than HEVC; plays only where AV1 decodes in hardware."
     },
     "quality": {
-      "advanced": "Advanced",
       "label": "Quality",
       "floor": "Floor (default)",
       "floorDesc": "cq 28, encoded again at a lower q only when VMAF is under 93.",
@@ -410,7 +426,8 @@
       "fixedDesc": "One encode at the profile's q, no re-encode.",
       "target": "Target VMAF",
       "targetDesc": "Searches the q that reaches the VMAF below (2–3 encodes per video).",
-      "vmaf": "VMAF"
+      "vmaf": "VMAF",
+      "hint": "Floor is the approved default; the others are for trying out."
     },
     "estimate": {
       "title": "Estimate",
@@ -472,10 +489,12 @@
       "held": "Held by a compression in progress",
       "heldSection": "Held by a compression in progress",
       "heldNote": "A compression is still moving these files; nothing empties them until it finishes.",
-      "busy": "A compression is working on it."
+      "busy": "A compression is working on it.",
+      "restoreHint": "Puts the original back where it was; the compressed video goes to the trash.",
+      "restoreAgainHint": "Compresses the restored original again.",
+      "emptyNowGroup": "Original in the trash"
     },
     "auto": {
-      "title": "Compress automatically",
       "heading": "Compress {{name}} automatically",
       "switch": "Compress automatically",
       "desc": "New videos in this folder will be compressed after they are backed up (or found on the server). Originals go to the trash.",
@@ -489,7 +508,10 @@
       "exists": "This folder is compressed automatically already.",
       "list": "Folders compressed automatically",
       "none": "No folder yet.",
-      "badge": "Automatic"
+      "badge": "Automatic",
+      "listHint": "Turn a folder's switch off to stop compressing its new videos. What was compressed stays compressed.",
+      "existingHint": "Starts a job now for what the folder already has, besides the new videos.",
+      "turnOffHint": "New videos in this folder stop being compressed. What was compressed stays compressed."
     },
     "jobs": {
       "title": "In progress",
@@ -501,7 +523,6 @@
       "progressLabel": "Progress of {{name}}",
       "pause": "Pause",
       "resume": "Resume",
-      "cancel": "Cancel",
       "cancelTitle": "Cancel this job?",
       "cancelBody": "Videos not compressed yet stay as they are. Videos already compressed stay compressed: restore them from the trash.",
       "cancelled": "Job cancelled",
@@ -602,7 +623,14 @@
         "numbers": "needs {{needed}}, {{free}} free",
         "free": "{{free}} free",
         "openTrash": "Open the trash"
-      }
+      },
+      "details": "What happened",
+      "size": "Size",
+      "quality": "Quality",
+      "time": "Time",
+      "logHint": "What the encoder and the quality check wrote for this video.",
+      "metaHint": "The camera's per-frame data the compressed video lost, as a file.",
+      "why": "Reason"
     },
     "unavailable": {
       "no_gpu": "This server cannot compress videos: no working NVIDIA encoder.",
@@ -615,9 +643,6 @@
       "other": "This server cannot compress these videos now."
     },
     "status": {
-      "gpu": "GPU: {{gpu}}",
-      "av1On": "AV1 offered",
-      "av1Off": "AV1 not offered (setup page)",
       "stalled_one": "{{count}} compression waits: see the setup page's Compression tab.",
       "stalled_other": "{{count}} compressions wait: see the setup page's Compression tab."
     },
@@ -638,7 +663,6 @@
       "hoursMinutes": "about {{h}} h {{m}} min"
     },
     "start": "Start",
-    "close": "Close",
     "started_one": "{{count}} video queued",
     "started_other": "{{count}} videos queued",
     "nothingQueued": "Nothing was queued: every video is skipped or busy.",
@@ -667,6 +691,42 @@
       "again": "Estimate again",
       "start": "Compress the whole library…",
       "label": "the whole library"
+    },
+    "page": {
+      "intro": "What the server's GPU compresses: jobs in progress, folders compressed automatically, what was saved and what waits in the trash.",
+      "server": "Server",
+      "gpu": "GPU",
+      "av1": "AV1",
+      "offered": "Offered",
+      "notOffered": "Not offered",
+      "off": "Off",
+      "av1Hint": "AV1 is offered or not on the setup page's Compression tab.",
+      "totals": "Totals"
+    },
+    "job": {
+      "state": "State",
+      "pauseHint": "Stops after the current video; Resume carries on from there.",
+      "resumeHint": "Carries on with the videos not compressed yet.",
+      "items": "Videos",
+      "stop": "Stop this job",
+      "cancel": "Cancel job"
     }
+  },
+  "settings": {
+    "intro": "How the gallery looks and reads in this browser, and the server behind it.",
+    "browserOnly": "Applies at once, in this browser only.",
+    "theme": {
+      "system": "Follows the computer's light or dark mode, and changes with it.",
+      "light": "Stays light whatever the computer does.",
+      "dark": "Stays dark whatever the computer does."
+    },
+    "paletteHint": "The colour of buttons, links and selections, in this browser only. The viewer stays dark.",
+    "languageHint": "The gallery's words and dates, in this browser only.",
+    "server": "Server",
+    "version": "Version",
+    "setupHint": "Storage, devices, NAS folders, backups and compression.",
+    "session": "Session",
+    "signOutTitle": "Sign out?",
+    "signOutHint": "Signs this browser out of the gallery; the admin password signs it in again. Photos, settings and the server are not touched."
   }
 }

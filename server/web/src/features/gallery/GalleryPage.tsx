@@ -230,7 +230,7 @@ export function GalleryPage({ previews }: { previews: boolean }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {selected.size > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-card px-4 py-3" role="toolbar" aria-label={t("select.toolbar")}>
+        <div className="mx-3 mb-2 flex flex-wrap items-center gap-2 rounded-xl border bg-card px-3 py-2 md:mx-4" role="toolbar" aria-label={t("select.toolbar")}>
           <Button variant="ghost" size="icon" onClick={() => setSelected(new Set())} aria-label={t("select.clear")}>
             <XIcon />
           </Button>
@@ -330,7 +330,7 @@ export function GalleryPage({ previews }: { previews: boolean }) {
       <CompressDialog request={compress} info={compressInfo} onClose={() => setCompress(null)} />
       <MoveToTrashDialog ids={trash} onClose={() => setTrash(null)} onMoved={(moved) => setSelected((prev) => new Set([...prev].filter((id) => !moved.includes(id))))} />
       {!previews && (
-        <p className="border-t px-4 py-2 text-sm text-muted-foreground" role="note">
+        <p className="px-4 py-2 text-sm text-muted-foreground" role="note">
           {t("gallery.noPreviews")}
         </p>
       )}
