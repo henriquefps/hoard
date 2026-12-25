@@ -1,7 +1,7 @@
 # ADR 0026: Usability review after the first real culling session
 
 - **Date**: 2026-12-21
-- **Status**: Accepted for 2.11.0 and 2.12.0. Android app only; no server or `/v1` change.
+- **Status**: Accepted; shipped in 2.11.0. Android app only; no server or `/v1` change.
 
 ## Context
 
@@ -232,7 +232,7 @@ five options shown in place).
 
 ## Delivery
 
-2.11.0: A, C, E. 2.12.0: B, D (they use A), F. Each part is one PR. They can ship together if they are ready together.
+2.11.0 has all six parts. Each part is one PR; B and D use A.
 
 Every PR: goldens for each changed screen on phone and tablet, light and dark, pt-BR and one at 200 % font; an emulator
 run of its gestures; both locales; no data-path change except the read-only listing of a copy's two folders in B, which gets JVM

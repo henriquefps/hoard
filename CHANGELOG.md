@@ -1,5 +1,52 @@
 # Changelog
 
+## 2.11.0 (2026-12-25)
+
+Easier to get around, after the first real culling session on a phone: the next step is a button at the bottom, photos fill the screen, and Settings says less ([ADR 0026](docs/adr/0026-usability-review.md)). Works with the same photo servers as 2.10.0.
+
+**Everywhere**
+
+- **Drag to select.** Long press a photo and, without lifting, drag over the others. Drag back to take some out. Near the top or bottom edge the list scrolls by itself. Once something is selected, a sideways drag selects or clears more. It works the same in the Gallery, in folders, in culling and in Compress videos. Photos that a sync adds or removes during the drag never end up in the selection.
+- **Actions at the bottom.** While photos or files are selected, a bar at the bottom shows what you can do with them. The top shows how many are selected and **Select all**.
+- **Gallery and Files in a floating bar.** On a phone held upright, the two tabs are a small bar floating over the content. It hides as you scroll down and comes back as you scroll up.
+- **Messages no longer cover buttons.** They show above the bottom bar, and under the top bar when a photo is full screen.
+- **Lists, sheets and confirmations** share one look. On a tablet, sheets open as a dialog in the middle of the screen.
+
+**Gallery**
+
+- Photos go from edge to edge. The top bar has search, filter and ⋯.
+- Fewer marks on the photos: on a paired phone, a photo with no mark is on the photo server, and a crossed-out cloud means it is not there. Backups waiting or failed still have their mark.
+
+**Culling**
+
+- **Start culling**, **Continue** and **Copy picks** are buttons at the bottom, always in view.
+- **Only new picks are copied.** Before copying, Hoard looks at the destination folder and leaves out the files already there (same name, size and time): "5 new photos · 13 already there". When it cannot be sure, it copies the file. You can still choose to copy them all.
+- **Pick, reject or copy many photos at once**, by selecting them. One Undo takes back the whole step.
+- Unmarked, picked and rejected photos are one tap away, with their counts. Stars, analysis and sorting are together in one filter sheet.
+
+**Files**
+
+- **Cameras and cards:** a camera or card with photos has a **Select photos** button that opens culling directly.
+- **Continue selecting:** a culling session you left half-way is one tap away at the top of Files, for a week.
+- **Favourites no longer move by accident.** To change their order, or the machines', choose ⋯ › **Reorder**.
+- **Machine colours** show on each machine and on its favourites. A second "Downloads" gets its machine's name ("Downloads (Studio)"), and you can rename a favourite right after adding it.
+
+**Compress videos**
+
+- The page starts with what needs you, then what is running, then your **largest videos**, ready to select and compress. The history is at the end.
+- You can also open it from the Gallery's ⋯, and compress a server video while you are watching it.
+- Before you compress, the sheet starts with the result: "3.1 GB → about 1.2 GB".
+
+**Settings**
+
+- Each setting is one row with its current value. Tap it to see the options and what they mean.
+- On a tablet, the list of settings stays next to the open page.
+
+**Fixed**
+
+- Hoard could crash on Android 7 because of a check that version does not have.
+- The first change of order after opening the app could be lost.
+
 ## 2.10.0 (2026-12-13)
 
 Server photos go to the trash through the photo server, never through a shared folder ([ADR 0023](docs/adr/0023-trash.md), "Amendment (2.10.0)"). Made for hoard-server 0.15.0 (feature `trash-actions`). With older servers Hoard keeps 2.9's trash.
