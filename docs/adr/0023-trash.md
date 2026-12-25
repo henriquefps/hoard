@@ -503,7 +503,12 @@ findings and deviations (emulator API 36, docs/testing/trash.md):
    settled by what they say: a declined consent (`DECLINED`) leaves no row. Refresh and start-up recovery forget rows
    Android purged (its 30 days) or the user restored elsewhere, and update `expires_at` (`DATE_EXPIRES`), which the
    Trash screen shows ("Android deletes them on …"). The 30 days are Android's: Hoard's auto-empty does not touch the
-   phone's trash.
+   phone's trash. Rows are found and read back in batches (up to 500 per query), and every provider call runs off
+   the main thread. While they are found nothing has moved, so Cancel there leaves everything. A query that fails
+   (an error, no cursor) concludes nothing: a unit that could not be looked up is refused `FAILED`, and entries that
+   could not be read back keep their state (`moving`, `restoring`, `purging`) for the next refresh or start.
+   Direct updates and deletes go in one `applyBatch` per 500 URIs; what it could not do is done again one by one, so
+   a refusal still arrives as a `SecurityException`.
 5. **Media management** is offered once, in the first phone trash dialog (`trashMediaManagementAsked`), and in
    Settings › Trash (its state, and Allow / Change opening Android's screen). `MANAGE_MEDIA` is declared in the
    manifest.

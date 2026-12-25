@@ -625,7 +625,7 @@ class TrashService(private val container: AppContainer) {
     private suspend fun refreshRoots(): Set<TrashPlace> {
         runCatching { registerServerTrash() }.onFailure { if (it is CancellationException) throw it }
         // The phone's trash: rows Android purged or the user restored elsewhere are forgotten, expiry dates updated.
-        media?.let { m -> withContext(Dispatchers.IO) { m.reconcile(dao.all().filter { it.mediaUri != null }) } }
+        media?.reconcile(dao.all().filter { it.mediaUri != null })
         val unreachable = HashSet<TrashPlace>()
         for (root in roots()) {
             if (TrashKind.of(root.place.locationId) != TrashKind.FOLDER) continue

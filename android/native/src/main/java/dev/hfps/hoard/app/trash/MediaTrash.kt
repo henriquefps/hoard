@@ -2,6 +2,8 @@ package dev.hfps.hoard.app.trash
 
 import dev.hfps.hoard.data.TrashEntryEntity
 import dev.hfps.hoard.data.TrashStates
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -36,16 +38,22 @@ data class MediaRow(
 /** The three consent requests of MediaStore (`createTrashRequest(…, true / false)`, `createDeleteRequest`). */
 enum class MediaRequest { TRASH, RESTORE, DELETE }
 
-/** What the backend needs from MediaStore. Blocking calls run on an IO thread. */
+/** What the backend needs from MediaStore. The calls block: [MediaStoreTrashBackend] makes them off the main thread. */
 interface MediaStoreOps {
-    /** The live (not trashed) row of [path], or null. */
-    fun find(path: String): MediaRow?
+    /**
+     * The live (not trashed) rows of [paths], by path; a path without a row is absent. Throws when MediaStore cannot be
+     * read, so that an absent path always means "not there".
+     */
+    fun find(paths: List<String>): Map<String, MediaRow>
 
     /** Scans [path] into MediaStore (a sidecar, a file no app indexed yet) and returns its row. */
     suspend fun scan(path: String): MediaRow?
 
-    /** The row of [uri], trashed or not; null when it is gone (purged by Android, deleted elsewhere). */
-    fun get(uri: String): MediaRow?
+    /**
+     * The rows of [uris], trashed or not, by URI; one that is gone (purged by Android, deleted elsewhere) is absent.
+     * Throws when MediaStore cannot be read, so that an absent URI always means "gone".
+     */
+    fun get(uris: List<String>): Map<String, MediaRow>
 
     /** A file exists at [path] (restore's "the original path is free" check). */
     fun exists(path: String): Boolean
@@ -66,6 +74,9 @@ interface MediaStoreOps {
 object MediaTrashLogic {
     /** URIs per consent request: they travel in the PendingIntent's binder transaction (ADR 0023). */
     const val MAX_PER_REQUEST = 500
+
+    /** Units whose rows are found in one step (progress moves and Cancel answers between steps). */
+    const val FIND_STEP = 100
 
     /**
      * Batches of whole units for the consent requests: each batch holds at most [max] files and a unit is never split
@@ -116,6 +127,15 @@ class MediaStoreTrashBackend(
 ) : TrashBackend {
     override val kind = TrashKind.MEDIA_STORE
 
+    /** The rows of [entries] by URI, or null when they could not be read: then nothing is concluded about any of them. */
+    private fun read(entries: List<TrashEntryEntity>): Map<String, MediaRow>? = try {
+        ops.get(entries.map { it.mediaUri!! })
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
     /** A trash, restore or delete step on rows: owned ones directly, the others directly when allowed, else asked. */
     private suspend fun apply(kind: MediaRequest, rows: List<MediaRow>): Boolean {
         if (rows.isEmpty()) return true
@@ -140,7 +160,7 @@ class MediaStoreTrashBackend(
         return ok
     }
 
-    override suspend fun trash(plan: TrashPlan, cancelled: () -> Boolean, progress: (TrashProgress) -> Unit): TrashReport {
+    override suspend fun trash(plan: TrashPlan, cancelled: () -> Boolean, progress: (TrashProgress) -> Unit): TrashReport = withContext(Dispatchers.IO) {
         val outcomes = ArrayList<TrashOutcome>()
         plan.refused.forEach { outcomes += TrashOutcome.Refused(it.unit, it.reason, message = it.message) }
         val runId = newId()
@@ -149,25 +169,43 @@ class MediaStoreTrashBackend(
         var unitsDone = 0
         fun report(name: String?) = progress(TrashProgress(plan.units.size, unitsDone, plan.files, filesDone, plan.bytes, bytesDone, name))
         report(null)
-        // Each unit's rows (a file without a row is scanned first: a sidecar no app indexed).
+        // Each unit's rows (a file without a row is scanned first: a sidecar no app indexed). Nothing moves here.
         val resolved = ArrayList<Pair<PlannedUnit, List<MediaRow>>>()
-        for (p in plan.units) {
-            if (p.unit.all.any { it.isDirectory }) {
-                outcomes += TrashOutcome.Refused(p.unit, TrashRefusal.FOLDER_NOT_TRASHABLE)
-                continue
-            }
-            val rows = try {
-                p.unit.all.map { f -> ops.find(f.path) ?: ops.scan(f.path) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
+        for (step in plan.units.chunked(MediaTrashLogic.FIND_STEP)) {
+            val found = if (cancelled()) {
                 null
+            } else {
+                try {
+                    ops.find(step.flatMap { p -> p.unit.all.map { it.path } })
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
             }
-            if (rows == null || rows.any { it == null }) {
-                outcomes += TrashOutcome.Refused(p.unit, TrashRefusal.NOT_FOUND)
-                continue
+            for (p in step) {
+                when {
+                    cancelled() -> outcomes += TrashOutcome.Cancelled(p.unit)
+                    p.unit.all.any { it.isDirectory } -> outcomes += TrashOutcome.Refused(p.unit, TrashRefusal.FOLDER_NOT_TRASHABLE)
+                    // The read failed: not the same as the files not being there.
+                    found == null -> outcomes += TrashOutcome.Refused(p.unit, TrashRefusal.FAILED)
+                    else -> {
+                        val rows = try {
+                            p.unit.all.map { f -> found[f.path] ?: ops.scan(f.path) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            null
+                        }
+                        if (rows == null || rows.any { it == null }) {
+                            outcomes += TrashOutcome.Refused(p.unit, TrashRefusal.NOT_FOUND)
+                        } else {
+                            resolved += p to rows.filterNotNull()
+                        }
+                        report(p.unit.all.first().name)
+                    }
+                }
             }
-            resolved += p to rows.filterNotNull()
         }
         for (batch in MediaTrashLogic.batches(resolved.map { (p, rows) -> rows.map { p to it } })) {
             val units = batch.map { it.first().first }.distinct()
@@ -204,18 +242,25 @@ class MediaStoreTrashBackend(
             } catch (e: Exception) {
                 false
             }
-            // Settled by what the rows say now (a declined request, an item Android refused).
+            // Settled by what the rows say now (a declined request, an item Android refused). Rows that cannot be read stay
+            // `moving`, for [reconcile].
+            val after = read(entries)
             val settled = ArrayList<TrashEntryEntity>()
             val dropped = ArrayList<TrashEntryEntity>()
+            val unknown = ArrayList<TrashEntryEntity>()
             for (e in entries) {
-                val row = runCatching { ops.get(e.mediaUri!!) }.getOrNull()
-                if (row?.trashed == true) settled += e.copy(state = TrashStates.TRASHED, expiresAt = row.expiresAt) else dropped += e
+                val row = after?.get(e.mediaUri)
+                when {
+                    after == null -> unknown += e
+                    row?.trashed == true -> settled += e.copy(state = TrashStates.TRASHED, expiresAt = row.expiresAt)
+                    else -> dropped += e
+                }
             }
             if (settled.isNotEmpty()) index.put(settled)
             if (dropped.isNotEmpty()) index.delete(dropped.map { it.id })
             for (p in units) {
                 val mine = settled.filter { it.shotKey == p.unit.key }
-                val missed = dropped.filter { it.shotKey == p.unit.key }
+                val missed = (dropped + unknown).filter { it.shotKey == p.unit.key }
                 outcomes += when {
                     missed.isEmpty() -> TrashOutcome.Trashed(p.unit, mine)
                     mine.isEmpty() -> TrashOutcome.Refused(p.unit, if (approved) TrashRefusal.FAILED else TrashRefusal.DECLINED)
@@ -227,14 +272,20 @@ class MediaStoreTrashBackend(
             }
             report(null)
         }
-        return TrashReport(plan.place, outcomes)
+        TrashReport(plan.place, outcomes)
     }
 
-    override suspend fun restore(entries: List<TrashEntryEntity>): List<RestoreOutcome> {
+    override suspend fun restore(entries: List<TrashEntryEntity>): List<RestoreOutcome> = withContext(Dispatchers.IO) {
         val out = ArrayList<RestoreOutcome>()
         val ready = ArrayList<Pair<List<TrashEntryEntity>, List<MediaRow>>>()
-        for (unit in entries.filter { it.state == TrashStates.TRASHED && it.mediaUri != null }.groupBy { Triple(it.locationId, it.shotKey, it.runId) }.values) {
-            val rows = unit.associateWith { runCatching { ops.get(it.mediaUri!!) }.getOrNull() }
+        val candidates = entries.filter { it.state == TrashStates.TRASHED && it.mediaUri != null }
+        val now = read(candidates)
+        for (unit in candidates.groupBy { Triple(it.locationId, it.shotKey, it.runId) }.values) {
+            if (now == null) {
+                out += RestoreOutcome.Failed(unit, null, null)
+                continue
+            }
+            val rows = unit.associateWith { now[it.mediaUri] }
             // Purged by Android, or restored elsewhere (the system's Files app): the rows are forgotten.
             val gone = rows.filter { (_, r) -> r == null || !r.trashed }.keys.toList()
             if (gone.isNotEmpty()) index.delete(gone.map { it.id })
@@ -254,8 +305,14 @@ class MediaStoreTrashBackend(
             val flat = batch.flatten()
             index.setState(flat.map { it.first.id }, TrashStates.RESTORING)
             val ok = runCatching { apply(MediaRequest.RESTORE, flat.map { it.second }) }.onFailure { if (it is CancellationException) throw it }.getOrDefault(false)
+            val after = read(flat.map { it.first })
             for (unit in batch) {
-                val back = unit.filter { (e, _) -> runCatching { ops.get(e.mediaUri!!) }.getOrNull()?.trashed == false }.map { it.first }
+                if (after == null) {
+                    // Stays `restoring`, for [reconcile].
+                    out += RestoreOutcome.Failed(unit.map { it.first }, null, null)
+                    continue
+                }
+                val back = unit.filter { (e, _) -> after[e.mediaUri]?.trashed == false }.map { it.first }
                 val stay = unit.map { it.first } - back.toSet()
                 if (back.isNotEmpty()) index.delete(back.map { it.id })
                 if (stay.isNotEmpty()) index.setState(stay.map { it.id }, TrashStates.TRASHED)
@@ -266,14 +323,17 @@ class MediaStoreTrashBackend(
                 }
             }
         }
-        return out
+        out
     }
 
-    override suspend fun empty(entries: List<TrashEntryEntity>, held: HeldTrash, cancelled: () -> Boolean): List<TrashEntryEntity> {
+    override suspend fun empty(entries: List<TrashEntryEntity>, held: HeldTrash, cancelled: () -> Boolean): List<TrashEntryEntity> = withContext(Dispatchers.IO) {
         val purged = ArrayList<TrashEntryEntity>()
         val live = ArrayList<Pair<TrashEntryEntity, MediaRow>>()
-        for (e in entries.filter { it.state == TrashStates.TRASHED && it.mediaUri != null && !held.holdsRow(it) }) {
-            val row = runCatching { ops.get(e.mediaUri!!) }.getOrNull()
+        val candidates = entries.filter { it.state == TrashStates.TRASHED && it.mediaUri != null && !held.holdsRow(it) }
+        // Unreadable: everything stays in the trash, nothing counts as deleted.
+        val now = read(candidates) ?: return@withContext purged
+        for (e in candidates) {
+            val row = now[e.mediaUri]
             when {
                 // Already deleted (Android's 30 days, or elsewhere): nothing left to delete.
                 row == null -> {
@@ -290,8 +350,10 @@ class MediaStoreTrashBackend(
             val flat = batch.flatten()
             index.setState(flat.map { it.first.id }, TrashStates.PURGING)
             runCatching { deleteBatch(batch) }.onFailure { if (it is CancellationException) throw it }
+            // Stays `purging` when unreadable, for [reconcile].
+            val after = read(flat.map { it.first }) ?: continue
             for ((e, _) in flat) {
-                if (runCatching { ops.get(e.mediaUri!!) }.getOrNull() == null) {
+                if (after[e.mediaUri] == null) {
                     index.delete(listOf(e.id))
                     purged += e
                 } else {
@@ -299,7 +361,7 @@ class MediaStoreTrashBackend(
                 }
             }
         }
-        return purged
+        purged
     }
 
     /**
@@ -329,26 +391,32 @@ class MediaStoreTrashBackend(
      * touches rows Hoard does not own (Android deletes them itself when their `DATE_EXPIRES` comes); only Hoard's own
      * rows trashed before [limitMs] are deleted, directly. Returns the rows purged.
      */
-    suspend fun autoEmpty(entries: List<TrashEntryEntity>, limitMs: Long): List<TrashEntryEntity> {
+    suspend fun autoEmpty(entries: List<TrashEntryEntity>, limitMs: Long): List<TrashEntryEntity> = withContext(Dispatchers.IO) {
         val purged = ArrayList<TrashEntryEntity>()
-        for (e in entries.filter { it.state == TrashStates.TRASHED && it.mediaUri != null && it.trashedAt <= limitMs }) {
-            val row = runCatching { ops.get(e.mediaUri!!) }.getOrElse { if (it is CancellationException) throw it else continue }
-            if (row == null || !row.owned || !row.trashed) continue
-            if (ops.delete(listOf(row.uri)) && runCatching { ops.get(row.uri) }.getOrNull() == null) {
-                index.delete(listOf(e.id))
-                purged += e
+        val old = entries.filter { it.state == TrashStates.TRASHED && it.mediaUri != null && it.trashedAt <= limitMs }
+        for (chunk in old.chunked(MediaTrashLogic.MAX_PER_REQUEST)) {
+            val now = read(chunk) ?: continue
+            val deleted = chunk.filter { e ->
+                val row = now[e.mediaUri]
+                row != null && row.owned && row.trashed && ops.delete(listOf(row.uri))
             }
+            val after = read(deleted) ?: continue
+            val gone = deleted.filter { after[it.mediaUri] == null }
+            if (gone.isNotEmpty()) index.delete(gone.map { it.id })
+            purged += gone
         }
-        return purged
+        purged
     }
 
     /**
      * The Trash screen's refresh and start-up recovery for phone rows: a row Android purged (its 30 days) or the user
      * restored elsewhere is forgotten; an unsettled row is settled by what MediaStore says; expiry dates are updated.
      */
-    suspend fun reconcile(rows: List<TrashEntryEntity>) {
-        for (e in rows.filter { it.mediaUri != null }) {
-            val row = runCatching { ops.get(e.mediaUri!!) }.getOrElse { if (it is CancellationException) throw it else continue }
+    suspend fun reconcile(rows: List<TrashEntryEntity>): Unit = withContext(Dispatchers.IO) {
+        val mine = rows.filter { it.mediaUri != null }
+        val now = read(mine) ?: return@withContext
+        for (e in mine) {
+            val row = now[e.mediaUri]
             when {
                 row == null -> index.delete(listOf(e.id))
                 row.trashed -> if (e.state != TrashStates.TRASHED || e.expiresAt != row.expiresAt) {

@@ -1,6 +1,7 @@
 package dev.hfps.hoard.app.trash
 
 import android.app.PendingIntent
+import android.content.ContentProviderOperation
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import kotlin.coroutines.resume
 
 /**
@@ -68,48 +70,57 @@ class AndroidMediaStoreOps(private val context: Context) : MediaStoreOps {
         else -> ContentUris.withAppendedId(files, id)
     }
 
-    private fun query(uri: Uri, selection: String?, args: Array<String>?, includeTrashed: Boolean): MediaRow? {
+    /** The rows of `MediaStore.Files` matching [selection], by id. A provider that gives no cursor is a failed read. */
+    private fun query(selection: String, args: List<String>, includeTrashed: Boolean): List<Pair<Long, MediaRow>> {
         val extras = Bundle().apply {
-            if (selection != null) {
-                putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
-                putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
-            }
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args.toTypedArray())
             putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, if (includeTrashed) MediaStore.MATCH_INCLUDE else MediaStore.MATCH_EXCLUDE)
             putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_EXCLUDE)
         }
-        resolver.query(uri, columns, extras, null)?.use { c ->
-            if (!c.moveToFirst()) return null
-            val id = c.getLong(0)
-            val relative = c.getString(2).orEmpty()
-            val name = c.getString(3).orEmpty()
-            val trashed = c.getInt(5) == 1
-            // A trashed row's name is `.trashed-<expiry>-<name>`: the original path is the index's (kept by the caller).
-            val display = if (trashed && name.startsWith(TRASHED_PREFIX_MARK)) originalName(name.removePrefix(TRASHED_PREFIX_MARK)) else name
-            val path = (relative + display).trimStart('/')
-            return MediaRow(
-                uri = typed(id, c.getInt(1)).toString(),
-                path = path,
-                owned = c.getString(4) == context.packageName,
-                trashed = trashed,
-                size = c.getLong(6),
-                modifiedMillis = c.getLong(7).takeIf { it > 0 }?.times(1000),
-                expiresAt = if (c.isNull(8)) null else c.getLong(8) * 1000,
-                isMedia = c.getInt(1) in MEDIA_TYPES,
-            )
+        val cursor = resolver.query(files, columns, extras, null) ?: throw IOException("MediaStore gave no cursor")
+        return cursor.use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    val relative = c.getString(2).orEmpty()
+                    val name = c.getString(3).orEmpty()
+                    val trashed = c.getInt(5) == 1
+                    // A trashed row's name is `.trashed-<expiry>-<name>`: the original path is the index's (kept by the caller).
+                    val display = if (trashed && name.startsWith(TRASHED_PREFIX_MARK)) originalName(name.removePrefix(TRASHED_PREFIX_MARK)) else name
+                    add(
+                        id to MediaRow(
+                            uri = typed(id, c.getInt(1)).toString(),
+                            path = (relative + display).trimStart('/'),
+                            owned = c.getString(4) == context.packageName,
+                            trashed = trashed,
+                            size = c.getLong(6),
+                            modifiedMillis = c.getLong(7).takeIf { it > 0 }?.times(1000),
+                            expiresAt = if (c.isNull(8)) null else c.getLong(8) * 1000,
+                            isMedia = c.getInt(1) in MEDIA_TYPES,
+                        ),
+                    )
+                }
+            }
         }
-        return null
     }
 
-    override fun find(path: String): MediaRow? {
-        val clean = path.trim('/')
-        val relative = clean.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
-        val name = clean.substringAfterLast('/')
-        return query(
-            files,
-            "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} = ?",
-            arrayOf(relative, name),
-            includeTrashed = false,
-        )
+    private fun marks(n: Int) = List(n) { "?" }.joinToString()
+
+    /** One query per folder for up to [SQL_ARGS] names: the same match as one query per file. */
+    override fun find(paths: List<String>): Map<String, MediaRow> {
+        val clean = paths.associateWith { it.trim('/') }
+        val rows = HashMap<String, MediaRow>()
+        for ((relative, inFolder) in clean.values.distinct().groupBy { it.substringBeforeLast('/', "").let { f -> if (f.isEmpty()) "" else "$f/" } }) {
+            for (names in inFolder.map { it.substringAfterLast('/') }.chunked(SQL_ARGS)) {
+                query(
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} IN (${marks(names.size)})",
+                    listOf(relative) + names,
+                    includeTrashed = false,
+                ).forEach { (_, row) -> rows.putIfAbsent(row.path, row) }
+            }
+        }
+        return buildMap { clean.forEach { (asked, path) -> rows[path]?.let { put(asked, it) } } }
     }
 
     override suspend fun scan(path: String): MediaRow? {
@@ -118,20 +129,25 @@ class AndroidMediaStoreOps(private val context: Context) : MediaStoreOps {
         suspendCancellableCoroutine { cont ->
             MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), null) { _, _ -> if (cont.isActive) cont.resume(Unit) }
         }
-        return withContext(Dispatchers.IO) { find(path) }
+        return withContext(Dispatchers.IO) { find(listOf(path))[path] }
     }
 
     /** Read by id from `MediaStore.Files` (a typed collection has no `MEDIA_TYPE` column). */
-    override fun get(uri: String): MediaRow? {
-        val id = ContentUris.parseId(Uri.parse(uri))
-        return query(files, "${MediaStore.MediaColumns._ID} = ?", arrayOf(id.toString()), includeTrashed = true)
+    override fun get(uris: List<String>): Map<String, MediaRow> {
+        val ids = uris.associateWith { ContentUris.parseId(Uri.parse(it)) }
+        val rows = HashMap<Long, MediaRow>()
+        for (chunk in ids.values.distinct().chunked(SQL_ARGS)) {
+            query("${MediaStore.MediaColumns._ID} IN (${marks(chunk.size)})", chunk.map { it.toString() }, includeTrashed = true)
+                .forEach { (id, row) -> rows[id] = row }
+        }
+        return buildMap { ids.forEach { (uri, id) -> rows[id]?.let { put(uri, it) } } }
     }
 
     override fun exists(path: String): Boolean = File(root, path.trim('/')).exists()
 
     override fun updateTrashed(uris: List<String>, trashed: Boolean): Boolean = try {
         val values = ContentValues().apply { put(MediaStore.MediaColumns.IS_TRASHED, if (trashed) 1 else 0) }
-        uris.forEach { resolver.update(Uri.parse(it), values, null, null) }
+        batch(uris, { ContentProviderOperation.newUpdate(it).withValues(values) }) { resolver.update(it, values, null, null) }
         true
     } catch (e: SecurityException) {
         Log.i(TAG, "direct ${if (trashed) "trash" else "restore"} refused: ${e.javaClass.simpleName}")
@@ -139,11 +155,22 @@ class AndroidMediaStoreOps(private val context: Context) : MediaStoreOps {
     }
 
     override fun delete(uris: List<String>): Boolean = try {
-        uris.forEach { resolver.delete(Uri.parse(it), null, null) }
+        batch(uris, ContentProviderOperation::newDelete) { resolver.delete(it, null, null) }
         true
     } catch (e: SecurityException) {
         Log.i(TAG, "direct delete refused: ${e.javaClass.simpleName}")
         false
+    }
+
+    /**
+     * One `applyBatch` for [uris], quicker than a call each. What it could not do is done again one by one, which throws
+     * a refusal as the [SecurityException] it is (the type can be lost on the way out of a batch).
+     */
+    private fun batch(uris: List<String>, op: (Uri) -> ContentProviderOperation.Builder, one: (Uri) -> Unit) {
+        for (chunk in uris.map(Uri::parse).chunked(SQL_ARGS)) {
+            val results = resolver.applyBatch(MediaStore.AUTHORITY, ArrayList(chunk.map { op(it).withExceptionAllowed(true).build() }))
+            chunk.forEachIndexed { i, uri -> if (results[i].exception != null) one(uri) }
+        }
     }
 
     /**
@@ -176,6 +203,9 @@ class AndroidMediaStoreOps(private val context: Context) : MediaStoreOps {
     companion object {
         private const val TAG = "HoardTrash"
         private const val TRASHED_PREFIX_MARK = ".trashed-"
+
+        /** `?` per query (under SQLite's 999 of older Androids) and operations per batch (one binder transaction). */
+        private const val SQL_ARGS = 500
         private val MEDIA_TYPES = setOf(
             MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE,
             MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO,
