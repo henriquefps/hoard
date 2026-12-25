@@ -195,7 +195,7 @@ class FreeUpViewModel(private val container: AppContainer) : ViewModel() {
                 }
                 // Just before the dialog: every file as the check hashed it, every MediaStore id still naming that
                 // file. A shot that changed is checked once more (hashed and verified again); else it stays.
-                var (ok, dropped) = FreeUpPlan.confirm(request, stamps, freeUp::stamp, freeUp::mediaRow)
+                var (ok, dropped) = withContext(Dispatchers.IO) { FreeUpPlan.confirm(request, stamps, freeUp::stamp, freeUp::mediaRow) }
                 if (dropped.isNotEmpty()) {
                     _ui.update { it.copy(stage = FreeUpStage.Checking) }
                     val again = freeUp.engine.check(dropped)
@@ -203,7 +203,7 @@ class FreeUpViewModel(private val container: AppContainer) : ViewModel() {
                     stamps += again.stamps
                     kept += again.kept
                     keptForReveal += again.keptForReveal
-                    val (ok2, still) = FreeUpPlan.confirm(again.go, stamps, freeUp::stamp, freeUp::mediaRow)
+                    val (ok2, still) = withContext(Dispatchers.IO) { FreeUpPlan.confirm(again.go, stamps, freeUp::stamp, freeUp::mediaRow) }
                     ok = ok + ok2
                     kept += still.map { it to FreeUpPlan.REASON_CHANGED }
                 }

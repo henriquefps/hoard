@@ -138,7 +138,7 @@ class PhoneFreeUp(
         val uris = shots.flatMap { s -> s.media.map { uriOf(it.mediaId!!) } }
         if (uris.isEmpty()) return false
         val intent = try {
-            MediaStore.createDeleteRequest(context.contentResolver, uris)
+            withContext(Dispatchers.IO) { MediaStore.createDeleteRequest(context.contentResolver, uris) }
         } catch (e: RuntimeException) {
             Log.w(TAG, "free up: the delete request for ${uris.size} files could not be made", e)
             return false
